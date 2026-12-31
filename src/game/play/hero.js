@@ -55,7 +55,7 @@ export function railTouch(b, side, dt, want) {
 }
 
 export class Hero {
-  constructor(geo, mat, ground) { this.b = new Body(geo, mat, HUMAN_STYLE, 3); this.g = ground; this.light = false; this.crouch = false; this.locked = false; this.lookAt = null; this.radius = 0.24; }
+  constructor(geo, mat, ground) { this.b = new Body(geo, mat, HUMAN_STYLE, 3); this.g = ground; this.light = false; this.crouch = false; this.locked = false; this.lookAt = null; this.radius = 0.24; this.maxZ = 1e3; }
   get pos() { return this.b.pos; }
   update(dt, inp, cam, others, o = {}) {
     const b = this.b; let mag = Math.min(1, Math.hypot(inp.x, inp.y));
@@ -67,7 +67,7 @@ export class Hero {
     const a = cam.yaw, s = Math.sin(a), c = Math.cos(a), l = mag > 0.02 ? Math.hypot(inp.x, inp.y) : 1;
     const wx = (s * inp.y - c * inp.x) / l * mag * top, wz = (c * inp.y + s * inp.x) / l * mag * top;
     let face = null; if (mag > 0.05) face = inp.focus ? a : Math.atan2(wx, wz); else if (inp.focus) face = a; else if (Math.abs(wrap(a - b.yaw)) > 1.5 && cam.idle < 0.6) face = a;
-    if (!this.locked) { drive(b, wx, wz, face, dt, { accel: run ? 5.2 : undefined }); this.g.move(b, dt, this.radius, others); } else b.vel.multiplyScalar(Math.exp(-dt * 9));
+    if (!this.locked) { drive(b, wx, wz, face, dt, { accel: run ? 5.2 : undefined }); this.g.move(b, dt, this.radius, others); if (b.pos.z > this.maxZ) { b.pos.z += (this.maxZ - b.pos.z) * Math.min(1, dt * 14); if (b.vel.z > 0) b.vel.z *= Math.exp(-dt * 16); } } else b.vel.multiplyScalar(Math.exp(-dt * 9));
     // eyes: the thing of interest if there is one in front, else where the camera points
     let ly = wrap(a - b.yaw), lp = cam.pitch; const L = this.lookAt;
     if (L) { b.boneWorld('head', v); w.copy(L).sub(v); const y = wrap(Math.atan2(w.x, w.z) - b.yaw); if (Math.abs(y) < 1.6) { ly = y; lp = -Math.atan2(w.y, Math.hypot(w.x, w.z)); } }

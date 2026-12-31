@@ -24,7 +24,8 @@ await p.evaluate(([from, rate]) => {
 const files = [];
 for (const [name, cond, delay] of JSON.parse(shots)) {
   const t0 = Date.now(), ok = await p.evaluate(([c, d]) => RUN(c, d, 150), [cond, delay || 0]);
-  const u = await p.evaluate(() => { G.stage.dead.cull(G.camera, true); G.stage.troops.cull(G.camera, true); G.post.pv.copy(G.post.vp); G.draw(); return G.canvas.toDataURL('image/png'); });
+  await p.evaluate(() => { const c = G.camera; c.updateMatrixWorld(); const m = c.projectionMatrix.clone().multiply(c.matrixWorldInverse); G.step(1 / 60, BOT(1 / 60)); G.post.n = 1; G.post.pv.copy(m); });
+  const u = await p.evaluate(() => { G.stage.dead.cull(G.camera, true); G.stage.troops.cull(G.camera, true); G.draw(); return G.canvas.toDataURL('image/png'); });
   const f = `${out}.${files.length}.png`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); files.push(f);
   console.log(files.length - 1, name, ok ? '' : '** condition never met', await p.evaluate(() => `t=${T.toFixed(1)} hero=${G.hero.pos.x.toFixed(2)},${G.hero.pos.z.toFixed(1)} mate=${G.mate.pos.x.toFixed(2)},${G.mate.pos.z.toFixed(1)} ud=${G.undead.st} tri=${(G.r.info.render.triangles / 1e6).toFixed(2)}M calls=${G.r.info.render.calls}`), `${Date.now() - t0}ms`);
 }

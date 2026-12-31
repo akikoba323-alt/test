@@ -8,6 +8,7 @@ export const lampU = {
   uTime: { value: 0 },
   uFloodI: { value: 1 }, uDeckI: { value: 1 }, uRoadI: { value: 1 }, uAlarm: { value: 0 }, uFill: { value: 1 },
   uDark: { value: new THREE.Vector3(66, 82, 0.05) }, // walkway stretch whose lamps are dead: z0, z1, remaining level
+  uNear: { value: 1 }, // 0 while a staged close-up is on screen
   uSpotP: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 1)) },   // position, range
   uSpotD: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, -1, 0, 0.98)) }, // direction, cos(outer)
   uSpotC: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) },
@@ -62,7 +63,7 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
       float z = i * 9.0 + 4.5, sx = mod(i, 2.0) < 0.5 ? -1.17 : 1.17;
       float on = (z > uDark.x && z < uDark.y) ? uDark.z : 1.0;
       float al = uAlarm * (0.35 + 0.65 * max(0.0, sin(uTime * 5.5 - z * 0.12)));
-      vec3 c = mix(vec3(1.0, 0.50, 0.16) * 9.5 * on, vec3(1.0, 0.05, 0.03) * 11.0 * al, uAlarm) * uDeckI;
+      vec3 c = mix(vec3(1.0, 0.50, 0.16) * 8.2 * on, vec3(1.0, 0.05, 0.03) * 11.0 * al, uAlarm) * uDeckI;
       lampAdd(P, N, Vd, rough, vec3(sx, 2.55, z), c, 13.0, -0.25, diff, spec);
     }
     // truck road under the left wall
@@ -72,12 +73,12 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
       if (i < 0.0) continue;
       lampAdd(P, N, Vd, rough, vec3(10.4, -1.2, i * 14.0 + 7.0), vec3(1.0, 0.72, 0.42) * 12.0 * uRoadI, 15.0, -0.3, diff, spec);
       // work lights slung under the road edge and the gallery, raking across the heads
-      lampAdd(P, N, Vd, rough, vec3(6.0, -4.75, i * 14.0 + 7.0), vec3(0.98, 0.95, 0.70) * 13.0 * uRoadI * lampOn(i + 31.0, 0.12), 17.0, -0.2, diff, spec);
-      lampAdd(P, N, Vd, rough, vec3(-8.5, -3.1, i * 14.0 + 7.0), vec3(0.72, 0.95, 0.86) * 13.0 * uRoadI * lampOn(i + 67.0, 0.12), 17.0, -0.2, diff, spec);
+      lampAdd(P, N, Vd, rough, vec3(6.0, -4.75, i * 14.0 + 7.0), vec3(1.0, 0.80, 0.46) * 23.0 * uRoadI * lampOn(i + 31.0, 0.12), 17.0, -0.2, diff, spec);
+      lampAdd(P, N, Vd, rough, vec3(-8.5, -3.1, i * 14.0 + 7.0), vec3(0.62, 0.96, 0.88) * 21.0 * uRoadI * lampOn(i + 67.0, 0.12), 17.0, -0.2, diff, spec);
     }
     // bounce: cold from above, warm from the sodium, dying toward the pit floor
     float h = clamp((P.y + 9.5) / 21.0, 0.0, 1.0);
-    vec3 amb = mix(vec3(0.060, 0.068, 0.062), vec3(0.085, 0.105, 0.115), h) * (0.75 + 0.25 * N.y);
+    vec3 amb = mix(vec3(0.030, 0.036, 0.034), vec3(0.064, 0.082, 0.092), h) * (0.75 + 0.25 * N.y);
     // searchlights (index 4 is the player's lamp, used only by surfaces without real light objects)
     for (int i = 0; i < SPOTS; i++) {
       if (uSpotC[i].x + uSpotC[i].y <= 0.0) continue;
@@ -112,10 +113,13 @@ export function patchLamps(sh, o = {}) {
 wl = instanceMatrix * wl;
 #endif
 vWPl = (modelMatrix * wl).xyz; }`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPl;\n' + spots + LAMP_GLSL)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPl;\nuniform float uNear;\n' + spots + LAMP_GLSL)
+    // anything the camera brushes against dissolves instead of filling the frame
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 0.62 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.24, 0.62, nd)) discard; }`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
-  vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+  vec3 wN = (vec4(normal, 0.0) * viewMatrix).xyz; float nl2 = dot(wN, wN); wN = nl2 > 1e-12 ? wN * inversesqrt(nl2) : vec3(0.0, 1.0, 0.0);
   vec3 wV = normalize(cameraPosition - vWPl);
   vec3 ld, ls; hallLight(vWPl, wN, wV, roughnessFactor, ld, ls);
   float aoL = ${o.ao || '1.0'};

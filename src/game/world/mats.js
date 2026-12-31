@@ -12,7 +12,7 @@ vec4 nz(vec3 p) { return texture(tNoise, p); }
 vec3 bumpW(vec3 sp, vec3 n, float h, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1) * fd;
-  return normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+  vec3 r = abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); float l = dot(r, r); return l > 1e-24 && l < 1e24 ? r * inversesqrt(l) : n;
 }`;
 
 export function setMaterial(noise) {

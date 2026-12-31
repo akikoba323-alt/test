@@ -16,7 +16,7 @@ export class ShoulderCam {
   constructor(cam, blockers, opt) {
     this.cam = cam; this.box = blockers; this.opt = opt;
     this.yaw = 0; this.pitch = 0.05; this.side = 1; this.sideS = 1; this.t = 0; this.idle = 9; this.trauma = 0; this.stage = 0; this.shot = null; this.first = true;
-    this.pivot = new THREE.Vector3(); this.cur = [...MODES.indoor]; this.dist = 1.6;
+    this.pivot = new THREE.Vector3(); this.sh = new THREE.Vector3(); this.cur = [...MODES.indoor]; this.dist = 1.6;
     this.y = new Spring(2.1, 0.9); this.kick = new Spring(4.2, 0.32); this.kickR = new Spring(3.6, 0.35); this.roll = new Spring(1.8, 0.8);
   }
   shake(t) { this.trauma = Math.min(1, this.trauma + t); }
@@ -42,9 +42,9 @@ export class ShoulderCam {
     // the view may be suggested, never forced: only while the player's hand is off it
     if (extra.lookAt && this.idle > 0.7) {
       const g = smooth(0.7, 2.0, this.idle) * (extra.lookK ?? 1);
-      a.copy(extra.lookAt).sub(this.cam.position);
-      this.yaw = wrap(this.yaw + wrap(Math.atan2(a.x, a.z) - this.yaw) * (1 - Math.exp(-dt * 1.15 * g)));
-      this.pitch += (-Math.atan2(a.y, Math.hypot(a.x, a.z)) - this.pitch) * (1 - Math.exp(-dt * g));
+      a.copy(extra.lookAt).sub(this.sh); const near = smooth(0.5, 1.1, Math.hypot(a.x, a.z));   // aim through the shoulder point, so close things do not spin the view
+      if (near > 0) this.yaw = wrap(this.yaw + wrap(Math.atan2(a.x, a.z) - this.yaw) * (1 - Math.exp(-dt * 1.15 * g * near)));
+      this.pitch += (clamp(-Math.atan2(a.y, Math.max(0.8, Math.hypot(a.x, a.z))), -0.5, 0.5) - this.pitch) * (1 - Math.exp(-dt * g * near));
     } else if (extra.follow && this.idle > 1.1 && sp > 0.5) {
       const d = wrap(Math.atan2(body.vel.x, body.vel.z) - this.yaw);
       if (Math.abs(d) < 2.2) this.yaw = wrap(this.yaw + d * (1 - Math.exp(-dt * 0.9 * extra.follow)));
@@ -74,7 +74,7 @@ export class ShoulderCam {
     b.set(1, 0, 0).applyQuaternion(q).multiplyScalar(side * this.sideS * (1 - upk * 0.25)); b.y += up + down * 0.22 - upk * 0.12;
     const L = b.length(); b.divideScalar(L);
     c.copy(a).addScaledVector(b, this.ray(a, b, L, 0.15));
-    b.set(0, 0, 1).applyQuaternion(q);
+    this.sh.copy(c); b.set(0, 0, 1).applyQuaternion(q);
     const free = this.ray(c, b, dist * (1 - upk * 0.28), 0.15);
     this.dist = Math.min(damp(this.dist, free, free < this.dist ? 26 : 3.2, dt), free + 0.02);
     c.addScaledVector(b, Math.max(0.28, this.dist));

@@ -6,7 +6,7 @@ import { drive, railTouch } from './hero.js';
 import { damp, clamp, wrap, smooth } from '../actor/ik.js';
 import { noise2 } from '../../core/rng.js';
 
-const v = new THREE.Vector3();
+const v = new THREE.Vector3(), v2 = new THREE.Vector3();
 export class Mate {
   constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 9, sway: 1.25, toeOut: 11 }, 11); this.g = ground; this.radius = 0.24; this.goal = null; this.lane = 0.36; this.lead = 1.35; this.talk = 0; this.wait = 0; this.act = null; this.t = 0; this.px = this.pz = 0; this.busy = false; this.clip = 1; this.hurt = 0; this.lookAt = null; }
   get pos() { return this.b.pos; }
@@ -33,7 +33,8 @@ export class Mate {
     // clipboard in the crook of the left arm; the pen hand checks it, or gestures while talking
     const A = b.add, c = this.clip, run = smooth(2, 3, Math.hypot(b.vel.x, b.vel.z)); A.uarmL = [-20 * c * (1 - run), 6 * c, 3 * c]; A.farmL = [-78 * c * (1 - run), -18 * c, 0]; A.handL = [-6 * c, 0, 0]; b.hand.L.grip = 0.3 + 0.42 * c;
     const ge = this.talk > 0 ? Math.max(0, noise2(this.t * 0.8, 12)) * 1.4 : 0, wr = this.write || 0; A.uarmR = [-26 * ge - 34 * wr, 0, -4 * ge + 8 * wr]; A.farmR = [-46 * ge - 62 * wr + Math.sin(this.t * 13) * 2 * wr, 26 * wr, 0];
-    if (this.hurt > 0.01) { const k = this.hurt; A.uarmR = [-34 * k, 0, 18 * k]; A.farmR = [-88 * k, 40 * k, 0]; A.sp2 = [13 * k, 0, 0]; A.chest = [12 * k, 10 * k, 0]; A.uarmL = [-14 * k, 0, -2]; A.farmL = [-64 * k, 0, 0]; } else { A.sp2 = Z; A.chest = Z; }
+    if (this.hurt > 0.01) { const k = this.hurt; A.uarmR = [-34 * k, 0, 18 * k]; A.farmR = [-88 * k, (40 - 46 * (this.show || 0)) * k, 0]; A.sp2 = [13 * k, 0, 0]; A.chest = [12 * k, 10 * k, 0]; A.uarmL = [-14 * k, 0, -2]; A.farmL = [-64 * k, 0, 0]; } else { A.sp2 = Z; A.chest = Z; }
+    if (!this.busy) { const h2 = b.hand.L; if (this.hurt > 0.01) { b.boneWorld('ftwR', h2.p); h2.p.addScaledVector(v2.set(Math.sin(b.yaw), 0.1, Math.cos(b.yaw)), 0.055); h2.q = null; h2.grip = 0.75; h2.w = damp(h2.w, this.hurt * (1 - (this.show || 0)), 7, dt); h2.pole = null; } else if (h2.w > 0) h2.w = damp(h2.w, 0, 8, dt); }
     b.effort = damp(b.effort, this.hurt > 0 ? 0.8 : 0.15, 0.8, dt); if (!this.hurt && !this.busy && !wr && !ge) railTouch(b, 'R', dt, Math.hypot(b.vel.x, b.vel.z) < 2); else b.hand.R.w = damp(b.hand.R.w, 0, 8, dt);
     b.jaw = this.talk > 0 ? 0.3 + 0.3 * Math.sin(this.t * 17) : 0; b.update(dt);
   }

@@ -1,9 +1,9 @@
 // Quality presets and the per-frame list of visible lamp glows handed to the haze pass.
 export const QUALITY = {
-  ultra: { name: '最高', scale: 1, msaa: 4, ao: true, lens: true, blur: true, bloom: 6, shadow: 2048, crowdGap: 0.74, crowdNear: 110, dpr: 1.5 },
-  high: { name: '高', scale: 1, msaa: 2, ao: true, lens: true, blur: true, bloom: 6, shadow: 1024, crowdGap: 0.8, crowdNear: 60, dpr: 1.25 },
-  medium: { name: '中', scale: 0.85, msaa: 0, ao: true, lens: true, blur: true, bloom: 5, shadow: 1024, crowdGap: 0.95, crowdNear: 30, dpr: 1 },
-  low: { name: '低', scale: 0.62, msaa: 0, ao: false, lens: false, blur: false, bloom: 5, shadow: 512, crowdGap: 1.15, crowdNear: 14, dpr: 1 },
+  ultra: { name: '最高', scale: 1, msaa: 4, ao: true, lens: true, blur: true, bloom: 6, shadow: 2048, crowdGap: 0.68, crowdNear: 110, dpr: 1.5 },
+  high: { name: '高', scale: 1, msaa: 2, ao: true, lens: true, blur: true, bloom: 6, shadow: 1024, crowdGap: 0.72, crowdNear: 60, dpr: 1.25 },
+  medium: { name: '中', scale: 0.85, msaa: 0, ao: true, lens: true, blur: true, bloom: 5, shadow: 1024, crowdGap: 0.86, crowdNear: 30, dpr: 1 },
+  low: { name: '低', scale: 0.62, msaa: 0, ao: false, lens: false, blur: false, bloom: 5, shadow: 512, crowdGap: 1.02, crowdNear: 14, dpr: 1 },
 };
 const hash1 = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 export function frameLights(cam, U, extra = []) {

@@ -54,7 +54,7 @@ void main() {
     if (t1 <= t0) continue;
     t1 = min(t1, t0 + sp[i].w * 1.6);
     float st = (t1 - t0) / 9.0; vec3 acc = vec3(0.0);
-    for (int j = 0; j < 9; j++) { vec3 p = O + rd * (t0 + (float(j) + jit) * st); float r = length(p), c = dot(p, D) / max(r, 1e-3); float w = clamp(1.0 - r / sp[i].w, 0.0, 1.0); acc += smoothstep(cs, mix(cs, 1.0, 0.6), c) * w * w / (1.0 + r * r * 0.012); }
+    for (int j = 0; j < 9; j++) { vec3 p = O + rd * (t0 + (float(j) + jit) * st); float r = length(p), c = dot(p, D) / max(r, 1e-3); float w = clamp(1.0 - r / sp[i].w, 0.0, 1.0); acc += smoothstep(cs, mix(cs, 1.0, 0.6), c) * smoothstep(0.1, 3.0, r) * w * w / (1.0 + r * r * 0.012); }
     L += sc[i] * acc * st * 0.055;
   }
   float depthK = 1.0 - exp(-T * 0.0105 * haze); vec3 end = co + rd * T;
@@ -69,7 +69,7 @@ void main() {
   for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { ivec2 q = clamp(i0 + ivec2(i, j), ivec2(0), ivec2(hs) - 1); float zq = texelFetch(tZ, q, 0).r; float w = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) / (0.02 + abs(zq - z) / z) + 1e-5; F += texelFetch(tF, q, 0) * w; W += w; }
   F /= W;
   if (aoK > 0.0) { float s = 0.0; W = 0.0; for (int j = -2; j <= 1; j++) for (int i = -2; i <= 1; i++) { ivec2 q = clamp(i0 + ivec2(i, j) + 1, ivec2(0), ivec2(hs) - 1); float w = 1.0 / (0.03 + abs(texelFetch(tZ, q, 0).r - z) / z); s += texelFetch(tA, q, 0).r * w; W += w; } a = s / W; } else a = 1.0;
-  vec3 c = texture2D(tC, uvv).rgb; float l = dot(c, vec3(0.3, 0.6, 0.1)); a = mix(1.0, a, aoK * (1.0 - smoothstep(0.6, 2.5, l)));
+  vec3 c = texture2D(tC, uvv).rgb; if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 && c.r + c.g + c.b < 1e5)) c = vec3(0.02); float l = dot(c, vec3(0.3, 0.6, 0.1)); a = mix(1.0, a, aoK * (1.0 - smoothstep(0.6, 2.5, l)));
   gl_FragColor = vec4(min(c * a * F.a + F.rgb, vec3(60.0)), 1.0);
 }`;
 
@@ -126,7 +126,7 @@ export class Post {
     this.mips = Array.from({ length: 6 }, () => rt()); this.ups = Array.from({ length: 6 }, () => rt());
     this.pHalf = new Pass(HALF, { tD: null, nf: V2() }); this.pAO = new Pass(AO, { tZ: null, px: V2(), tanF: V2(), fr: 0 });
     const v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 1)), v3 = (n) => Array.from({ length: n }, V3);
-    this.pFog = new Pass(FOG, { tZ: null, cw: M4(), tanF: V2(), co: V3(), fr: 0, time: 0, haze: 1, lp: v4(NL), lc: v3(NL), sp: v4(NS), sd: v4(NS), sc: v3(NS), fogNear: new THREE.Color(0.030, 0.036, 0.038), fogFar: new THREE.Color(0.052, 0.074, 0.080) });
+    this.pFog = new Pass(FOG, { tZ: null, cw: M4(), tanF: V2(), co: V3(), fr: 0, time: 0, haze: 1, lp: v4(NL), lc: v3(NL), sp: v4(NS), sd: v4(NS), sc: v3(NS), fogNear: new THREE.Color(0.022, 0.030, 0.032), fogFar: new THREE.Color(0.046, 0.074, 0.082) });
     this.pComb = new Pass(COMB, { tC: null, tD: null, tZ: null, tF: null, tA: null, nf: V2(), aoK: 0 });
     this.pLens = new Pass(LENS, { tC: null, tD: null, nf: V2(), focus: 3, ap: 0, maxR: 8, px: V2() });
     this.pMB = new Pass(MB, { tC: null, tD: null, ip: M4(), pv: M4(), hero: V3(), k: 0.4, ar: 1.7 });
@@ -148,7 +148,7 @@ export class Post {
     this.pHalf.go(r, this.z, { tD: D, nf });
     if (q.ao) this.pAO.go(r, this.ao, { tZ: this.z.texture, px: hp, tanF, fr: this.n % 8 });
     const F = this.pFog.u; for (let i = 0; i < NL; i++) { const l = f.lamps[i]; if (l) { F.lp.value[i].set(l.x, l.y, l.z, l.s); F.lc.value[i].set(l.c[0], l.c[1], l.c[2]); } else F.lc.value[i].set(0, 0, 0); }
-    for (let i = 0; i < NS; i++) { F.sp.value[i].copy(f.spotP[i]); F.sd.value[i].copy(f.spotD[i]); F.sc.value[i].copy(f.spotC[i]); }
+    for (let i = 0; i < NS; i++) { F.sp.value[i].copy(f.spotP[i]); F.sd.value[i].copy(f.spotD[i]); F.sc.value[i].copy(f.spotC[i]); if (i === 4) F.sc.value[i].multiplyScalar(0.26); }
     this.pFog.go(r, this.f, { tZ: this.z.texture, cw: cam.matrixWorld, tanF, co: cam.position, fr: this.n % 8, time: f.time, haze: f.haze ?? 1 });
     this.pComb.go(r, this.a, { tC: this.scene.texture, tD: D, tZ: this.z.texture, tF: this.f.texture, tA: this.ao.texture, nf, aoK: q.ao ? 1 : 0 });
     let c = this.a, o = this.b; const px = V2().set(1 / this.w, 1 / this.h);

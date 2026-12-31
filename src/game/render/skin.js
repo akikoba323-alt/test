@@ -34,7 +34,7 @@ export function skinMaterial(table, noise, opts = {}) {
     tNoise: { value: noise },
     uEmit: { value: new THREE.Color(...(opts.emit || [0, 0, 0])) },
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
-    uSplat: { value: 0 },
+    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   m.userData.u = u;
   m.customProgramCacheKey = () => 'game-skin' + (opts.key || '');
@@ -48,7 +48,7 @@ vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
-uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat;
+uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat; uniform vec4 uTear;
 float gRgh, gSSS, gAO;
 ${COLOR_FN}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
@@ -56,7 +56,7 @@ vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1) * fd;
   vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(abs(det) * n - g);
+  vec3 r = abs(det) * n - g; float l = dot(r, r); return l > 1e-24 && l < 1e24 ? r * inversesqrt(l) : n;
 }
 float gH;
 `)
@@ -95,7 +95,11 @@ float gH;
   alb = mix(alb, vec3(0.050, 0.040, 0.029), gr * 0.82);
   rg = mix(rg, 0.93, gr * 0.7);
   // blood: dried brown at the edge, wet and dark where thick
-  float bl = clamp(vEx.b * uBlood + uSplat * smoothstep(0.5, 0.72, nB.r + nA.g * 0.25) * smoothstep(0.9, 1.35, bp.y), 0.0, 1.0);
+  float bl = clamp(vEx.b * uBlood + uSplat * smoothstep(0.0, 0.07, bp.z) * smoothstep(1.02, 1.5, bp.y + (nA.r - 0.5) * 0.5) * (smoothstep(0.60, 0.74, nC.r) + smoothstep(0.62, 0.76, nB.b)), 0.0, 1.0);
+  if (uTear.w > 0.0) { // cloth ripped open: ragged lips, skin and blood underneath
+    vec3 td = bp - uTear.xyz, tx = vec3(sign(uTear.x) * 0.669, -0.743, 0.0); float tl = dot(td, tx); vec3 tc = td - tx * tl; float ta = length(vec2(tl * 0.42, length(tc))) + (nB.r - 0.5) * 0.012 + (nC.g - 0.5) * 0.009, op = (1.0 - smoothstep(0.0165, 0.0185, ta)) * uTear.w, lip = (1.0 - smoothstep(0.019, 0.026, ta)) * uTear.w;
+    alb = mix(alb, vec3(0.07, 0.018, 0.012), lip * 0.6); alb = mix(alb, vec3(0.20, 0.085, 0.055), op); film *= 1.0 - op; bl = max(bl, op * (0.52 + nB.g * 0.5)); bl = max(bl, uTear.w * (1.0 - smoothstep(0.018, 0.052, ta + (nA.g - 0.5) * 0.03)) * 0.86); gH -= op * 0.004;
+  }
   float bk = smoothstep(0.34, 0.62, bl + (nB.g - 0.5) * 0.7);
   alb = mix(alb, mix(vec3(0.062, 0.010, 0.006), vec3(0.028, 0.0022, 0.0018), smoothstep(0.55, 0.95, bl)), bk * 0.93);
   rg = mix(rg, mix(0.6, 0.2, smoothstep(0.6, 1.0, bl)), bk);

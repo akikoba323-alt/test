@@ -46,7 +46,7 @@ export function buildLevel(noise) {
     }
     for (let i = 2; i < 17; i++) for (const dz of [-3, 3]) { const a = i / 18 * Math.PI, x = Math.cos(a), y = Math.sin(a); g.box(x * 11.25, 1 + y * 12.05, z + 6 + dz, 0.26, 0.26, 0.26, M.steelD, { rot: [0, 0, a], r: 0.02 }); }
   }
-  g.quad([-13, PIT, 0], [-13, PIT, LEN], [13, PIT, LEN], [13, PIT, 0], M.concreteD, 100);
+  g.quad([-13, PIT, 0], [-13, PIT, LEN], [13, PIT, LEN], [13, PIT, 0], { c: [0.022, 0.018, 0.013], r: 0.5, m: 0, k: 0, w: 1 }, 100);
   g.quad([-13, PIT, LEN], [-13, 15, LEN], [13, 15, LEN], [13, PIT, LEN], M.concreteD, LEN - 1);
   // portal wall around the blast door
   for (const [x0, x1, y0, y1] of [[-13, -1.75, PIT, 15], [1.75, 13, PIT, 15], [-1.75, 1.75, 2.75, 15], [-1.75, 1.75, PIT, -0.12]]) g.box((x0 + x1) / 2, (y0 + y1) / 2, -0.25, x1 - x0, y1 - y0, 0.6, M.concrete, { r: 0.02, bz: 1 });
@@ -172,6 +172,9 @@ export function buildLevel(noise) {
 
   // ---- moving parts
   const dyn = (f, cast = true) => { const k = new Geo(1000); f(k); const o = k.build(mat, { cast, dynamic: true }); root.add(o); return o; };
+  // crossing barrier: the walkway is closed while a load passes overhead
+  const gate = dyn((k) => { for (let i = 0; i < 9; i++) k.box(-0.12 - i * 0.24, 0, 0, 0.24, 0.075, 0.035, i % 2 ? M.black : M.yellow, { r: 0.003, bz: 0 }); k.box(0.12, 0, 0, 0.34, 0.16, 0.10, M.steelD, { r: 0.01, bz: 0 }); k.box(-1.1, 0.075, 0, 0.07, 0.07, 0.06, M.lampR, { r: 0.012, bz: 0 }); }); gate.position.set(D + 0.02, 1.0, 41.8);
+  { const k = new Geo(1000); k.box(D + 0.1, 0.62, 41.8, 0.16, 1.24, 0.16, M.yellow, { r: 0.012 }); k.box(D + 0.1, 1.34, 41.8, 0.2, 0.26, 0.2, M.black, { r: 0.02 }); k.box(-D - 0.08, 0.92, 41.8, 0.08, 0.2, 0.08, M.steelD, { r: 0.008 }); root.add(k.build(mat, { cast: true })); }
   const door = dyn((k) => {
     k.box(0, 1.36, -0.35, 3.3, 2.74, 0.26, M.grey, { r: 0.03 });
     for (const y of [0.45, 1.36, 2.27]) k.box(0, y, -0.52, 3.2, 0.16, 0.1, M.steelD, { r: 0.015 }); for (const x of [-1.2, 0, 1.2]) k.box(x, 1.36, -0.53, 0.14, 2.6, 0.1, M.steelD, { r: 0.015 });
@@ -209,5 +212,5 @@ export function buildLevel(noise) {
   const walk = [[-2.35, 2.05, -26.8, -20.0], [-1.72, 1.72, -20.8, 0.6], [-DECK + 0.02, DECK - 0.02, -0.2, END + 0.7], [-3.4, 3.4, END, 106.8]];
   const solid = [[0.95, 1.75, -25.6, -23.0], [-1.72, -0.98, -15.0, -13.75], [-3.4, -1.55, 103.4, 105.8], [1.5, 3.4, 105.2, 106.8], [2.3, 3.4, 103.9, 105.0]];
   const view = [[-9, -1.8, -1, 4, -19.8, -0.05], [1.8, 9, -1, 4, -19.8, -0.05], [-9, -2.9, -1, 4, -28, -19.8], [2.36, 9, -1, 4, -27, -19.8], [-9, 9, -1, 4, -30, -27], [-9, 9, 3.15, 9, -28, -0.05], [-9, 9, -3, 0.02, -28, 0], [1.8, 2.9, -1, 4, -20.05, -19.75], [-2.9, -1.8, -1, 4, -20.05, -19.75], [-13, -1.6, -14, 15, -0.75, 0.06], [1.6, 13, -14, 15, -0.75, 0.06], [-13, 13, 2.7, 15, -0.75, 0.06], [-3.4, -1.6, -0.2, 2.1, 103.4, 105.8], [-4, 4, -1, 3.2, 107, 108]];
-  return { root, mat, noise, door, wheel, beacons, crane, trucks, walk, solid, view, doorBlock: true };
+  return { gate,  root, mat, noise, door, wheel, beacons, crane, trucks, walk, solid, view, doorBlock: true };
 }
