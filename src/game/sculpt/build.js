@@ -1,0 +1,155 @@
+// SDF sculpt -> skinned mesh. Meshes every part at its own resolution, displaces cloth into folds,
+// recomputes normals from the displaced surface, bakes ambient occlusion from the distance field and
+// solves skin weights. Runs offline in Node (tools/game/bake.mjs); the game only loads the result.
+import { meshSDF, adjacency, buildPrimIndex, queryPrims, evalIndexed } from '../../character/mesher.js';
+import { BONE_NAMES, BONE_INDEX } from './rig.js';
+
+const NB = BONE_NAMES.length;
+function segDist(x, y, z, a, b) {
+  const ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z;
+  let t = ((x - a.x) * ax + (y - a.y) * ay + (z - a.z) * az) / (ax * ax + ay * ay + az * az || 1e-9);
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return Math.hypot(x - a.x - ax * t, y - a.y - ay * t, z - a.z - az * t);
+}
+
+export function buildMesh(def, rig, lod = 0) {
+  const { J, tip } = rig;
+  const prims = def.sculpt(rig);
+  const parts = def.parts(rig, lod);
+  const pos = [], nrm = [], idx = [], partOf = [];
+  for (const [pi, part] of parts.entries()) {
+    const m = meshSDF(part.filter ? prims.filter(part.filter) : prims, { cell: part.cell, bounds: part.bounds, region: part.region, project: part.project ?? 2 });
+    const base = pos.length / 3;
+    for (const v of m.positions) pos.push(v);
+    for (const v of m.normals) nrm.push(v);
+    for (const i of m.indices) idx.push(i + base);
+    for (let i = 0; i < m.positions.length / 3; i++) partOf.push(pi);
+  }
+  const nV = pos.length / 3;
+  const index = buildPrimIndex(prims, 0.08);
+
+  // materials: soft nearest primitive, 8 channels + 4 extra channels (def decides their meaning)
+  const mat = new Float32Array(nV * 8), ex = new Float32Array(nV * 4);
+  const mw = new Float32Array(8), e4 = new Float32Array(4);
+  const near = [];
+  const W = new Float32Array(nV * NB);
+  for (let v = 0; v < nV; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    near.length = 0;
+    let dmin = 1e9;
+    for (const p of queryPrims(index, x, y, z)) {
+      if (p.op !== 'add') continue;
+      const d = p.d(x, y, z);
+      near.push(d, p);
+      if (d < dmin) dmin = d;
+    }
+    mw.fill(0); e4.fill(0);
+    const sharp = lod ? 0.006 : 0.0008;
+    for (let i = 0; i < near.length; i += 2) {
+      const w = Math.exp(-(near[i] - dmin) / sharp);
+      if (w > 1e-3 && near[i + 1].mat !== null) mw[near[i + 1].mat] += w;
+    }
+    def.paint?.({ x, y, z, nx: nrm[v * 3], ny: nrm[v * 3 + 1], nz: nrm[v * 3 + 2] }, mw, e4, rig);
+    let s = 0;
+    for (let i = 0; i < 8; i++) s += mw[i];
+    if (!(s > 0)) { mw[1] = 1; s = 1; }
+    for (let i = 0; i < 8; i++) mat[v * 8 + i] = mw[i] / s;
+    for (let i = 0; i < 4; i++) ex[v * 4 + i] = e4[i];
+    // skin weights: inverse distance to the bones the nearby shapes are allowed to follow
+    const allowed = new Set();
+    for (let i = 0; i < near.length; i += 2) if (near[i] < dmin + 0.02 && near[i + 1].bones) for (const b of near[i + 1].bones) allowed.add(b);
+    if (!allowed.size) allowed.add('chest');
+    let tot = 0;
+    for (const b of allowed) {
+      const d = segDist(x, y, z, J[b], tip[b]);
+      const w = 1 / Math.pow(d * d + 0.0003, 2);
+      if (BONE_INDEX[b] === undefined) throw new Error('unknown bone ' + b);
+      W[v * NB + BONE_INDEX[b]] += w; tot += w;
+    }
+    for (let b = 0; b < NB; b++) W[v * NB + b] /= tot;
+  }
+  const adj = adjacency(idx, nV);
+  const tmp = new Float32Array(W.length);
+  const iters = lod ? 1 : 7;
+  for (let it = 0; it < iters; it++) {
+    for (let v = 0; v < nV; v++) {
+      const nb = adj[v], o = v * NB, k = nb.length ? 0.55 / nb.length : 0;
+      for (let b = 0; b < NB; b++) tmp[o + b] = W[o + b] * (nb.length ? 0.45 : 1);
+      for (const u of nb) { const ou = u * NB; for (let b = 0; b < NB; b++) if (W[ou + b]) tmp[o + b] += W[ou + b] * k; }
+    }
+    W.set(tmp);
+  }
+
+  // cloth folds and other surface displacement, then normals from the displaced triangles
+  if (def.displace && !lod) {
+    const d = new Float32Array(nV);
+    const P = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, m: null };
+    for (let v = 0; v < nV; v++) {
+      P.x = pos[v * 3]; P.y = pos[v * 3 + 1]; P.z = pos[v * 3 + 2]; P.nx = nrm[v * 3]; P.ny = nrm[v * 3 + 1]; P.nz = nrm[v * 3 + 2];
+      P.m = mat.subarray(v * 8, v * 8 + 8);
+      d[v] = def.displace(P, rig);
+    }
+    for (let v = 0; v < nV; v++) for (let a = 0; a < 3; a++) pos[v * 3 + a] += nrm[v * 3 + a] * d[v];
+    const N = new Float64Array(nV * 3);
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+      const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const i of [a, b, c]) { N[i] += nx; N[i + 1] += ny; N[i + 2] += nz; }
+    }
+    for (let v = 0; v < nV; v++) {
+      const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1;
+      const k = d[v] !== 0 || adj[v].some((u) => d[u] !== 0) ? 1 : 0;
+      if (k) for (let a = 0; a < 3; a++) nrm[v * 3 + a] = N[v * 3 + a] / l;
+    }
+  }
+  // ambient occlusion from the distance field, softened by the fold cavities
+  const ao = new Float32Array(nV);
+  for (let v = 0; v < nV; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], nx = nrm[v * 3], ny = nrm[v * 3 + 1], nz = nrm[v * 3 + 2];
+    let o = 0, w = 1;
+    for (const h of [0.012, 0.03, 0.065, 0.12]) { const d = evalIndexed(index, x + nx * h, y + ny * h, z + nz * h); o += w * Math.max(0, h - Math.max(d, 0)) / h; w *= 0.72; }
+    ao[v] = Math.max(0.12, 1 - o * 0.42);
+  }
+  // cavity: concave neighbourhoods get darker (folds, seams)
+  for (let v = 0; v < nV; v++) {
+    let c = 0;
+    for (const u of adj[v]) c += (pos[u * 3] - pos[v * 3]) * nrm[v * 3] + (pos[u * 3 + 1] - pos[v * 3 + 1]) * nrm[v * 3 + 1] + (pos[u * 3 + 2] - pos[v * 3 + 2]) * nrm[v * 3 + 2];
+    if (adj[v].length) ao[v] *= Math.min(1.05, Math.max(0.45, 1 - (c / adj[v].length) * (lod ? 8 : 190)));
+  }
+
+  const si = new Uint8Array(nV * 4), sw = new Uint8Array(nV * 4);
+  for (let v = 0; v < nV; v++) {
+    const o = v * NB, top = [];
+    for (let b = 0; b < NB; b++) if (W[o + b] > 0.004) top.push(b);
+    top.sort((a, b) => W[o + b] - W[o + a]);
+    let s = 0; const n = Math.min(4, top.length);
+    for (let k = 0; k < n; k++) s += W[o + top[k]];
+    let left = 255;
+    for (let k = n - 1; k >= 0; k--) { si[v * 4 + k] = top[k]; const q = k === 0 ? left : Math.round(W[o + top[k]] / s * 255); sw[v * 4 + k] = q; left -= q; }
+  }
+  return { nV, pos, nrm, idx, mat, ex, ao, si, sw };
+}
+
+// Pack a mesh: int16 positions, int8 normals, uint8 skin/material data, 16/32-bit indices.
+export function packMesh(m) {
+  const n = m.nV, S = 32;
+  const big = n > 65535;
+  const ib = m.idx.length * (big ? 4 : 2);
+  const buf = new ArrayBuffer(16 + n * S + ib);
+  const dv = new DataView(buf);
+  dv.setUint32(0, n, true); dv.setUint32(4, m.idx.length, true); dv.setUint32(8, big ? 4 : 2, true); dv.setFloat32(12, 2.4 / 32767, true);
+  const c8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127))), u8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  let o = 16;
+  for (let v = 0; v < n; v++) {
+    for (let a = 0; a < 3; a++) dv.setInt16(o + a * 2, Math.round(m.pos[v * 3 + a] / 2.4 * 32767), true);
+    dv.setInt16(o + 6, Math.round(m.ao[v] * 16384), true);
+    for (let a = 0; a < 3; a++) dv.setInt8(o + 8 + a, c8(m.nrm[v * 3 + a]));
+    for (let k = 0; k < 4; k++) { dv.setUint8(o + 12 + k, m.si[v * 4 + k]); dv.setUint8(o + 16 + k, m.sw[v * 4 + k]); dv.setUint8(o + 28 + k, u8(m.ex[v * 4 + k])); }
+    for (let k = 0; k < 8; k++) dv.setUint8(o + 20 + k, u8(m.mat[v * 8 + k]));
+    o += S;
+  }
+  for (const i of m.idx) { if (big) dv.setUint32(o, i, true); else dv.setUint16(o, i, true); o += big ? 4 : 2; }
+  return new Uint8Array(buf);
+}

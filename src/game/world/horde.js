@@ -1,0 +1,129 @@
+// Instanced crowds (the stored, and the garrison). Every clip is performed by the same Body the main
+// characters use and baked into a bone-matrix texture; the vertex shader blends two clips per
+// instance. Individuals hear noise: they turn to it and raise their arms.
+import * as THREE from 'three';
+import { Body } from '../actor/body.js';
+import { BONE_NAMES } from '../sculpt/rig.js';
+import { LAMP_GLSL, lampU } from '../render/lamps.js';
+
+const NB = BONE_NAMES.length, FRAMES = 60, FPS = 30;
+export function bakeClips(clips) {
+  const data = new Float32Array(NB * 3 * 4 * FRAMES * clips.length), m = new THREE.Matrix4();
+  const none = new THREE.BufferGeometry(), nm = new THREE.MeshBasicMaterial();
+  clips.forEach((c, ci) => {
+    const b = new Body(none, nm, c.style, c.seed ?? ci + 1); b.place(0, 0, 0, 0);
+    const rec = [], N = FRAMES + 14, per = c.period || FRAMES / FPS;
+    const run = (k) => { const dt = per / FRAMES; for (let i = 0; i < k; i++) { c.pose(b, b.t, dt); b.pos.addScaledVector(b.vel, dt); b.update(dt); c.after?.(b, b.t); } };
+    run(c.warm ?? 90);
+    for (let f = 0; f < N; f++) {
+      run(1);
+      const a = new Float32Array(NB * 12);
+      b.rig.bones.forEach((bo, i) => { m.multiplyMatrices(bo.matrixWorld, b.skeleton.boneInverses[i]); const e = m.elements; const tx = e[12] - b.pos.x, tz = e[14] - b.pos.z; a.set([e[0], e[4], e[8], tx, e[1], e[5], e[9], e[13], e[2], e[6], e[10], tz], i * 12); });
+      rec.push(a);
+    }
+    // fold the overrun back over the start so the loop closes
+    for (let f = 0; f < FRAMES; f++) { const w = f < 14 ? 1 - (f + 1) / 15 : 0, A = rec[f], B = rec[f + FRAMES] || A, o = (ci * FRAMES + f) * NB * 12; for (let k = 0; k < NB * 12; k++) data[o + k] = A[k] * (1 - w) + B[k] * w; }
+  });
+  const t = new THREE.DataTexture(data, NB * 3, FRAMES * clips.length, THREE.RGBAFormat, THREE.FloatType);
+  t.needsUpdate = true; return t;
+}
+
+function material(tex, table, frag, o) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...lampU, tB: { value: tex }, uTab: { value: table.map((t) => new THREE.Color(...t.c)) }, uT: lampU.uTime, uPack: { value: o.pack ?? 0 }, uVar: { value: o.vary ?? 0 } },
+    vertexShader: `
+${frag ? '' : '#define SPOTS 5'}
+attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO;
+attribute vec4 iA; attribute vec4 iB; attribute vec4 iC;   // xyz yaw | clip, phase, scale, seed | clip2, blend, pitch, -
+uniform highp sampler2D tB; uniform vec3 uTab[8]; uniform float uPack, uVar;
+varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR;
+${frag ? 'uniform float uTime;' : LAMP_GLSL}
+void bone(int row, float bi, float w, inout vec4 a, inout vec4 b, inout vec4 c) { int x = int(bi) * 3; a += texelFetch(tB, ivec2(x, row), 0) * w; b += texelFetch(tB, ivec2(x + 1, row), 0) * w; c += texelFetch(tB, ivec2(x + 2, row), 0) * w; }
+float h11(float n) { return fract(sin(n * 78.233) * 43758.5453); }
+void main() {
+  vec4 a = vec4(0.0), b = vec4(0.0), c = vec4(0.0); float sp = 0.82 + 0.36 * h11(iB.w);
+  int f1 = int(iB.x) * ${FRAMES} + int(mod(uTime * ${FPS}.0 * sp + iB.y * ${FRAMES}.0, ${FRAMES}.0));
+  float k = iC.y, w0 = skinWeight.x / (skinWeight.x + skinWeight.y);
+  if (k < 0.995) { bone(f1, skinIndex.x, w0 * (1.0 - k), a, b, c); bone(f1, skinIndex.y, (1.0 - w0) * (1.0 - k), a, b, c); }
+  if (k > 0.005) { int f2 = int(iC.x) * ${FRAMES} + int(mod(uTime * ${FPS}.0 * (sp + 0.25) + iB.y * 97.0, ${FRAMES}.0)); bone(f2, skinIndex.x, w0 * k, a, b, c); bone(f2, skinIndex.y, (1.0 - w0) * k, a, b, c); }
+  vec4 p4 = vec4(position, 1.0); vec3 p = vec3(dot(a, p4), dot(b, p4), dot(c, p4)); vec3 n = vec3(dot(a.xyz, normal), dot(b.xyz, normal), dot(c.xyz, normal));
+  float ly = p.y;
+  float cp = cos(iC.z), sn = sin(iC.z); p.yz = mat2(cp, sn, -sn, cp) * p.yz; n.yz = mat2(cp, sn, -sn, cp) * n.yz;
+  float cy = cos(iA.w), sy = sin(iA.w); mat2 R = mat2(cy, -sy, sy, cy); p.xz = R * p.xz; n.xz = R * n.xz;
+  vec3 wp = iA.xyz + p * iB.z; vN = normalize(n); vP = wp;
+  float w[8] = float[8](aMatA.x, aMatA.y, aMatA.z, aMatA.w, aMatB.x, aMatB.y, aMatB.z, aMatB.w);
+  vec3 col = vec3(0.0); float s1 = h11(iB.w + 1.7), s2 = h11(iB.w + 5.1), s3 = h11(iB.w + 9.3);
+  for (int i = 0; i < 8; i++) { vec3 t = uTab[i];
+    if (uVar > 0.5) {
+      if (i == 1) t = s1 < 0.3 ? mix(vec3(0.30, 0.30, 0.29), vec3(0.5, 0.49, 0.45), s2) : s1 < 0.5 ? vec3(0.055, 0.075, 0.12) * (0.6 + s2) : s1 < 0.62 ? vec3(0.20, 0.045, 0.035) * (0.6 + s2) : s1 < 0.76 ? vec3(0.07, 0.10, 0.07) * (0.7 + s2) : s1 < 0.9 ? vec3(0.045, 0.045, 0.048) * (0.7 + s2) : vec3(0.42, 0.24, 0.05) * (0.5 + 0.6 * s2);
+      if (i == 2) t = mix(vec3(0.022, 0.028, 0.045), vec3(0.11, 0.095, 0.07), s3 * s3);
+      if (i == 0) t *= 0.55 + 0.6 * s2; if (i == 4) t *= 0.4 + 2.4 * s3 * s3; }
+    col += t * w[i]; }
+  if (uVar > 0.5) {
+    float lum = dot(col, vec3(0.3, 0.6, 0.1)); col = mix(vec3(lum) * vec3(1.02, 1.0, 0.92), col, 0.55) * 0.62;         // weeks in here: everything greys and browns
+    col = mix(col, vec3(0.045, 0.034, 0.022), clamp(0.25 + s2 * 0.45 + aEx.y * 0.35 + smoothstep(0.9, 0.1, position.y) * 0.4, 0.0, 0.88));
+    col = mix(col, vec3(0.050, 0.007, 0.005), clamp(aEx.z * 1.5 * step(0.2, s3), 0.0, 1.0) * 0.85);
+  }
+  col *= mix(1.0, 0.65, aEx.y);
+  vA = clamp(aAO, 0.0, 1.0) * mix(1.0, smoothstep(-0.35, 1.72, ly) * 0.93 + 0.07, uPack * (1.0 - 0.75 * k * 0.0));
+  vC = col; vR = 0.75;
+  ${frag ? '' : 'vec3 d, s; hallLight(wp, vN, normalize(cameraPosition - wp), 0.7, d, s); vC = vC * d * vA + s * vA * 0.4;'}
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`,
+    fragmentShader: `
+#define SPOTS 5
+varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR;
+${frag ? LAMP_GLSL : ''}
+void main() { ${frag ? 'vec3 n = normalize(vN), d, s; hallLight(vP, n, normalize(cameraPosition - vP), 0.65, d, s); gl_FragColor = vec4(vC * d * vA + s * vA * 0.6, 1.0);' : 'gl_FragColor = vec4(vC, 1.0);'} }`,
+  });
+}
+
+export class Horde {
+  // lods: [{geo, max, dist, frag}] ascending distance
+  constructor(count, tex, table, lods, o = {}) {
+    this.n = count; this.o = o;
+    this.A = new Float32Array(count * 4); this.B = new Float32Array(count * 4); this.C = new Float32Array(count * 4);
+    this.yawT = new Float32Array(count); this.act = new Float32Array(count); this.want = new Float32Array(count); this.home = new Float32Array(count); this.live = new Uint8Array(count).fill(1);
+    this.group = new THREE.Group(); this.cursor = 0; this.tick = 0;
+    this.lods = lods.map((l) => {
+      const g = new THREE.InstancedBufferGeometry(); g.index = l.geo.index; for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatA', 'aMatB', 'aEx', 'aAO']) g.setAttribute(k, l.geo.attributes[k]);
+      const at = ['iA', 'iB', 'iC'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(l.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; });
+      g.instanceCount = 0; const m = new THREE.Mesh(g, material(tex, table, l.frag, o)); m.frustumCulled = false; this.group.add(m);
+      return { ...l, g, at, m, c: 0 };
+    });
+  }
+  set(i, x, y, z, yaw, clip, phase, scale, seed) { this.A.set([x, y, z, yaw], i * 4); this.B.set([clip, phase, scale, seed], i * 4); this.C.set([o2(this.o.react, seed), 0, 0, 0], i * 4); this.yawT[i] = this.home[i] = yaw; }
+  // sounds: [{x, z, r, k}] loudness sources this moment
+  hear(sounds, dt) {
+    const n = Math.ceil(this.n / 5), A = this.A, C = this.C;
+    for (let q = 0; q < n; q++) {
+      const i = this.cursor = (this.cursor + 1) % this.n, o = i * 4; if (!this.live[i]) continue;
+      let best = 0, bx = 0, bz = 0;
+      for (const s of sounds) { const dx = s.x - A[o], dz = s.z - A[o + 2], d = Math.hypot(dx, dz), k = s.k * Math.max(0, 1 - d / s.r); if (k > best) { best = k; bx = dx; bz = dz; } }
+      const th = 0.12 + (this.B[o + 3] % 1) * 0.4;                 // some notice before others
+      if (best > th) { this.want[i] = Math.min(1, best * 1.5); this.yawT[i] = Math.atan2(bx, bz) + ((this.B[o + 3] * 7) % 1 - 0.5) * 0.5; } else { this.want[i] *= 0.9; if (this.want[i] < 0.05) this.yawT[i] = this.home[i]; }
+    }
+    const kd = 1 - Math.exp(-dt * 1.7);
+    for (let i = 0; i < this.n; i++) { const o = i * 4; if (!this.live[i]) continue; const w = this.want[i]; if (w > 0.03 || this.act[i] > 0.01) { this.act[i] += (w - this.act[i]) * kd; C[o + 1] = this.act[i] * this.act[i] * (3 - 2 * this.act[i]); let d = this.yawT[i] - A[o + 3]; d = Math.atan2(Math.sin(d), Math.cos(d)); A[o + 3] += d * kd * 0.9; } }
+  }
+  // rebuild the visible lists every few frames, dynamic instances every frame
+  cull(cam, force) {
+    if (!force && this.tick++ % 3) return;
+    const L = this.lods, e = cam.matrixWorldInverse.elements, tan = Math.tan(cam.fov * Math.PI / 360), th = tan * cam.aspect;
+    for (const l of L) l.c = 0;
+    const A = this.A;
+    for (let i = 0; i < this.n; i++) {
+      const o = i * 4, x = A[o], y = A[o + 1] + 0.9, z = A[o + 2];
+      if (y < -90) continue;
+      const vz = -(e[2] * x + e[6] * y + e[10] * z + e[14]); if (vz < -1.5) continue;
+      const vx = e[0] * x + e[4] * y + e[8] * z + e[12], vy = e[1] * x + e[5] * y + e[9] * z + e[13], pad = 1.6;
+      if (Math.abs(vx) > vz * th * 1.06 + pad || Math.abs(vy) > vz * tan * 1.06 + pad) continue;
+      let k = 0; while (k < L.length - 1 && (vz > L[k].dist || L[k].c >= L[k].max)) k++;
+      const l = L[k]; if (l.c >= l.max) continue;
+      for (let j = 0; j < 4; j++) { l.at[0].array[l.c * 4 + j] = A[o + j]; l.at[1].array[l.c * 4 + j] = this.B[o + j]; l.at[2].array[l.c * 4 + j] = this.C[o + j]; }
+      l.c++;
+    }
+    for (const l of L) { l.g.instanceCount = l.c; for (const a of l.at) { a.clearUpdateRanges(); a.addUpdateRange(0, l.c * 4); a.needsUpdate = true; } }
+  }
+}
+const o2 = (react, seed) => (react ? react[Math.floor((seed * 13.7) % react.length)] : 0);

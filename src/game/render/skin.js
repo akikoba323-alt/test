@@ -1,0 +1,119 @@
+// Character surface: eight-slot material table blended per vertex, baked AO, woven / rubber / skin
+// micro relief in bind space, grime, wet and dried blood. Extends MeshStandardMaterial so the
+// shadowed lights and the hall's own lamps (lamps.js) both apply.
+import * as THREE from 'three';
+import { patchLamps } from './lamps.js';
+
+const lin = (r, g, b) => [Math.pow(r / 255, 2.2), Math.pow(g / 255, 2.2), Math.pow(b / 255, 2.2)];
+// kind: 0 smooth, 1 woven, 2 rubber/leather, 3 skin, 4 hair, 5 raw flesh, 6 plastic film (Tyvek)
+export const TABLES = {
+  worker: [
+    { c: lin(30, 40, 42), r: 0.06, k: 0 }, { c: lin(190, 187, 172), r: 0.56, k: 6 }, { c: lin(27, 27, 28), r: 0.5, k: 2 }, { c: lin(46, 62, 58), r: 0.42, k: 2 },
+    { c: lin(42, 40, 35), r: 0.85, k: 1 }, { c: lin(196, 142, 34), r: 0.36, k: 0 }, { c: lin(74, 76, 75), r: 0.48, k: 0 }, { c: lin(150, 58, 32), r: 0.6, k: 0 },
+  ],
+  soldier: [
+    { c: lin(12, 13, 14), r: 0.06, k: 0 }, { c: lin(62, 64, 54), r: 0.88, k: 1 }, { c: lin(24, 24, 25), r: 0.55, k: 2 }, { c: lin(40, 38, 33), r: 0.7, k: 2 },
+    { c: lin(47, 48, 40), r: 0.9, k: 1 }, { c: lin(54, 56, 47), r: 0.6, k: 0 }, { c: lin(30, 31, 31), r: 0.5, k: 0 }, { c: lin(158, 156, 142), r: 0.7, k: 1 },
+  ],
+  zombie: [
+    { c: lin(142, 136, 116), r: 0.52, k: 3 }, { c: lin(122, 126, 128), r: 0.9, k: 1 }, { c: lin(50, 54, 66), r: 0.92, k: 1 }, { c: lin(38, 34, 31), r: 0.6, k: 2 },
+    { c: lin(30, 25, 22), r: 0.6, k: 4 }, { c: lin(84, 18, 15), r: 0.26, k: 5 }, { c: lin(172, 154, 116), r: 0.36, k: 0 }, { c: lin(186, 184, 168), r: 0.12, k: 0 },
+  ],
+};
+
+export const COLOR_FN = /* glsl */ `
+float n3v(vec3 p) { return texture(tNoise, p).r; }
+vec4 n4v(vec3 p) { return texture(tNoise, p); }
+`;
+
+export function skinMaterial(table, noise, opts = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0 });
+  const u = {
+    uTabA: { value: table.map((t) => new THREE.Vector4(...t.c, t.r)) },
+    uTabK: { value: table.map((t) => t.k) },
+    tNoise: { value: noise },
+    uEmit: { value: new THREE.Color(...(opts.emit || [0, 0, 0])) },
+    uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
+    uSplat: { value: 0 },
+  };
+  m.userData.u = u;
+  m.customProgramCacheKey = () => 'game-skin' + (opts.key || '');
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO;
+varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+precision highp sampler3D;
+varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
+uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat;
+float gRgh, gSSS, gAO;
+${COLOR_FN}
+vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
+  vec3 sx = dFdx(sp), sy = dFdy(sp);
+  vec3 r1 = cross(sy, n), r2 = cross(n, sx);
+  float det = dot(sx, r1) * fd;
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(abs(det) * n - g);
+}
+float gH;
+`)
+      .replace('#include <color_fragment>', `
+{
+  vec3 bp = vBind.xyz;
+  float w[8] = float[8](vMA.x, vMA.y, vMA.z, vMA.w, vMB.x, vMB.y, vMB.z, vMB.w);
+  vec3 alb = vec3(0.0); float rg = 0.0, woven = 0.0, rubber = 0.0, skin = 0.0, hair = 0.0, flesh = 0.0, film = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float a = w[i]; if (a < 0.004) continue;
+    alb += a * uTabA[i].rgb; rg += a * uTabA[i].a;
+    float k = uTabK[i];
+    woven += a * float(k == 1.0); rubber += a * float(k == 2.0); skin += a * float(k == 3.0); hair += a * float(k == 4.0); flesh += a * float(k == 5.0); film += a * float(k == 6.0);
+  }
+  vec4 nA = n4v(bp * 2.3), nB = n4v(bp * 9.0 + 0.31), nC = n4v(bp * 31.0 + 0.7);
+  float px = length(fwidth(bp));                 // detail fades out before it can shimmer
+  float fine = 1.0 - smoothstep(0.0004, 0.0012, px), mid = 1.0 - smoothstep(0.003, 0.012, px);
+  gH = 0.0;
+  gH += woven * fine * (sin(bp.x * 1500.0 + bp.z * 700.0) * sin(bp.y * 1500.0) * 0.00022 + nC.g * 0.0009);
+  gH += film * mid * (abs(n3v(bp * vec3(5.0, 3.4, 5.0) + nA.g * 0.35) - 0.5) * 0.0052 + abs(nB.r - 0.5) * 0.0009);   // crinkled sheet
+  gH += rubber * mid * (nC.b * 0.0006);
+  gH += skin * mid * (nC.b * 0.0011 + nB.b * 0.0012);
+  gH += hair * mid * sin(bp.x * 900.0 + bp.z * 500.0 + nB.r * 14.0) * 0.0007;
+  gH += flesh * mid * (nC.b * 0.0042 + nB.g * 0.003);
+  alb *= 0.86 + 0.28 * nA.r;
+  // skin: livid patches and veins
+  alb = mix(alb, alb * vec3(0.80, 0.86, 0.80), skin * smoothstep(0.42, 0.62, nA.g));
+  alb = mix(alb, vec3(0.105, 0.055, 0.07), skin * smoothstep(0.55, 0.8, nB.r) * 0.45);
+  float vein = 1.0 - smoothstep(0.0, 0.055, abs(n3v(bp * 4.6 + 0.2) - 0.5));
+  alb = mix(alb, vec3(0.05, 0.055, 0.075), skin * vein * 0.4);
+  alb = mix(alb, alb * (0.5 + nC.g), flesh * 0.8);
+  // grime settles low, in cavities and where noise says so
+  float cav = 1.0 - clamp(vBind.w, 0.0, 1.0);
+  float gr = clamp(vEx.g * uGrime * (0.45 + nB.g * 1.1) + cav * 0.45 * uGrime, 0.0, 1.0);
+  gr = smoothstep(0.22, 0.95, gr);
+  alb = mix(alb, vec3(0.050, 0.040, 0.029), gr * 0.82);
+  rg = mix(rg, 0.93, gr * 0.7);
+  // blood: dried brown at the edge, wet and dark where thick
+  float bl = clamp(vEx.b * uBlood + uSplat * smoothstep(0.5, 0.72, nB.r + nA.g * 0.25) * smoothstep(0.9, 1.35, bp.y), 0.0, 1.0);
+  float bk = smoothstep(0.34, 0.62, bl + (nB.g - 0.5) * 0.7);
+  alb = mix(alb, mix(vec3(0.062, 0.010, 0.006), vec3(0.028, 0.0022, 0.0018), smoothstep(0.55, 0.95, bl)), bk * 0.93);
+  rg = mix(rg, mix(0.6, 0.2, smoothstep(0.6, 1.0, bl)), bk);
+  rg = mix(rg, rg * 0.5, uWet);
+  diffuseColor.rgb = alb;
+  gRgh = clamp(rg + (nC.r - 0.5) * 0.12, 0.05, 1.0);
+  gSSS = skin * (1.0 - bk);
+  gAO = clamp(vBind.w, 0.0, 1.0);
+}`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRgh;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpN(-vViewPosition, normal, gH, faceDirection);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += uEmit * vEx.r;`)
+      .replace('#include <aomap_fragment>', `
+reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
+reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
+reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.22, 0.05, 0.02);`);
+    patchLamps(sh, { ao: 'gAO' });
+  };
+  return m;
+}
