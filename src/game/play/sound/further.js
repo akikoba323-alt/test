@@ -16,30 +16,30 @@ export class Further {
 
   // ---- what stands between the fan and him: [how much is lost, where the rest is cut off]
   wall(z) {
-    const D = this.g.stage.up.doors, shut = (n) => 1 - sm(0.02, 0.5, Math.abs(D[n]?.k ?? 1)); if (z < -91) { const s = shut('crawl'); return [5 + 12 * s, 2600 - 2280 * s]; } if (z < WALL) return [0, 16000]; if (z < -77.9) return [7, 1500];
-    const s = shut('med'); if (z < -63) return [13 + 13 * s, 900 - 690 * s]; return [26 + 13 * shut('back'), 200];
+    const D = this.g.stage.up.doors, shut = (n) => 1 - sm(0.02, 0.5, Math.abs(D[n]?.k ?? 1)); if (z < -91) { const s = shut('crawl'); return [5 + 12 * s, 2600 - 2280 * s]; } if (z < WALL) return [0, 16000]; if (z < -77.9) return [5, 1800];
+    const s = shut('med'); if (z < -63) return [13 + 9 * s, 900 - 690 * s]; return [24 + 11 * shut('back'), 200];
   }
   // how silent it is when nothing turns: for those who would otherwise make a noise of their own
   get dead() { return this.g.story.cp === 'fan' && this.v < 0.02 && this.g.story.hushK < 0.3; }
 
   update(dt, e) {
-    const { g, S } = this, { L, z } = e, A = g.stage.air; if (z >= 0 || !A) return; this.small(dt, e); const V = A.fan.state.speed, from = this.v ?? V; this.v = V;
-    if (z < AIR) { this.fan(dt, A, V, from, L); this.pipes(dt, A, V, L); this.people(dt, e, A); this.lamps(dt, L, V); }
+    const { g, S } = this, { L, z } = e, A = g.stage.air; if (z >= 0 || !A) return; this.small(dt, e); const V = this.v = A.fan.state.speed;
+    if (z < AIR) { this.fan(dt, A, V, e); this.pipes(dt, A, V, L); this.people(dt, e, A); this.lamps(dt, L, V); if (z > -79) { this.sleeve(dt); this.couch(dt); } }
     // upstairs it is only the lowest note of it, in the duct over everybody's head; and out of the torn end, a breath
     else { const T = g.ductUp.torn, here = z > -61; S.hum('fantone', { id: 'far', lp: 170, wet: -8 })?.set(here && V > 0.05 ? (typeof T === 'number' ? -43 : -53) + 40 * Math.log10(V) : -99, typeof T === 'number' ? P(cx(T) + 0.75, 2.3, T) : null, { rate: Math.max(0.12, V), tau: 0.2 }); }
     if (z < AIR) S.hum('fantone', { id: 'far', lp: 170, wet: -8 })?.set(-99);
   }
 
   // ---- the fan. Air, blades, motor, belts and everything that is loose follow its speed; the current does not
-  fan(dt, A, V, from, L) {
-    const { S, T } = this, F = A.fan, M = F.rot.matrixWorld.elements, p = P(M[12], M[13], M[14]), [loss, cut] = this.wall(L.z), o = { loss, tau: 0.07 }, l10 = V > 0.001 ? Math.log10(V) : -3, near = L.z > -91 && L.z < WALL, on = F.state.on; const put = (n, l, q, x = {}) => S.put(n, l - loss * 0.8, q, { wet: -2, lp: cut < 9000 ? cut : undefined, ear3d: false, ...x });
-    const run = V > 0.045, tone = (n, l, q, x, id) => S.hum(n, { id: id || '', lp: 18000, wet: x.wet ?? -3 })?.set(run ? l : -99, q, { ...o, f: cut, rate: Math.max(0.05, V) });
-    tone('fanair', -17 + 50 * l10, p, {}); tone('fantone', -17 + 38 * l10, p, { wet: -1 }); tone('motor', -27 + 20 * l10, MOTOR, {});
+  fan(dt, A, V, e) {
+    const { S, T } = this, { L } = e, F = A.fan, M = F.rot.matrixWorld.elements, p = P(M[12], M[13], M[14]), [loss, cut] = this.wall(L.z), inside = L.z > -91 && L.z < -77.9, o = { loss, deep: inside ? 0.55 : 0.95, tau: 0.07 }, l10 = V > 0.001 ? Math.log10(V) : -3, near = L.z > -91 && L.z < WALL, on = F.state.on; this.say = (this.say ?? 0) + ((e.sub > 0 ? 1 : 0) - (this.say ?? 0)) * (1 - Math.exp(-dt / 0.5)); const dip = -1.5 - 2 * this.say, put = (n, l, q, x = {}) => S.put(n, l, q, { wet: -2, ear3d: false, ...x });
+    const run = V > 0.045, tone = (n, l, q, x, id) => S.hum(n, { id: id || '', lp: 18000, wet: x.wet ?? -3 })?.set(run ? l + dip : -99, q, { ...o, f: cut, rate: Math.max(0.05, V) });
+    tone('fanair', -17 + 42 * l10, p, {}); tone('fantone', -17 + 28 * l10, p, { wet: -1 }); tone('motor', -27 + 16 * l10, MOTOR, {});
     // as the belts lose their pull they begin to slap; and there are two speeds at which everything that is loose joins in
     tone('belt', -31 + 13 * l10 + 7 * sm(0.55, 0.16, V), MOTOR, {}); tone('rattleF', -39 + 12 * l10 + 15 * Math.exp(-(((V - 0.36) / 0.12) ** 2)) + 7 * Math.exp(-(((V - 0.72) / 0.06) ** 2)), P(p.x, 1.9, p.z - 0.3), {});
     S.hum('mains', { lp: 18000, wet: -4 })?.set(on ? -35 + 12 * (1 - V) ** 2 : -99, MOTOR, { loss, f: cut, tau: 0.012 });
     // through the opening beside it, once he is behind the wall
-    S.hum('fanair', { id: 'gap', lp: 18000, wet: -3 })?.set(run && L.z > WALL && L.z < -77.9 ? -25 + 50 * l10 : -99, OPEN, { loss: 0, f: 3200, rate: Math.max(0.05, V), tau: 0.07 });
+    S.hum('fanair', { id: 'gap', lp: 18000, wet: -3 })?.set(run && L.z > WALL && L.z < -77.9 ? -27 + 44 * l10 + dip : -99, OPEN, { loss: 0, f: 3200, rate: Math.max(0.05, V), tau: 0.07 });
 
     // one blade after the other, when they can be counted
     const n = Math.floor(F.state.ang * 10 / (Math.PI * 2)); if (this.pass !== null && n !== this.pass && V < 0.20 && V > 0.0015) { const k = sm(0.20, 0.12, V); put('whoosh', -33 + 20 * Math.log10(Math.min(1, V / 0.12)) + 20 * Math.log10(Math.max(0.05, k)), P(p.x + U(-0.4, 0.4), p.y, p.z), { rate: 0.62 + Math.min(1, V / 0.12) * 0.5, vary: 1.5 }); if (Math.random() < 0.10 + 0.14 * sm(0.03, 0.12, V)) put('slap', -35 + 30 * (V - 0.05), P((p.x + MOTOR.x) / 2, 1.0, MOTOR.z), { rate: U(0.86, 1.05) }); if (V < 0.07 && Math.random() < 0.5) put('ball', -41 + 40 * V, P(p.x, p.y, p.z - 0.5), { rate: 0.7 + V * 6 }); } this.pass = n;
@@ -54,7 +54,7 @@ export class Further {
     if (k < 0.012 && (this.end ?? 1) >= 0.012 && near) S.put('knife', -25, h, { wet: -3, rate: 0.84, vary: 0, off: 0.15 }); this.end = k;
 
     // the strips in the opening
-    const q = V; if (q > 0.22 && due(T, 'strip', dt, () => U(0.10, 0.5) / (q + 0.1))) S.put('strip', -38 + 12 * Math.log10(q), P(OPEN.x + U(-0.4, 0.4), U(0.6, 1.9), WALL), { wet: -3, rate: U(0.85, 1.15) });
+    const q = V; if (inside && q > 0.22 && due(T, 'strip', dt, () => U(0.10, 0.5) / (q + 0.1))) S.put('strip', -38 + 12 * Math.log10(q), P(OPEN.x + U(-0.4, 0.4), U(0.6, 1.9), WALL), { wet: -3, rate: U(0.85, 1.15) });
     for (const [n2, b] of [['me', this.g.hero.b], ['mate', this.g.mate.b], ['irena', this.g.people.irena?.b]]) { if (!b?.group.visible) continue; const d = Math.abs(b.pos.z - WALL) < 0.34 && b.pos.x < C - 0.6; if (d && !this.was[n2]) for (let i = 0; i < 4; i++) S.put('strip', n2 === 'me' ? -28 : -31, n2 === 'me' ? null : P(b.pos.x, 1.2, b.pos.z), { delay: i * U(0.07, 0.13), to: n2 === 'me' ? 'foley' : 'world', wet: -5, pan: i % 2 ? 0.4 : -0.4, rate: U(0.85, 1.1) }); this.was[n2] = d; }
   }
 
@@ -87,16 +87,23 @@ export class Further {
   }
   // tubes, and the tap
   lamps(dt, L, V) {
-    const { S, T } = this, K = this.g.stage.keys.lamps, med = L.z > -79; for (const [n, l] of [['med', -45], ['wait', -47], ['tools', -47]]) { const q = (this.k ||= {})[n] ??= K.find((k) => k.l?.n === n); if (!q) continue; const near = Math.abs(q.p.z - L.z) < 9 && (n === 'tools' ? L.z < WALL && L.z > -91 && V < 0.3 : med); S.hum('ballast', { id: n, wet: -5 })?.set(near ? l + db(q.on ?? 1) : -99, q.p, { tau: 0.02 }); }
+    const { S, T } = this, K = this.g.stage.keys.lamps, med = L.z > -79; for (const [n, l] of [['med', -46], ['wait', -48], ['tools', -50]]) { const q = (this.k ||= {})[n] ??= K.find((k) => k.l?.n === n); if (!q) continue; const near = Math.abs(q.p.z - L.z) < 9 && (n === 'tools' ? L.z < WALL && L.z > -91 && V < 0.3 : med); S.hum('ballast', { id: n, wet: -5 })?.set(near ? l + db(q.on ?? 1) : -99, q.p, { tau: 0.02 }); }
     if (L.z > -79 && L.z < -64 && due(T, 'tap', dt, () => U(1.5, 3.4))) S.put('plink', -36, TAP, { wet: -1, vary: 2 });
     if (L.z < WALL && L.z > -91 && V < 0.3 && due(T, 'raise', dt, () => U(1.9, 4.6))) S.put('drop', -37, P(RAISE.x + U(-0.2, 0.2), 0.1, RAISE.z + U(-0.2, 0.2)), { wet: 0, vary: 2 });
   }
 
+  // ---- his sleeve. What is wound round it comes off turn by turn: uCut.y says how much of it is left
+  sleeve(dt) {
+    const { S, g } = this, u = g.uCut, y = u.y, from = this.b0 ?? y; this.b0 = y; if (!(y < from && from - y < 0.2 && u.x > 1.5)) { this.un = 0; return; } this.un += from - y; if (this.un < 0.02) return; if (!this.peeled || S.c.currentTime > this.peeled) { const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), e = S.peel(P(p.x, p.y, p.z), 0.8 + 0.5 * (1 - y)); this.peeled = S.c.currentTime + (e ? e.s.buffer.duration * 0.72 : 0.6) + U(0.10, 0.34); if (Math.random() < 0.5) S.put('cloth', -40, P(p.x, p.y, p.z), { delay: U(0.3, 0.6), wet: -6, rate: 1.2 }); }
+  }
+  // paper on a couch, when somebody sits down on it or cannot sit still
+  couch(dt) { const { S, T, g } = this, s = g.mate.sat; if (!s || s.x === undefined || !s.k) { this.seat = 0; return; } const p = P(s.x, 0.66, s.z); if (!this.seat && s.k > 0.55) { this.seat = 1; S.paper(1.9, p); S.put('cloth', -32, p, { wet: -4, rate: 0.9 }); S.put('chain', -44, P(s.x, 0.3, s.z), { delay: 0.12, rate: 0.6 }); S.put('crinkle', -40, p, { delay: 0.55, wet: -5, rate: 0.9 }); } else if (this.seat && due(T, 'fidget', dt, () => U(5, 13))) S.paper(0.5, p); }
+
   // ---- on the way there: doors of planks, the telephone and its cord, the box she will not put down, the lamp that hangs by one end
   small(dt, { L }) {
-    const { S, T, was } = this, up = this.g.stage.up, D = up.doors, st = this.g.story; for (const n of ['hatch', 'crawl', 'med', 'back', 'racks']) { const d = D[n]; if (!d) continue; const t0 = was['d' + n]; was['d' + n] = d.t; if (t0 === undefined || t0 === d.t || Math.abs(d.t - d.k) < 0.3 || (S.doorAsk ?? null) !== null || (n === 'racks' && !st.rev)) continue; const e = d.o.position, T1 = 3 / (d.rate ?? 2.6), p = P(e.x + 0.3, 1.0, e.z); if (d.t) S.plank(p, true, n === 'med' ? 0.8 : n === 'hatch' ? 1.1 : 1); else { S.put('plank', -33, p, { rate: 0.9, off: 0.14, wet: -3 }); S.put('shut', -22 - (T1 > 4 ? 5 : 0), p, { delay: T1 * 0.82, wet: -3 }); } }
+    const { S, T, was } = this, up = this.g.stage.up, D = up.doors, st = this.g.story; for (const n of ['hatch', 'crawl', 'med', 'back', 'racks']) { const d = D[n]; if (!d) continue; const t0 = was['d' + n]; was['d' + n] = d.t; if (t0 === undefined || t0 === d.t || Math.abs(d.t - d.k) < 0.3 || (S.doorAsk ?? null) !== null || (n === 'racks' && !st.rev)) continue; const e = d.o.position, T1 = 3 / (d.rate ?? 2.6), p = P(e.x + 0.3, 1.0, e.z); if (d.t) S.plank(p, true, n === 'med' ? 0.8 : n === 'hatch' ? 1.1 : 1); else { S.put('plank', -33, p, { rate: 0.9, off: 0.14, wet: -3 }); S.put('shut', -27 - (T1 > 4 ? 4 : 0), p, { delay: T1 * 0.82, wet: -3 }); } }
     const ph = up.phone?.set, near = (p, d) => Math.abs(p.z - L.z) < d; if (ph?.visible && near(ph.position, 6)) { const p = ph.position, o = was.ph, v = o ? Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) / Math.max(dt, 1e-3) : 0; was.ph = P(p.x, p.y, p.z); if (v > 0.16 && v < 6 && due(T, 'cord', dt, () => U(0.30, 0.8) / (0.5 + v))) S.cord(P(p.x, p.y - 0.15, p.z), 0.6 + Math.min(1, v)); } else was.ph = null;
     const bx = up.blank; if (bx?.visible && near(bx.position, 7)) { const p = bx.position, o = was.bx, v = o ? Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) / Math.max(dt, 1e-3) : 0; was.bx = P(p.x, p.y, p.z); if (v > 0.03 && v < 5) { if ((this.rest ?? 0) > 0.5) S.carton(p, 1); this.rest = 0; if (v > 0.35 && due(T, 'box', dt, () => U(1.1, 3.2))) S.carton(p, 0.28); } else if (v < 0.03) this.rest = (this.rest ?? 0) + dt; } else { was.bx = null; this.rest = 0; }
-    const F = this.g.stage.fallen; if (F?.on && near(F.o.position, 9)) { S.hum('ballast', { id: 'loose', wet: -6 })?.set(-41 + db(F.now ?? 1), F.k.p, { tau: 0.006, rate: 1 }); if (F.dip !== was.dip && Math.random() < 0.75) S.put('relay', F.dip ? -41 : -38, F.k.p, { rate: U(1.5, 2.1), wet: -8 }); was.dip = F.dip; const a = Math.hypot(F.vx, F.vz), s = Math.sign(F.vx * 2 + F.vz); if (s !== was.sw && a > 0.02) { was.sw = s; S.put('chain', -45 + 12 * Math.log10(Math.min(1, a / 0.25) + 0.05), P(F.o.position.x, F.o.position.y, F.o.position.z), { wet: -6, rate: U(0.9, 1.1) }); } } else S.hum('ballast', { id: 'loose', wet: -6 })?.set(-99);
+    const F = this.g.stage.fallen; if (F?.on && near(F.o.position, 9)) { S.hum('ballast', { id: 'loose', wet: -6 })?.set(-45 + db(F.now ?? 1), F.k.p, { tau: 0.006, rate: 1 }); if (F.dip !== was.dip && Math.random() < 0.75) S.put('relay', F.dip ? -41 : -38, F.k.p, { rate: U(1.5, 2.1), wet: -8 }); was.dip = F.dip; const a = Math.hypot(F.vx, F.vz), s = Math.sign(F.vx * 2 + F.vz); if (s !== was.sw && a > 0.02) { was.sw = s; S.put('chain', -45 + 12 * Math.log10(Math.min(1, a / 0.25) + 0.05), P(F.o.position.x, F.o.position.y, F.o.position.z), { wet: -6, rate: U(0.9, 1.1) }); } } else S.hum('ballast', { id: 'loose', wet: -6 })?.set(-99);
   }
 }

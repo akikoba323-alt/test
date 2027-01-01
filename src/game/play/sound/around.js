@@ -27,7 +27,7 @@ export class Around {
     if (p.z > 0 !== L.z > 0) return { db: db + 40, lp: 300 };
     if (L.z < 0) for (const d of Object.values(this.g.stage.up.doors)) { const z = d.o.position.z; if ((z - L.z) * (z - p.z) >= 0) continue; const s = 1 - sm(0.02, 0.5, Math.abs(d.k)); db += 11 * s; lp = Math.min(lp, 20000 * (0.05 + 0.95 * (1 - s))); }
     // the wall the fan sits in has an opening beside it, with strips
-    if (L.z < -77.9 && p.z < -77.9 && (p.z + 84.05) * (L.z + 84.05) < 0) { db += 6; lp = Math.min(lp, 2200); }
+    if (L.z < AIR && p.z < AIR && (p.z + 84.05) * (L.z + 84.05) < 0) { db += 6; lp = Math.min(lp, 2200); }
     return { db, lp };
   }
   // which of the small things on the table this is
@@ -47,7 +47,7 @@ export class Around {
     this.hung = (!!this.rang && !st.calling && st.cp === 'gate' && st.hushK === 0) || this.more.dead; this.loose(st.prowl, dt, L); const quiet = still || this.gap > 0 || listening || this.hark || this.hung;
 
     this.walk(dt, { hero, mate, K, Q, stage, mask, sp, z }); this.breathe(dt, { hero, mate, mask, still, listening, C, L });
-    this.more.update(dt, { L, z, hero, mate }); this.ducts(dt, { below, hush, K, L, z }); this.rooms(dt, { z, st, next, listening, still, C, L, below }); this.others(dt, { quiet, still, Q, L, z, below, stage, mate }); this.ground(dt, { quiet, st, L, z, below, stage });
+    this.more.update(dt, { L, z, hero, mate, sub: this.sub }); this.ducts(dt, { below, hush, K, L, z }); this.rooms(dt, { z, st, next, listening, still, C, L, below }); this.others(dt, { quiet, still, Q, L, z, below, stage, mate }); this.ground(dt, { quiet, st, L, z, below, stage });
     // the cage
     const v = Math.abs(g.ground.lift - (this.was.lift ?? g.ground.lift)) / dt; this.was.lift = g.ground.lift; this.ride = (this.ride ?? 0) + ((st.ride ? Math.min(1.1, v > 20 ? this.ride : v) : 0) - (this.ride ?? 0)) * (1 - Math.exp(-dt * 2.2)); const r = this.ride; S.hum('shaft', { to: 'bed', wide: true, wet: -8 })?.set(r > 0.02 ? -29 + 12 * Math.log10(r) : -99, null, { rate: 0.7 + 0.35 * r, tau: 0.25 }); S.hum('winch', { to: 'bed', wet: -3 })?.set(r > 0.02 ? -40 + 14 * Math.log10(r) : -99, P(L.x, L.y + 3, L.z + 0.6), { rate: 0.5 + 0.55 * r, tau: 0.3 });
     // the weight of the place. Under a line of talk it makes room
@@ -124,7 +124,7 @@ export class Around {
 
   // ---- the yellow duct. It breathes over everybody's head from the first room to the last; when something fills it, it stops
   ducts(dt, { below, hush, K, L, z }) {
-    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : this.hark ? 0.55 : this.hung ? 0.8 : 0, D = below ? K.duct : up, torn = typeof D.torn === 'number', zt = torn ? D.torn : 0; plant = this.g.stage.air?.fan.state.speed ?? 1; if (L.z < AIR) { this.air = plant; S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set(-50 + 9 * Math.log10(0.04 + plant), null, { tau: 0.5 }); S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(-99); S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(-99); return; } this.air += ((1 - full) * sm(0.05, 0.6, plant) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
+    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : this.hark ? 0.55 : this.hung ? 0.8 : 0, D = below ? K.duct : up, torn = typeof D.torn === 'number', zt = torn ? D.torn : 0, plant = this.g.stage.air?.fan.state.speed ?? 1; if (L.z < AIR) { this.air = plant; S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set((L.z > -77.9 ? -57 : -51) + 9 * Math.log10(0.04 + plant), null, { tau: 0.5 }); S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(-99); S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(-99); return; } this.air += ((1 - full) * sm(0.05, 0.6, plant) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
     const zz = below ? Math.max(3, L.z) : Math.min(-1.6, L.z), y = below ? low(zz) : z < -50 ? low(zz + 60) : Math.min(2.7, ductUp(zz)), seam = Math.abs((((below ? zz : -zz - 0.3) + 1.2) % 2.4) - 1.2), a = this.air, l = -45 + 4 * Math.exp(-((seam / 0.45) ** 2)) + 20 * Math.log10(Math.max(0.003, a)) - (torn ? 9 : 0) - (this.ear * 4);
     S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(a > 0.02 ? l : -99, P(cx(zz) + 0.75, y, zz), { f: 900 + 500 * a + 300 * (1 - a) * (full ? 1 : 0), tau: 0.1 });
     // where it is torn the whole mine blows out of it; upstairs there is less of it left
@@ -170,7 +170,7 @@ export class Around {
     if (due(T, 'grain', dt, () => U(7, 21)) && !this.gap) { const zz = L.z + U(-5, 5); S.put('crumbs', below ? -44 : -50, P(cx(zz) + U(-2.3, 2.3), 0.1, zz), {}); }
     if (!quiet && below && due(T, 'settle', dt, () => U(26, 70))) S.put(Math.random() < 0.6 ? 'creak' : 'jack', -27, P(cx(L.z) + U(-2, 2), 2.8, L.z + U(8, 22) * (Math.random() < 0.5 ? -1 : 1)), { wet: 0 });
     // the lamps with a fault in them buzz, and tick when they catch again
-    let b = null, bd = 6.5; stage.keys.lamps.forEach((k, i) => { const d = Math.hypot(k.p.x - L.x, k.p.y - L.y, k.p.z - L.z); if ((k.p.z > 0) !== (L.z > 0)) return; const on = k.on ?? 1, o = (this.lit ||= [])[i] ?? on; this.lit[i] = on; if (d < 9 && ((o < 0.5 && on > 0.7) || (o > 0.7 && on < 0.5)) && S.c.currentTime > (this.tick ?? 0)) { this.tick = S.c.currentTime + U(0.03, 0.09); S.put('relay', stage.flick > 0 ? -36 : -43, k.p, { rate: U(1.2, 1.7), wet: -3, to: stage.flick > 0.2 ? 'big' : 'world' }); } if (i % 7 === 3 && d < bd) { bd = d; b = k; } }); S.hum('ballast', { id: 'bad', wet: -6 })?.set(b && L.z > AIR && !this.gap && st.hushK * (below ? 1 : 0) + (below ? 0 : 1) > 0.5 ? -42 + 20 * Math.log10(Math.max(0.03, b.on ?? 1)) : -99, b ? b.p : null, { tau: 0.02 });
+    let b = null, bd = 6.5; stage.keys.lamps.forEach((k, i) => { const d = Math.hypot(k.p.x - L.x, k.p.y - L.y, k.p.z - L.z); if ((k.p.z > 0) !== (L.z > 0)) return; const on = k.on ?? 1, o = (this.lit ||= [])[i] ?? on; this.lit[i] = on; if (d < 9 && ((o < 0.5 && on > 0.7) || (o > 0.7 && on < 0.5)) && S.c.currentTime > (this.tick ?? 0)) { this.tick = S.c.currentTime + U(0.03, 0.09); S.put('relay', stage.flick > 0 ? -36 : -43, k.p, { rate: U(1.2, 1.7), wet: -3, to: stage.flick > 0.2 ? 'big' : 'world' }); } if (i % 7 === 3 && d < bd) { bd = d; b = k; } }); S.hum('ballast', { id: 'bad', wet: -6 })?.set(b && L.z > AIR && !this.gap && st.hushK * (below ? 1 : 0) + (below ? 0 : 1) > 0.5 ? -48 + 20 * Math.log10(Math.max(0.03, Math.min(1, b.on ?? 1))) : -99, b ? b.p : null, { tau: 0.02 });
     void z; void LEVELS; void DUCT;
   }
 }
