@@ -95,9 +95,14 @@ void main() {
 
 const LENS = LIN + `uniform sampler2D tC, tD; uniform vec2 nf; uniform float focus, ap, maxR; uniform vec2 px;
 float coc(vec2 uv) { float z = lz(texture2D(tD, uv).r, nf); return clamp(ap * (z - focus) / z, -maxR, maxR); }
+// how far the blur of a point at uv reaches: what lies behind never spills over what is sharp in front of it
+float reach(vec2 uv, float c0) { float c = coc(uv); return c > c0 ? min(abs(c), abs(c0) * 1.8) : abs(c); }
 void main() {
-  float c0 = coc(uvv); vec3 acc = texture2D(tC, uvv).rgb; float W = 1.0; float a = ign(gl_FragCoord.xy) * 6.2832;
-  for (int i = 0; i < 34; i++) { float r = sqrt((float(i) + 0.5) / 34.0) * maxR; float t = a + float(i) * 2.39996; vec2 uv = uvv + vec2(cos(t), sin(t)) * r * px; float c = coc(uv); float s = c > c0 ? min(abs(c), abs(c0) * 1.8) : abs(c); float w = smoothstep(r - 1.0, r + 1.0, s); acc += texture2D(tC, uv).rgb * w; W += w; }
+  float c0 = coc(uvv), a = ign(gl_FragCoord.xy) * 6.2832, R = abs(c0), W = 1.0; vec3 acc = texture2D(tC, uvv).rgb;
+  // first ask ten places whether anything spills in here at all, and from how far. Most of a sharp face needs no more than that
+  for (int i = 0; i < 10; i++) { float r = (i < 4 ? 0.42 : 0.92) * maxR, t = a + float(i) * (i < 4 ? 1.5708 : 1.0472); R = max(R, reach(uvv + vec2(cos(t), sin(t)) * r * px, c0)); }
+  if (R < 0.8) { gl_FragColor = vec4(acc, 1.0); return; } R = min(maxR, R + 1.0); int n = int(clamp(36.0 * R * R / (maxR * maxR), 9.0, 34.0));
+  for (int i = 0; i < 34; i++) { if (i >= n) break; float r = sqrt((float(i) + 0.5) / float(n)) * R, t = a + float(i) * 2.39996; vec2 uv = uvv + vec2(cos(t), sin(t)) * r * px; float w = smoothstep(r - 1.0, r + 1.0, reach(uv, c0)); acc += texture2D(tC, uv).rgb * w; W += w; }
   gl_FragColor = vec4(acc / W, 1.0);
 }`;
 
@@ -141,7 +146,7 @@ vec3 hist(vec2 uv) { // sharp filter: nine samples folded into five
   float W = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y; return max(r / W, 0.0); }
 void main() {
   vec2 p = uvv * inS; ivec2 kb = ivec2(0), k0 = ivec2(floor(p + jit)), hi = ivec2(inS) - 1; float up = clamp(outS.x / inS.x, 1.0, 2.2), W = 0.0, W2 = 0.0, best = 0.0, dz = 1.0, mark = 0.0; vec3 sum = vec3(0.0), sof = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hh = vec3(-9.0);
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = clamp(k0 + ivec2(i, j), ivec2(0), hi); vec4 s4 = texelFetch(tC, q, 0); vec3 c = yc(fw(s4.rgb)); vec2 d = vec2(k0 + ivec2(i, j)) + 0.5 - jit - p; float w = exp(-dot(d, d) * 2.0 * up * up); sum += c * w; W += w; float w2 = exp(-dot(d, d) * 1.5); sof += c * w2; W2 += w2; best = max(best, w); m1 += c; m2 += c * c; lo = min(lo, c); hh = max(hh, c); float z = texelFetch(tD, q, 0).r; if (z < dz) { dz = z; mark = s4.a; kb = q; } }
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = clamp(k0 + ivec2(i, j), ivec2(0), hi); vec4 s4 = texelFetch(tC, q, 0); vec3 c = yc(fw(s4.rgb)); vec2 d = vec2(k0 + ivec2(i, j)) + 0.5 - jit - p; float w = exp(-dot(d, d) * 2.0 * up * up); sum += c * w; W += w; float w2 = exp(-dot(d, d) * 1.5); sof += c * w2; W2 += w2; best = max(best, w); m1 += c; m2 += c * c; lo = min(lo, c); hh = max(hh, c); if (((i + j) & 1) == 0) { float z = texelFetch(tD, q, 0).r; if (z < dz) { dz = z; mark = s4.a; kb = q; } } }
   vec3 cur = sum / max(W, 1e-5); sof /= W2; m1 /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
   vec4 wp = ip * vec4(uvv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); wp /= wp.w; bool own = mark < 0.9, known = false; vec4 mv = texelFetch(tV, min(kb / 2, textureSize(tV, 0) - 1), 0); float zz = lz(dz, nf); if (own) { known = mv.w > 0.0 && abs(mv.w - zz) < 0.22;
     if (known) wp.xyz -= mv.xyz; else { float bd = 0.8; vec3 mvv = vec3(0.0); for (int i = 0; i < 6; i++) { if (mp[i].w <= 0.0) continue; vec3 e = wp.xyz - mp[i].xyz; float l = length(e.xz); if (l < bd && e.y > -0.2 && e.y < 2.2) { bd = l; mvv = md[i]; } } wp.xyz -= mvv; } } else if (mv.w < 0.0 && abs(mv.w + zz) < 0.02 + zz * 0.012) wp.xyz -= mv.xyz; else { vec3 e = wp.xyz - cp; if (abs(e.x) < 1.25 && abs(e.z) < 1.45 && e.y > -0.2 && e.y < 2.75) wp.xyz -= cd; }
@@ -159,6 +164,7 @@ void main() { vec3 m = texture2D(t, uvv).rgb, a = texture2D(t, uvv + vec2(0.0, p
 // how bright the picture is (r) and the colour of the light in it (gba), on a small grid; people count for little in the
 // second, or a face that fills the picture would be taken for the colour of the lamp
 const LUM = `uniform sampler2D t; uniform vec2 px; void main() { float s = 0.0; vec3 m = vec3(0.0); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec4 c = texture2D(t, uvv + (vec2(float(x), float(y)) / 4.0 - 0.375) * px); s += log2(clamp(dot(c.rgb, vec3(0.3, 0.6, 0.1)), 0.002, 8.0)); float S = dot(c.rgb, vec3(1.0)), w = (c.a < 0.9 ? 0.25 : 1.0) * S / (0.06 + S); m += c.rgb / max(S, 1e-4) * w; } gl_FragColor = vec4(clamp((s / 16.0 + 9.0) / 12.0, 0.0, 1.0), m / 16.0); }`;
+const V = new THREE.Vector3();
 export class Post {
   constructor(r, q) {
     this.r = r; this.q = q;
@@ -180,6 +186,8 @@ export class Post {
     this.pLum = new Pass(LUM, { t: null, px: V2() }); this.lum = new THREE.WebGLRenderTarget(24, 14, { depthBuffer: false }); this.ev = 1; this.evT = 1; this.evN = 0; this.evBusy = false; this.evTime = 0; this.wb = [1, 1, 1]; this.wbT = [1, 1, 1];
     this.motion = new Motion(r); this.pv = M4(); this.vp = M4(); this.ip = M4(); this.n = 0;
   }
+  // what only a staged picture or a quick turn needs, put together beforehand
+  warm() { const t = this.r.getRenderTarget(); for (const p of [this.pLens, this.pMB]) p.go(this.r, this.p1, {}); this.r.setRenderTarget(t); }
   setQuality(q) { this.q = q; if (this.w) this.size(this.ow, this.oh, this.w, this.h); }
   // ow x oh is what reaches the screen, w x h is what gets drawn each frame
   size(ow, oh, w, h) {
@@ -200,7 +208,8 @@ export class Post {
   // depth of the big still pieces first, so nothing hidden is ever shaded
   first(list, cam) {
     if (!this.fm) { this.fs = new THREE.Scene(); this.fs.matrixWorldAutoUpdate = false; this.fm = new THREE.MeshBasicMaterial({ colorWrite: false }); this.fm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position;'); }; this.fm.customProgramCacheKey = () => 'first'; }
-    const C = this.fs.children; C.length = 0; for (const o of list) { let v = true; for (let q = o; q && v; q = q.parent) v = q.visible; if (v) C.push(o); } this.fs.overrideMaterial = this.fm; this.r.render(this.fs, cam); C.length = 0;
+    const C = this.fs.children; C.length = 0; const P = cam.position; for (const o of list) { let v = true; for (let q = o; q && v; q = q.parent) v = q.visible; if (!v) continue; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); V.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); if (V.distanceTo(P) - g.boundingSphere.radius < 11) C.push(o); }   /* what is far off hides next to nothing */
+    this.fs.overrideMaterial = this.fm; this.r.render(this.fs, cam); C.length = 0;
   }
   // f: {time, exposure, haze, lamps:[{x,y,z,s,c}], spots uniforms, hero, lens:{focus,ap}, blur, fade, hurt, vig, sat, cut}
   render(scene, cam, f, out = null) {

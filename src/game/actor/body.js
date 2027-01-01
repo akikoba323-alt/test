@@ -25,7 +25,8 @@ export class Body {
     this.style = { ...style };
     this.seed = seed;
     this.mesh = new THREE.SkinnedMesh(geometry, material);
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.renderOrder = -3;   // people first, then their hair, then the crowd, the room last: what they stand in front of need not be worked out
+   
     this.mesh.frustumCulled = false;
     this.group = new THREE.Group();
     this.group.add(this.rig.bones[0], this.mesh);

@@ -92,7 +92,7 @@ void main() { ${frag ? `vec3 n = normalize(vN), d, s, c = vC; float px = length(
   vec3 px1 = dFdx(vP), py1 = dFdy(vP), r1 = cross(py1, n), r2 = cross(n, px1); float det = dot(px1, r1);
 ${army ? `  vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz), V = normalize(cameraPosition - vP); float ao = clamp(vA, 0.0, 1.0); Live L = troop(vB.xyz, vWa, vWb, vEx, ao, bn, px, bx, by);
   vec3 g = sign(det) * ((dFdx(L.h) + L.g.x) * r1 + (dFdy(L.h) + L.g.y) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
-  hallLight(vP, n, V, L.r, d, s); gl_FragColor = vec4(L.c * d * mix(ao, 1.0, 0.1) + s * ao * mix(0.85, 0.25, L.r), 0.5);` : `    vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz); Dead D = dead(vB.xyz, vB.w, vWa, vWb, vEx, bn, px, bx, by); float soft = clamp(vWa.y + vWa.z, 0.0, 1.0);
+  hallLight(vP, n, V, L.r, d, s); d += uBounce * gAmb / (gAmb + 0.035) * 0.60 * (0.30 + 0.70 * max(dot(n, V), 0.0)); /* what the room gives back to the side one stands on: a man in the dark is a man, not a hole */ gl_FragColor = vec4(L.c * d * mix(ao, 1.0, 0.1) + s * ao * mix(0.85, 0.25, L.r), 0.5);` : `    vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz); Dead D = dead(vB.xyz, vB.w, vWa, vWb, vEx, bn, px, bx, by); float soft = clamp(vWa.y + vWa.z, 0.0, 1.0);
     vec3 g = sign(det) * ((dFdx(D.h) + D.g.x) * r1 + (dFdy(D.h) + D.g.y) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
     if (soft > 0.05) { Scan W = scan(6, vB.xyz, bn, 0.13, bx, by), F = scan(2, vB.xyz + vB.w, bn, 0.62, bx, by); vec3 td = W.dn * 0.5 * near + F.dn * 0.5; td -= bn * dot(td, bn); vec3 up3 = abs(bn.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), t1 = normalize(cross(up3, bn)), t2 = cross(bn, t1), q1 = normalize(cross(vec3(0.0, 1.0, 0.0) + n * 1e-3, n)), q2 = cross(n, q1); n = normalize(n + (q1 * dot(td, t1) + q2 * dot(td, t2)) * soft * (1.0 - D.wet)); D.c *= mix(1.0, mix(1.0, lumi(W.c), near) * (0.65 + 0.35 * lumi(F.c)), soft * (1.0 - D.wet)); }
     vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55); hallLight(vP, n, V, D.r, d, s); vec3 sss = mix(vec3(1.0), vec3(1.10, 0.96, 0.92), vWa.x); gl_FragColor = vec4(D.c * d * sss * ao + s * ao * mix(0.35, 1.0, max(D.wet, max(vWb.w, vWa.x * 0.55))), 0.5);`}` : 'gl_FragColor = vec4(vC, 1.0);'} }`,
@@ -109,7 +109,7 @@ export class Horde {
     this.lods = lods.map((l) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = l.geo.index; for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatA', 'aMatB', 'aEx', 'aAO']) g.setAttribute(k, l.geo.attributes[k]);
       const at = ['iA', 'iB'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(l.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; });
-      g.instanceCount = 0; const m = new THREE.Mesh(g, material(tex, table, l.frag, o)); m.frustumCulled = false; this.group.add(m); const dm = material(tex, table, true, o); dm.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }'; dm.colorWrite = false; dm.side = THREE.DoubleSide; dm.polygonOffset = true; dm.polygonOffsetFactor = 1.6; dm.polygonOffsetUnits = 3;
+      g.instanceCount = 0; const m = new THREE.Mesh(g, material(tex, table, l.frag, o)); m.frustumCulled = false; m.renderOrder = -1; this.group.add(m); const dm = material(tex, table, true, o); dm.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }'; dm.colorWrite = false; dm.side = THREE.DoubleSide; dm.polygonOffset = true; dm.polygonOffsetFactor = 1.6; dm.polygonOffsetUnits = 3;
       const gs = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) gs.setAttribute(k, g.attributes[k]); gs.index = l.geo.userData.shade ? new THREE.BufferAttribute(l.geo.userData.shade, 1) : l.geo.index; gs.instanceCount = 0; const sm = new THREE.Mesh(gs, dm); sm.frustumCulled = false; sm.visible = false; this.group.add(sm); m.userData.shade = false; sm.userData.shade = true;
       return { ...l, g, gs, at, m, c: 0 };
     });
@@ -126,14 +126,18 @@ export class Horde {
   cull(cam, all) {
     const L = this.lods, e = cam.matrixWorldInverse.elements, tan = Math.tan(cam.fov * Math.PI / 360), th = tan * cam.aspect, T = ++this.tick; let wrote = false;
     for (const l of L) l.c = 0;
-    const A = this.A, B = this.B;
+    const A = this.A, B = this.B, F = this.found ||= [], V = this.deep ||= new Float32Array(this.n); F.length = 0;
     for (let i = 0; i < this.n; i++) {
       const o = i * 4, x = A[o], y = A[o + 1] + 0.9, z = A[o + 2];
       if (y < -90 || (this.hide && this.hide(x, z, e, cam, y))) continue;
       const vz = -(e[2] * x + e[6] * y + e[10] * z + e[14]); if (vz < -1.5) continue;
       const vx = e[0] * x + e[4] * y + e[8] * z + e[12], vy = e[1] * x + e[5] * y + e[9] * z + e[13], pad = 1.6;
       if (Math.abs(vx) > vz * th * 1.06 + pad || Math.abs(vy) > vz * tan * 1.06 + pad) continue;
-      let k = 0; while (k < L.length - 1 && (vz > L[k].dist || L[k].c >= L[k].max)) k++;
+      V[i] = vz; F.push(i);
+    }
+    F.sort((a, b) => V[a] - V[b]);   // the nearest first: they hide most of the others, and the fine models go to them
+    for (const i of F) {
+      const o = i * 4, vz = V[i]; let k = 0; while (k < L.length - 1 && (vz > L[k].dist || L[k].c >= L[k].max)) k++;
       const l = L[k]; if (l.c >= l.max) continue; B[o + 1] = this.mind.M[i].pitch;
       // the far ones get a new pose every other frame; in between nobody can tell
       if (all || vz < 4 || this.seen[i] < T - 1 || (i + T) % 2) { this.mind.write(i, this.pose, B[o] * NB * 12); wrote = true; } this.seen[i] = T;

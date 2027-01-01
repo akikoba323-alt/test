@@ -184,9 +184,10 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
 }
 `;
 
-// Inject the hall lighting into a built-in lit material. Needs world position and normal.
+// Inject the hall lighting into a built-in lit material. Needs world position and normal. thin: for wires a few millimetres
+// wide, on which nobody can see whether the edge of a shadow is soft: one look into the shadow map a lamp
 export function patchLamps(sh, o = {}) {
-  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n#define KEYROT\n' + (o.sss ? '#define SSS\n' : '') + (o.hair ? '#define HAIRKK\n' : '');
+  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n' + (o.thin ? '' : '#define KEYROT\n') + (o.sss ? '#define SSS\n' : '') + (o.hair ? '#define HAIRKK\n' : '');
   Object.assign(sh.uniforms, lampU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPl;')
     .replace('#include <project_vertex>', `#include <project_vertex>
