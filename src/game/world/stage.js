@@ -35,7 +35,7 @@ export class Stage {
   walk(i, x, z, v, c, yaw) { (this.going ||= {})[i] = { x, z, v, c, yaw }; this.man(i, { clip: v > 2 ? 7 : 2 }); }
   reset() { const T = this.troops; this.going = {}; T.to = {}; this.ps.forEach(([[x, , z, yaw, c], s], i) => { const q = i * 4; T.A[q] = x; T.A[q + 2] = z; T.A[q + 3] = T.yawT[i] = T.home[i] = yaw; T.B[q] = c; T.C[q + 1] = 0; s[0] = x; s[1] = z; }); for (const d of Object.values(this.up.doors)) { d.t = d.k = 0; } this.off.length = 0; this.boost = 0; this.alarm = 0; this.flick = 0; this.power = 1; this.quiet = 0; }
   // put a man somewhere doing something
-  man(i, o) { const T = this.troops, q = i * 4; if (o.x !== undefined) T.A[q] = o.x; if (o.z !== undefined) T.A[q + 2] = o.z; if (o.yaw !== undefined) T.A[q + 3] = T.yawT[i] = T.home[i] = o.yaw; if (o.clip !== undefined) { T.C[q] = o.clip; T.C[q + 1] = 0; T.to ||= {}; T.to[i] = o.clip; } }
+  man(i, o) { const T = this.troops, q = i * 4; if (o.x !== undefined) T.A[q] = o.x; if (o.z !== undefined) T.A[q + 2] = o.z; if (o.x !== undefined || o.z !== undefined) { const s = this.ps[i][1]; s[0] = T.A[q]; s[1] = T.A[q + 2]; } if (o.yaw !== undefined) T.A[q + 3] = T.yawT[i] = T.home[i] = o.yaw; if (o.clip !== undefined) { T.C[q] = o.clip; T.C[q + 1] = 0; T.to ||= {}; T.to[i] = o.clip; } }
   hush(k) { this.quiet = k; }
   // where the cage is: z of its middle, height of its floor
   home(z, y) { const c = this.cage.root; c.position.set(cx(z), y, z); c.rotation.y = yawAt(z); c.updateMatrixWorld(true); }

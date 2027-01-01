@@ -46,8 +46,8 @@ export class Hero {
   wear(i) { this.fit = i; this.fits.forEach((q, k) => { q.visible = k === i; }); this.b.mesh = this.fits[i]; this.b.shut = i ? 0 : 2.35; }
   update(dt, inp, cam, others, o = {}) {
     const b = this.b; let mag = Math.min(1, Math.hypot(inp.x, inp.y));
-    if (inp.crouch && !this.locked) this.crouch = !this.crouch;
-    if (inp.run && mag > 0.6 && this.crouch) this.crouch = false;
+    if (inp.crouch && !this.locked) { this.crouch = !this.crouch; this.held = this.crouch && inp.run; }   // going down at a run: the run key has to be let go before it stands him up again
+    if (!inp.run) this.held = false; if (inp.run && !this.held && !this.locked && mag > 0.6 && this.crouch) this.crouch = false;
     b.crouchT = this.crouch ? 1 : 0; const run = inp.run && mag > 0.6 && !this.crouch && !inp.focus && !o.noRun; this.running = run;
     const sq = this.sq = this.g.squeeze(b.pos.z); let top = this.crouch ? 0.95 : run ? 3.35 : inp.focus ? 0.95 : 1.55; if (o.slow) top *= o.slow; top *= 1 - sq * 0.58;
     if (this.locked) mag = 0;

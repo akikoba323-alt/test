@@ -37,7 +37,7 @@ export class Ground {
     if (z < 2.75) y -= this.lift;
     if (y < 0.06 + r || y > 2.95 - r || z < 0.5 + r || z > 69.5) return true; const d = Math.abs(x - cx(z)), lim = 2.44 - Math.max(0, y - 2.3) * 0.4; if (d > lim - r) return true;
     if (y > 2.32 - r && x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - r) return true;                           // the air duct
-    for (const [X, Z, hx, hz, yaw, h] of this.lv.solid) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) return hx > 0.15 && hz > 0.15; }
+    for (const [X, Z, hx, hz, yaw, h] of this.lv.solid) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (hx > 0.15 && hz > 0.15) return true; } }
     return false;
   }
   ray(o, d, L, r) { if (this.solidAt(o.x, o.y, o.z, 0.02)) return L * 0.3; for (let t = 0; t < L; t += 0.045) { const k = Math.min(r, 0.03 + t * 0.6); if (this.solidAt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, k)) return Math.max(0, t - 0.045); } return L; }
