@@ -57,7 +57,7 @@ vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.145, 0.115, 0.100); return mix(ve
 #ifdef HAIRKK
 // a strand is a thin thread: one narrow pale highlight drawn towards the root, one wide one in the colour of the hair
 // drawn towards the tip, and light that comes through it from behind
-vec3 gHair, gT; float gKK = 0.5; vec2 gKN = vec2(70.0, 0.10);
+vec3 gHair, gT; float gKK = 0.5; vec2 gKN = vec2(70.0, 0.075);
 vec3 strand(vec3 L, vec3 V, vec3 N) { vec3 H = normalize(L + V); float a = dot(normalize(gT - N * 0.10), H), b = dot(normalize(gT + N * 0.16), H); return vec3(pow(max(0.0, 1.0 - a * a), gKN.x) * gKN.y) + gHair * (pow(max(0.0, 1.0 - b * b), 11.0) * 1.6 * mix(0.5, 1.25, gKK) + pow(max(0.0, -dot(L, V)), 6.0) * 1.1); }
 #endif
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
