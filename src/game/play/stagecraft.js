@@ -57,11 +57,11 @@ export const between = (st, a, b, side = 1) => {
   };
 };
 // A receiver against a head (i: -1 his right ear, 1 his left). The ear is 7 cm beside the middle of the head and 8 above its joint; the far cup lies before the
-// corner of the mouth. p, q: the receiver; its x runs from the mouth to the ear, its y away from the head. N, F: palm and fingers of the hand that holds it:
+// corner of the mouth. p, q: the receiver, h: where the hand has it, nearer to the mouth; its x runs from the mouth to the ear, its y away from the head. N, F: palm and fingers of the hand that holds it:
 // his own, along the cheek with the thumb behind, or that of somebody who stands in front of him and holds it there
 const em = new THREE.Matrix4(), ez = V();
 export const atEar = (b, i, o = {}, other = false) => { const m = b.b.head.matrixWorld, X = o.X ||= V(), Y = o.Y ||= V(), p = o.p ||= V(), F = o.F ||= V(), N = o.N ||= V(); X.set(i * 0.10, 0.68, -0.72).transformDirection(m); Y.set(i, -0.05, 0.10).transformDirection(m); Y.addScaledVector(X, -Y.dot(X)).normalize(); ez.crossVectors(X, Y); (o.q ||= new THREE.Quaternion()).setFromRotationMatrix(em.makeBasis(X, Y, ez));
-  p.set(i * 0.072, 0.082, -0.010).applyMatrix4(m).addScaledVector(X, -0.085).addScaledVector(Y, 0.034); if (other) F.set(i * 0.10, -0.12, -0.98); else F.set(-i * 0.12, 0.96, 0.12); F.transformDirection(m); N.copy(Y).negate(); return o; };
+  p.set(i * 0.072, 0.082, -0.010).applyMatrix4(m).addScaledVector(X, -0.085).addScaledVector(Y, 0.034); if (other) F.set(i * 0.10, -0.12, -0.98); else F.set(-i * 0.30, 0.90, -0.35); F.transformDirection(m); N.copy(Y).negate(); (o.h ||= V()).copy(p).addScaledVector(X, other ? 0 : -0.022); return o; };
 // the hand round the grip of it: P the middle of the receiver, F and N in the world
 const own = (b, v) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [c * v.x - s * v.z, v.y, s * v.x + c * v.z]; }, gp = V(), gf = V(), gn = V();
 export const clasp = (b, s, P, F, N, k, grip) => { gf.copy(F).normalize(); gn.copy(N).addScaledVector(gf, -N.dot(gf)).normalize(); gp.copy(P).addScaledVector(gf, -0.007).addScaledVector(gn, -0.034); const n = own(b, gn); if (s === 'L') for (let i = 0; i < 3; i++) n[i] = -n[i]; grab(b, s, gp, n, own(b, gf.negate()), k, grip); };
