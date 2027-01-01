@@ -15,7 +15,7 @@ export class KeyLights {
   // root: set pieces drawn with the set material; crowds: Horde instances
   cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat) this.solid.push(o); }); this.crowd = crowds; }
   pick(cam) {
-    const e = cam.matrixWorld.elements, P = cam.position, all = this.lamps.map((k) => { const dx = k.p.x - P.x, dy = k.p.y - P.y, dz = k.p.z - P.z, d = Math.hypot(dx, dy, dz), f = -(dx * e[8] + dy * e[9] + dz * e[10]); return [d + (f < -k.l.range * 0.8 ? 40 : 0) - Math.min(4, k.lum), k, d]; }).sort((a, b) => a[0] - b[0]).slice(0, N), want = new Set(all.map((a) => a[1]));
+    const e = cam.matrixWorld.elements, P = cam.position, all = this.lamps.map((k) => { const dx = k.p.x - P.x, dy = k.p.y - P.y, dz = k.p.z - P.z, d = Math.hypot(dx, dy, dz), f = -(dx * e[8] + dy * e[9] + dz * e[10]); return [d + ((k.p.z > 0) !== (P.z > 0.2) ? 400 : 0) + (f < -k.l.range * 0.8 ? 40 : 0) - Math.min(4, k.lum), k, d]; }).sort((a, b) => a[0] - b[0]).slice(0, N), want = new Set(all.map((a) => a[1]));
     const fresh = []; this.slots.forEach((k, i) => { if (k && !want.has(k)) { k.slot = -1; this.slots[i] = null; } }); for (const [, k] of all) if (k.slot < 0) { const i = this.slots.indexOf(null); this.slots[i] = k; k.slot = i; fresh.push(k); }
     this.slots.forEach((k, i) => { if (!k) { lampU.uKC.value[i].w = 0; return; } const d = k.p.distanceTo(P); lampU.uKP.value[i].set(k.p.x, k.p.y, k.p.z, k.l.range); lampU.uKD.value[i].set(...k.l.d, k.l.cos); lampU.uKC.value[i].set(...k.l.c, THREE.MathUtils.smoothstep(46 - d, 0, 10) * (k.on ?? 1)); lampU.uKM.value[i].copy(k.m); });
     return [fresh, all.map((a) => a[1])];

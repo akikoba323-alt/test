@@ -6,12 +6,13 @@ import jonah0 from './assets/jonah0.bin';
 import marcus0 from './assets/marcus0.bin';
 import man from './assets/man.bin';
 import woman from './assets/woman.bin';
+import hung from './assets/hung.bin';
 import soldier from './assets/soldier.bin';
 import soldier1 from './assets/soldier_lod1.bin';
 import zombie from './assets/zombie.bin';
 import zombie1 from './assets/zombie_lod1.bin';
 
-const RAW = { jonah, marcus, jonah0, marcus0, man, woman, irena: woman, woman1: woman, holt: man, man1: man, man2: man, soldier, soldier1, zombie, zombie1 };
+const RAW = { hung, jonah, marcus, jonah0, marcus0, man, woman, irena: woman, woman1: woman, holt: man, man1: man, man2: man, soldier, soldier1, zombie, zombie1 };
 export async function loadGeometry(name) {
   const s = new Blob([RAW[name]]).stream().pipeThrough(new DecompressionStream('gzip'));
   const buf = await new Response(s).arrayBuffer(), dv = new DataView(buf);

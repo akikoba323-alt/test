@@ -1,0 +1,60 @@
+// Everyone above ground with a face: eyes that settle, blink and drift, mouths that move when they talk,
+// small habits, and the moment when all of it stops because something far below has moved.
+import * as THREE from 'three';
+import { Body, HUMAN_STYLE } from '../actor/body.js';
+import { drive } from './hero.js';
+import { damp, clamp, wrap, smooth } from '../actor/ik.js';
+import { noise2 } from '../../core/rng.js';
+import { UP, CAGE, cx } from '../mine/line.js';
+
+const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4(), fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n * 127.1) * 43758.5453);
+// eyes and mouth of a living person. u: uniforms of the face being worn
+export function face(b, u, dt, o = {}) {
+  const t = b.faceT = (b.faceT ?? b.seed * 3.7) + dt, k = Math.floor(t * 0.9 + noise2(t * 0.3, b.seed) * 0.8), fix = o.fix ?? 0.35, gx = (h1(k + b.seed) - 0.5) * 0.30 * fix, gy = (h1(k * 1.7 + b.seed) - 0.5) * 0.16 * fix, want = clamp((b.look.yaw - (b.lookS?.[0].x ?? 0)) * 0.9, -0.34, 0.34); b.eyeX = damp(b.eyeX ?? 0, gx + want, 26, dt); b.eyeY = damp(b.eyeY ?? 0, gy + (o.down ?? 0), 26, dt);
+  const e = o.period ?? 3.4, c = Math.floor(t / e), p = fr(t / e) * e - h1(c + b.seed) * (e - 0.5), bl = p > 0 && p < 0.24 ? Math.sin(Math.min(1, p / 0.24) * Math.PI) : 0; b.lidK = damp(b.lidK ?? 1, o.lid ?? 1, 8, dt); const q = Math.max(0, b.lidK - bl * 1.3);
+  for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, q); const a = o.talk > 0.15 ? Math.max(0, noise2(t * 6.3, b.seed + 3) * 0.9 + 0.22) * (0.5 + 0.5 * Math.abs(noise2(t * 1.9, b.seed + 9) + 0.4)) * 0.62 : 0; b.jaw = damp(b.jaw, a, 20, dt);
+}
+// move a body by a step that is not its own: the floor it stands on is moving
+export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
+
+export class Person {
+  constructor(geo, mat, style, seed) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 7, ...style }, seed); this.b.shut = 2.35; this.u = mat.userData.u; this.talk = 0; this.look = null; this.act = null; this.path = []; this.still = 0; this.sk = 0; this.t = seed * 1.7; this.radius = 0.25; this.face = null; this.ak = 0; }
+  get pos() { return this.b.pos; }
+  place(x, z, yaw) { this.b.place(x, 0, z, yaw); this.yaw = yaw; this.path.length = 0; this.b.first = true; }
+  walk(...pts) { this.path = pts; }
+  aim(p) { const b = this.b, e = b.b.head.matrixWorld.elements, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14]; b.look.yaw = clamp(wrap(Math.atan2(dx, dz) - b.yaw), -1.25, 1.25); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz)); }
+  update(dt, hero) {
+    const b = this.b, A = b.add; this.sk = damp(this.sk, this.still, this.still ? 9 : 3, dt); const q = 1 - this.sk * 0.97; this.t += dt * q; this.talk = Math.max(0, this.talk - dt); const t = this.t; for (const n in A) A[n] = [0, 0, 0]; b.hipOff.set(0, 0, 0); b.stand.L = [0, 0]; b.stand.R = [0, 0]; b.crouchT = 0; b.look.w = 1;
+    const P = this.path[0]; let wx = 0, wz = 0, yaw = this.yaw; if (P) { const dx = P.x - b.pos.x, dz = P.z - b.pos.z, d = Math.hypot(dx, dz), s = Math.min(P.v ?? 1.2, d * 2.4) * q; if (d < 0.1) { if (P.yaw !== undefined) this.yaw = P.yaw; this.path.shift(); } else { wx = dx / d * s; wz = dz / d * s; yaw = d > 0.35 ? Math.atan2(dx, dz) : P.yaw ?? yaw; } }
+    drive(b, wx, wz, yaw, dt, { turn: 4 }); b.pos.x += b.vel.x * dt; b.pos.z += b.vel.z * dt;
+    b.look.yaw = noise2(t * 0.31, b.seed) * 0.55; b.look.pitch = 0.10 + noise2(t * 0.23, b.seed + 4) * 0.2; this.ak = damp(this.ak, this.act && !P ? 1 : 0, 4, dt); for (const s of ['L', 'R']) if (!this.act) b.hand[s].w = damp(b.hand[s].w, 0, 6, dt); if (this.act) this.act(b, t, dt * q, this.ak, this);
+    if (this.talk > 0 && !this.keep) { const g = Math.max(0, noise2(t * 0.9, b.seed + 20)) * 14; A.head = [(A.head?.[0] || 0) + noise2(t * 2.1, b.seed) * 3, 0, noise2(t * 1.3, b.seed + 2) * 4]; if (!this.act) { A.uarmR = [-10 - g, 0, 0]; A.farmR = [-26 - g * 2.4, 0, 0]; } }
+    if (this.bow) { A.neck = [-this.bow * 0.4, 0, 0]; A.head = [(A.head?.[0] || 0) - this.bow * 0.6, A.head?.[1] || 0, A.head?.[2] || 0]; }
+    if (this.look) this.aim(this.look.isVector3 ? this.look : this.look.boneWorld('head', v)); else if (this.talk > 0 && hero) this.aim(hero.b.boneWorld('head', v)); if (this.frozen) this.aim(this.frozen);
+    b.effort = this.still ? 0 : 0.1; face(b, this.u, dt, { talk: this.talk, ...(this.face || {}) }); b.update(dt);
+  }
+}
+// palm basis: X out of the left palm's back (into the right palm), Y from the fingers to the wrist
+export function palm(h, X, Y) { const x = X.clone().normalize(), y = Y.clone().addScaledVector(x, -Y.dot(x)).normalize(), z = new THREE.Vector3().crossVectors(x, y); (h.q ||= new THREE.Quaternion()).setFromRotationMatrix(m.makeBasis(x, y, z)); }
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+// both arms round a box. box: the object that follows
+export const carry = (box) => (b, k) => {
+  const A = b.add, s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), y = b.floor + 0.93 + (b.hipY - 0.95) * 0.9; A.sp1 = [-3 * k, 0, 0]; A.sp2 = [-3 * k, 0, 0]; box.position.set(b.pos.x, y, b.pos.z).addScaledVector(F, 0.385); box.rotation.set(0, b.yaw + Math.PI / 2, 0);
+  for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.p.copy(box.position).addScaledVector(L, i * 0.185).addScaledVector(F, -0.03); H.p.y += 0.075; palm(H, L, V().copy(F).multiplyScalar(-0.9).addScaledVector(L, i * 0.35).setY(0.12)); H.w = k; H.grip = 0.22; H.pole = (H.pole || V()).copy(L).multiplyScalar(i * 0.7).setY(-0.75).addScaledVector(F, -0.4); }
+};
+// pen on paper: `at` the line being written, st.on while he writes
+export const write = (at, rest, st) => (b, k, dt) => {
+  st.t = (st.t || 0) + dt; st.k = damp(st.k || 0, st.on ? 1 : 0, 6, dt); const A = b.add, s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), u = st.t; A.hips = [5 * k, 0, 0]; A.sp1 = [6 * k, 0, 0]; A.sp2 = [7 * k, -4 * k, 0]; A.chest = [3 * k, -4 * k, 0]; A.neck = [-4 * k, 0, 0]; A.head = [-8 * k, 0, 3 * k]; b.look.w = 1 - 0.35 * k;
+  const R = b.hand.R, H = b.hand.L; R.p.copy(at).addScaledVector(L, -((u * 0.018 * st.k) % 0.07) + 0.03).addScaledVector(F, -0.035); R.p.y += 0.068 + st.k * Math.sin(u * 17) * 0.0022 + (1 - st.k) * 0.014; R.p.addScaledVector(L, st.k * Math.sin(u * 23) * 0.003); palm(R, V(0, -0.75, 0).addScaledVector(L, 0.65), V().copy(F).multiplyScalar(-0.8).setY(0.45)); R.w = k; R.grip = 0.62; R.pole = (R.pole || V()).copy(L).multiplyScalar(-0.7).setY(-0.7).addScaledVector(F, -0.3);
+  H.p.copy(rest); H.p.y += 0.045; palm(H, V(0, 1, 0), V().copy(F).multiplyScalar(-1)); H.w = k; H.grip = 0.14; H.pole = (H.pole || V()).copy(L).multiplyScalar(0.7).setY(-0.7).addScaledVector(F, -0.3);
+};
+// things taken from a tray one by one, shown, and put down
+export const handler = (rest, st) => (b, t, dt, k) => {
+  const s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), A = b.add; A.hips = [5 * k, 0, 0]; A.sp1 = [6 * k, 0, 0]; A.sp2 = [7 * k, 0, 0]; A.chest = [4 * k, 0, 0]; st.k = damp(st.k || 0, st.item && !st.down ? 1 : 0, 5, dt); const R = b.hand.R, H = b.hand.L; st.p ||= V().copy(rest).addScaledVector(L, -0.26);
+  if (st.item) { const it = st.item; it.home ||= it.position.clone(); it.ry ??= it.rotation.y; const top = v.copy(it.home); st.p.lerp(top, 1 - Math.exp(-dt * 6)); const near = smooth(0.12, 0.02, st.p.distanceTo(it.home)); st.near = near; const up = st.up = damp(st.up || 0, near > 0.8 && !st.down ? 1 : 0, 3.2, dt); it.position.copy(it.home); it.position.y += up * 0.135; it.position.addScaledVector(F, -up * 0.10).addScaledVector(L, -up * 0.02); it.rotation.set(up * 0.55, it.ry + up * Math.sin(t * 0.8) * 0.35, up * 0.2); R.p.copy(it.position); R.p.y += 0.050 - up * 0.01; R.p.addScaledVector(L, -0.035).addScaledVector(F, -0.055); palm(R, V(0, -0.85, 0).addScaledVector(L, 0.45), V().copy(F).multiplyScalar(-0.85).setY(0.45 - up * 0.3)); R.grip = 0.30 + near * 0.30; if (st.down && up < 0.03) { it.position.copy(it.home); it.rotation.set(0, it.ry, 0); st.item = null; st.down = false; } } else { st.p.lerp(w.copy(rest).addScaledVector(L, -0.28), 1 - Math.exp(-dt * 4)); R.p.copy(st.p); R.p.y += 0.045; palm(R, V(0, -1, 0), V().copy(F).multiplyScalar(-1)); R.grip = damp(R.grip, 0.15, 6, dt); }
+  R.w = k; R.pole = (R.pole || V()).copy(L).multiplyScalar(-0.7).setY(-0.7).addScaledVector(F, -0.3); H.p.copy(rest).addScaledVector(L, 0.26); H.p.y += 0.045; palm(H, V(0, 1, 0), V().copy(F).multiplyScalar(-1)); H.w = k; H.grip = 0.15; H.pole = (H.pole || V()).copy(L).multiplyScalar(0.7).setY(-0.7).addScaledVector(F, -0.3);
+};
+export const sit = (h, L, R, arms) => (b, t, dt, k) => { const A = b.add; b.hipOff.set(0, (h - (b.P.hipY - 0.014)) * k, 0); b.stand.L = [L[0] * k, L[1] * k]; b.stand.R = [R[0] * k, R[1] * k]; A.sp1 = [12 * k, 0, 0]; A.sp2 = [12 * k, 0, 0]; A.chest = [7 * k, 0, 0]; A.neck = [-6 * k, 0, 0]; arms?.(b, t, dt, k); };
+// a hand that holds something at a place in front of the body (left, up from the floor, forward)
+export const hold = (b, s, x, y, z, k, X, Y, grip = 0.5) => { const sn = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -sn), F = V(sn, 0, c), H = b.hand[s], i = s === 'L' ? 1 : -1; H.p.set(b.pos.x, b.floor + y, b.pos.z).addScaledVector(L, x).addScaledVector(F, z); palm(H, V().addScaledVector(L, X[0]).addScaledVector(F, X[2]).setY(X[1]), V().addScaledVector(L, Y[0]).addScaledVector(F, Y[2]).setY(Y[1])); H.w = k; H.grip = grip; H.pole = (H.pole || V()).copy(L).multiplyScalar(i * 0.7).setY(-0.7).addScaledVector(F, -0.3); };
+export const cageZ = (up) => (up ? UP : 0) + CAGE, cageX = () => cx(CAGE);

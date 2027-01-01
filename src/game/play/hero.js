@@ -24,7 +24,7 @@ export function wallTouch(b, side, dt, want) {
   const h = b.hand[side], s = side === 'L' ? 1 : -1; let k = 0;
   if (want) {
     const a = yawAt(b.pos.z), f = Math.cos(b.yaw - a), sx = Math.sign(s * f) || 1, off = b.pos.x - cx(b.pos.z), d = 2.36 - sx * off;      // which wall is on that side, and how far
-    if (Math.abs(f) > 0.6 && d < 0.66 && b.pos.z > 3.2) {
+    if (Math.abs(f) > 0.6 && d < 0.66 && (b.pos.z > 3.2 || (b.pos.z < -50 && b.pos.z > -56))) {
       k = 1 - smooth(0.50, 0.66, d); const fz = Math.sign(f), z = b.pos.z + fz * 0.20, nx = -sx * Math.cos(a), nz = sx * Math.sin(a);
       v.set(cx(z) + sx * 2.34, 1.16 + Math.sin(z * 2.3) * 0.05, z); const Y = w.set(-Math.sin(a) * fz * 0.55, -0.8, -Math.cos(a) * fz * 0.55).normalize().clone(), X = new THREE.Vector3(nx * s * sx * 0 + nx, 0, nz).multiplyScalar(1).addScaledVector(Y, -(nx * Y.x + nz * Y.z)).normalize().multiplyScalar(s > 0 ? 1 : 1), Z = new THREE.Vector3().crossVectors(X, Y);
       h.q = (h.q || new THREE.Quaternion()).slerp(new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(X, Y, Z)), h.w < 0.05 ? 1 : 1 - Math.exp(-dt * 10)); h.pole = null; h.grip = damp(h.grip, 0.12, 8, dt);
@@ -41,6 +41,9 @@ export class Hero {
   go(x, z, yaw) { this.auto = { x, z, yaw, t: 0 }; }
   get there() { const A = this.auto, b = this.b; return !A || (Math.hypot(A.x - b.pos.x, A.z - b.pos.z) < 0.13 && Math.abs(wrap(A.yaw - b.yaw)) < 0.16) || A.t > 5; }
   get pos() { return this.b.pos; }
+  // clothes: every outfit is a mesh on the same bones
+  outfit(list) { this.fits = list; this.wear(0); }
+  wear(i) { this.fit = i; this.fits.forEach((q, k) => { q.visible = k === i; }); this.b.mesh = this.fits[i]; this.b.shut = i ? 0 : 2.35; }
   update(dt, inp, cam, others, o = {}) {
     const b = this.b; let mag = Math.min(1, Math.hypot(inp.x, inp.y));
     if (inp.crouch && !this.locked) this.crouch = !this.crouch;

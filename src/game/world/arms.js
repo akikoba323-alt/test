@@ -1,5 +1,6 @@
 // What the garrison brought: armoured carriers, heavy machine guns behind shields, hanging gun
 // turrets, searchlights, sandbags, wire. Built around the origin; the caller sets g.at(...).
+import { sheet } from '../mine/salt.js';
 import { MAT as M } from './geo.js';
 const S2 = [-1, 1];
 export function carrier(g, tur) { // eight-wheeled carrier with a 30 mm turret; +Z is forward
@@ -30,8 +31,10 @@ export function turret(g) { // origin on the ring, +Z along the gun
   g.box(-0.36, 0.80, 0.28, 0.32, 0.26, 0.36, D, { r: 0.03 }); g.box(-0.36, 0.81, 0.465, 0.22, 0.15, 0.02, M.optic, { r: 0.01 }); g.tube([0.3, 0.66, -0.32], [0.3, 0.76, -0.32], 0.27, D, 16); g.tube([0.3, 0.74, -0.32], [0.3, 1.02, -0.32], 0.03, G, 6); g.box(0.3, 1.06, -0.16, 0.09, 0.12, 0.52, G, { r: 0.01 }); g.tube([0.3, 1.08, 0.08], [0.3, 1.08, 0.86], 0.018, G, 7); g.box(0.44, 1.02, -0.12, 0.16, 0.15, 0.22, D, { r: 0.01 }); g.box(0.3, 1.1, 0.06, 0.52, 0.36, 0.02, A, { r: 0.006 });
   g.box(0, 0.36, -1.22, 1.1, 0.4, 0.34, M.canvas, { r: 0.08 }); g.tube([0, 0.66, -0.75], [0, 0.98, -0.75], 0.03, G, 6); g.box(0, 1.04, -0.75, 0.13, 0.13, 0.13, M.lampR, { r: 0.03 });
 }
+const sg = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+function pillow(g, x, y, z, a, b, c, yaw, h, m) { const co = Math.cos(yaw), si = Math.sin(yaw); sheet(g, (u, v) => { const t = u * Math.PI * 2, f = (v - 0.5) * Math.PI, r = Math.cos(f) ** 0.55, X = sg(Math.cos(t), 0.42) * r * a, Z = sg(Math.sin(t), 0.55) * r * c, e = Math.abs(X) / a, sag = 1 - 0.34 * e ** 4, Y = sg(Math.sin(f), 0.72) * b * sag - 0.016 * (1 - e) + Math.sin(X * 34 + h * 9) * 0.004 + Math.sin(Z * 41 + X * 18 + h * 7) * 0.003; return [x + co * X + si * Z, y + Y, z - si * X + co * Z]; }, 20, 9, m, z, [x - co * 9, y, z + si * 9]); }
 export function bags(g, pts, rows = 4) { // sandbag wall along a polyline
-  let n = 0; for (let r = 0; r < rows; r++) for (let i = 0; i < pts.length - 1; i++) { const [x0, y0, z0] = pts[i], [x1, , z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), c = Math.max(1, Math.round(L / 0.50)), yaw = Math.atan2(z0 - z1, x1 - x0); for (let k = 0; k < c; k++) { const t = (k + (r % 2 ? 0.75 : 0.25)) / c; if (t > 1) continue; const h = Math.sin(++n * 91.7) * 0.5; g.box(x0 + (x1 - x0) * t, y0 + 0.075 + r * 0.142, z0 + (z1 - z0) * t, 0.53 + h * 0.04, 0.165, 0.30 + h * 0.03, { ...M.sand, c: M.sand.c.map((v) => v * (0.78 + 0.4 * Math.abs(h))) }, { rot: [h * 0.10, yaw + h * 0.12, h * 0.05], r: 0.062 }); } }
+  let n = 0; for (let r = 0; r < rows; r++) for (let i = 0; i < pts.length - 1; i++) { const [x0, y0, z0] = pts[i], [x1, , z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), c = Math.max(1, Math.round(L / 0.50)), yaw = Math.atan2(z0 - z1, x1 - x0); for (let k = 0; k < c; k++) { const t = (k + (r % 2 ? 0.75 : 0.25)) / c; if (t > 1) continue; const h = Math.sin(++n * 91.7) * 0.5; pillow(g, x0 + (x1 - x0) * t, y0 + 0.078 + r * 0.140, z0 + (z1 - z0) * t, 0.275 + h * 0.03, 0.088, 0.160 + h * 0.02, yaw + h * 0.14, h, { ...M.sand, c: M.sand.c.map((v) => v * (0.72 + 0.45 * Math.abs(h))) }); } }
 }
 export function heavyGun(g) { // .50 calibre on a tripod with a shield, muzzle +Z, grips at y 1.05
   const G = M.gun, A = M.armour; for (const [x, z] of [[-0.55, 0.45], [0.55, 0.45], [0, -0.8]]) { g.tube([0, 0.86, 0], [x, 0.04, z], 0.030, G, 7); g.box(x, 0.02, z, 0.14, 0.04, 0.14, G, { r: 0.01 }); }

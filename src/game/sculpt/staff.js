@@ -105,7 +105,7 @@ export function makeCivil(name, o) {
       } else { belt(p, off(J.sp1, 0, -0.085, 0), 0.003, 0.0165, 0.004, { k: 0.0015, mat: P.RUBBER, bones: ['hips', 'sp1'] }, 40); strap(p, [[off(J.chest, 0.055, 0.045, 0.13), V(0, 0, -1)], [off(J.chest, 0.100, 0.045, 0.12), V(-0.2, 0, -1)]], 0.046, 0.0016, { mat: P.SUIT, bones: ['chest'], k: 0.0015 }); }
       for (const [s, m] of SIDES) { const t = limb(J['thigh' + s], J['shin' + s], m); p.push(roundCone(t.at(0.94, 0, 0.018), limb(J['shin' + s], J['foot' + s], m).at(0.10, 0, 0.012), 0.050 * B, 0.050 * B, { k: 0.03, mat: P.TAPE, bones: ['thigh' + s, 'shin' + s] })); }
       liveHead(p, rig, P, lk);
-      const nr = f ? 0.0520 : 0.0605 * (o.wide ?? 1), N = off(J.neck, 0, 0.002, -0.008); collar(p, N, { rx: nr, rz: nr * 1.02, top: 0.026, pt: 0.030, gap: 0.26 + (o.coat ? 0.10 : 0) }, { k: 0.0012, mat: P.SUIT, bones: ['neck', 'chest'] });
+      const nr = f ? 0.0520 : 0.0605 * (o.wide ?? 1), N = off(J.neck, 0, 0.002, -0.008); collar(p, N, { rx: nr, rz: nr * 1.02, top: 0.026, pt: 0.030, gap: 0.26 + (o.coat ? 0.10 : 0), solid: true }, { k: 0.0012, mat: P.SUIT, bones: ['neck', 'chest'] });
       if (o.coat) collar(p, off(N, 0, -0.006, 0), { rx: nr + 0.0165, rz: nr + 0.0165, top: 0.022, pt: 0.026, gap: 0.78, th: 0.0030, fall: 0.55, back: 0.046, solid: true }, { k: 0.0020, mat: P.HAT, bones: ['neck', 'chest'] });
       hands(p, rig, { mat: P.SKIN, size: f ? 0.90 : 1.0 }); boots(p, rig, { mat: P.RUBBER, sole: P.RUBBER, w: f ? 0.92 : 1.0 }); return p;
     },

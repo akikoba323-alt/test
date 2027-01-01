@@ -19,6 +19,7 @@ export class ShoulderCam {
     this.pivot = new THREE.Vector3(); this.sh = new THREE.Vector3(); this.cur = [...MODES.indoor]; this.dist = 1.6;
     this.y = new Spring(2.1, 0.9); this.kick = new Spring(4.2, 0.32); this.kickR = new Spring(3.6, 0.35); this.roll = new Spring(1.8, 0.8);
   }
+  carry(dy, dz = 0) { for (const p of [this.pivot, this.sh, this.cam.position, this.shot?.pos, this.shot?.look]) if (p) { p.y += p === this.pivot ? 0 : dy; p.z += dz; } this.y.x += dy; }
   shake(t) { this.trauma = Math.min(1, this.trauma + t); }
   // shortest free distance from o along d against the blockers grown by r
   ray(o, d, L, r) {

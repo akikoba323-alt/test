@@ -18,24 +18,25 @@ export const ductY = (z) => H - 0.40 - Math.sin(((z / 2.4) % 1) * Math.PI) * 0.0
 
 // ---- the stretch of cloth duct over room 19. Something on hands and knees travels inside it
 export class Duct {
-  constructor(scene, mat) {
+  constructor(scene, mat, o = {}) {
+    this.z0 = o.z0 ?? DUCT[0]; this.z1 = o.z1 ?? DUCT[1]; this.yf = o.y || ductY; this.r = o.r ?? 0.30; this.seam = o.seam || ((z) => Math.abs(((z + 1.2) % 2.4) - 1.2));
     const U = this.U = 24, N = this.N = 112, n = (U + 1) * (N + 1), g = this.g = new THREE.BufferGeometry(), c = MAT.duct.c, s = [MAT.duct.r ?? 0.6, MAT.duct.m ?? 0, MAT.duct.k ?? 0, MAT.duct.w ?? 0];
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const C = new Float32Array(n * 3), S = new Float32Array(n * 4); this.ringC = [0.05, 0.05, 0.05];
-    for (let i = 0; i < n; i++) { const z = DUCT[0] + Math.floor(i / (U + 1)) / N * (DUCT[1] - DUCT[0]), ring = Math.abs(((z + 1.2) % 2.4) - 1.2) < 0.03; C.set(ring ? this.ringC : c, i * 3); S.set(s, i * 4); } g.setAttribute('aCol', new THREE.BufferAttribute(C, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4));
+    for (let i = 0; i < n; i++) { const z = this.z0 + Math.floor(i / (U + 1)) / N * (this.z1 - this.z0), ring = this.seam(z) < 0.03; C.set(ring ? this.ringC : c, i * 3); S.set(s, i * 4); } g.setAttribute('aCol', new THREE.BufferAttribute(C, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4));
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; scene.add(this.mesh); this.reset();
   }
   index(cut) { const { U, N } = this, id = []; for (let j = 0; j < N; j++) { if (cut !== null && j === cut) continue; for (let i = 0; i < U; i++) { const p = j * (U + 1) + i, q = p + U + 1; id.push(p, p + 1, q, q, p + 1, q + 1, p, q, p + 1, q, q + 1, p + 1); } } this.g.setIndex(id); }
   reset() { this.z = 60; this.amp = 0; this.want = 0; this.k = 0; this.kv = 0; this.torn = null; this.t = 0; this.index(null); this.shape(); }
-  tear(z) { this.torn = z; this.k = 0; this.kv = 0.6; this.index(Math.floor((z - DUCT[0]) / (DUCT[1] - DUCT[0]) * this.N)); }
+  tear(z) { this.torn = z; this.k = 0; this.kv = 0.6; this.index(Math.floor((z - this.z0) / (this.z1 - this.z0) * this.N)); }
   shape() {
     const { U, N, g } = this, P = g.attributes.position.array, t = this.t, A = this.amp, T = this.torn, L = 1.9;
     for (let j = 0, o = 0; j <= N; j++) {
-      const z = DUCT[0] + j / N * (DUCT[1] - DUCT[0]), c = cx(z) + 0.75, y = ductY(z), q = z - this.z, body = A * Math.exp(-((q / 0.62) ** 2)), sag = A * 0.15 * Math.exp(-((q / 1.25) ** 2)), seam = Math.abs(((z + 1.2) % 2.4) - 1.2), loose = smooth(0.02, 0.5, seam);
+      const z = this.z0 + j / N * (this.z1 - this.z0), c = cx(z) + 0.75, y = this.yf(z), q = z - this.z, body = A * Math.exp(-((q / 0.62) ** 2)), sag = A * 0.15 * Math.exp(-((q / 1.25) ** 2)), seam = this.seam(z), loose = smooth(0.02, 0.5, seam);
       let hang = 0, sgn = 1; if (T !== null) { const e = z - T; sgn = e < 0 ? -1 : 1; hang = Math.max(0, L - Math.abs(e)); }
       for (let i = 0; i <= U; i++, o += 3) {
-        const w = i / U * Math.PI * 2, sn = Math.sin(w), cs = -Math.cos(w), down = 0.5 - 0.5 * cs; let r = 0.30 + loose * (noise2(z * 3.1, w * 1.3) * 0.006);
+        const w = i / U * Math.PI * 2, sn = Math.sin(w), cs = -Math.cos(w), down = 0.5 - 0.5 * cs; let r = this.r + loose * (noise2(z * 3.1, w * 1.3) * 0.006);
         r += body * (0.030 + 0.10 * down) * loose; for (const [hz, hw, ph] of [[-0.62, 0.55, 0], [-0.55, -0.6, 2.1], [0.42, 0.42, 3.4], [0.48, -0.4, 5.0]]) { const dz = (q - hz - 0.16 * Math.sin(t * 3.4 + ph)) / 0.085, dw = wrap(w - hw) / 0.26; r += A * 0.062 * Math.exp(-dz * dz - dw * dw) * (0.5 + 0.5 * Math.sin(t * 3.4 + ph + 1.2)); }
-        let X = c + sn * r, Y = y + cs * r - sag, Z = z; if (hang > 0) { const th = this.k * (1.25 + 0.1 * Math.sin(t * 1.3 + sgn)), fl = 1 - 0.55 * this.k * smooth(0, 0.8, hang), pz = T + sgn * L, lo = Y - (y + 0.30), ca = Math.cos(th), sa = Math.sin(th); X = c + sn * r * fl + Math.sin(t * 1.1 + sgn) * 0.03 * hang; Y = y + 0.30 + lo * ca * (1 - 0.3 * this.k) - hang * sa + Math.sin(w * 3 + sgn) * 0.05 * smooth(1.2, L, hang) * this.k; Z = pz - sgn * (hang * ca - lo * sa * -1); }
+        let X = c + sn * r, Y = y + cs * r - sag, Z = z; if (hang > 0) { const th = this.k * (1.25 + 0.1 * Math.sin(t * 1.3 + sgn)), fl = 1 - 0.55 * this.k * smooth(0, 0.8, hang), pz = T + sgn * L, lo = Y - (y + this.r), ca = Math.cos(th), sa = Math.sin(th); X = c + sn * r * fl + Math.sin(t * 1.1 + sgn) * 0.03 * hang; Y = y + this.r + lo * ca * (1 - 0.3 * this.k) - hang * sa + Math.sin(w * 3 + sgn) * 0.05 * smooth(1.2, L, hang) * this.k; Z = pz - sgn * (hang * ca - lo * sa * -1); }
         P[o] = X; P[o + 1] = Y; P[o + 2] = Z;
       }
     }
@@ -109,7 +110,7 @@ export class Attack {
   shoot(from, z, force = 6) { const g = this.g, t = z.b.boneWorld('head', V()); this.shots.fire(from, t); g.sfx?.gun(from); d.copy(t).sub(from).normalize(); g.fx.blood(t, d, 70, 1); z.kill(d, force); g.cam.shake(0.5); }
   fire(sec) { this.burst = sec; }
   update(dt, hero, busy) {
-    const g = this.g; this.duct.update(dt); for (const z of this.z) { z.back = !!busy; if (!(busy && busy === z)) z.update(dt, hero, this.z); } this.shots.update(dt, g.camera, g.h);
+    const g = this.g; this.duct.update(dt); if (this.gone) { this.shots.update(dt, g.camera, g.h); return; } for (const z of this.z) { z.back = !!busy; if (!(busy && busy === z)) z.update(dt, hero, this.z); } this.shots.update(dt, g.camera, g.h);
     const gun = g.stage.lv.gun; gun.rotation.y += wrap(this.gunT - gun.rotation.y) * (1 - Math.exp(-dt * 2.6));
     if (this.burst > 0) { this.burst -= dt; this.acc += dt * 9.5; while (this.acc > 1) { this.acc -= 1; const y = gun.rotation.y, p = V(gun.position.x + Math.sin(y) * 1.6, 1.13, gun.position.z + Math.cos(y) * 1.6), tg = this.z.filter((z) => z.alive), q = tg[(R() * tg.length) | 0]; let t; if (q && R() < 0.5) { t = q.b.boneWorld(R() < 0.5 ? 'chest' : 'neck', V()); t.x += (R() - 0.5) * 0.3; t.y += (R() - 0.5) * 0.4; q.hp = (q.hp ?? 3) - 1; d.copy(t).sub(p).normalize(); g.fx.blood(t, d, 46, 1.2); if (q.hp <= 0) q.kill(d, 9); } else { const L = 3.2 + R() * 3; t = V(p.x + Math.sin(y + (R() - 0.5) * 0.22) * L, 0.9 + R() * 1.0, p.z + Math.cos(y) * L); g.fx.sparks(t, 7); } this.shots.fire(p, t, 0.018, 0.62, [24, 11, 3]); g.sfx?.heavy(p); g.cam.shake(0.16); } }
   }

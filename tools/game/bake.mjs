@@ -9,6 +9,7 @@ import { makeRig } from '../../src/game/sculpt/rig.js';
 import { buildMesh, packMesh } from '../../src/game/sculpt/build.js';
 import { SOLDIER } from '../../src/game/sculpt/soldier.js';
 import { ZOMBIE } from '../../src/game/sculpt/zombie.js';
+import { HUNG } from '../../src/game/sculpt/hung.js';
 import { JONAH, MARCUS, JONAH0, MARCUS0, MAN, WOMAN } from '../../src/game/sculpt/staff.js';
 
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/game/assets');
@@ -28,8 +29,8 @@ function reduce(m, tris, err = 0.02, mw = 0.4) {
   const pick = (src, n) => { const o = new (Array.isArray(src) ? Float32Array : src.constructor)(keep.length * n); keep.forEach((v, j) => { for (let k = 0; k < n; k++) o[j * n + k] = src[v * n + k]; }); return o; };
   return { nV: keep.length, pos: pick(m.pos, 3), nrm: pick(m.nrm, 3), idx: Array.from(idx, (i) => map[i]), mat: pick(m.mat, 8), ex: pick(m.ex, 4), ao: pick(m.ao, 1), si: pick(m.si, 4), sw: pick(m.sw, 4) };
 }
-const TARGET = { soldier: 60000, zombie: 40000, jonah: 62000, marcus: 62000, jonah0: 42000, marcus0: 46000, man: 32000, woman: 32000 }, MID = { soldier: 12000, zombie: 8500 };   // triangles up close, and across the drift
-const DEFS = { soldier: [SOLDIER, [0, 1]], zombie: [ZOMBIE, [0, 1]], jonah: [JONAH, [0]], marcus: [MARCUS, [0]], jonah0: [JONAH0, [0]], marcus0: [MARCUS0, [0]], man: [MAN, [0]], woman: [WOMAN, [0]] };
+const TARGET = { soldier: 60000, zombie: 40000, jonah: 62000, marcus: 62000, jonah0: 42000, marcus0: 46000, man: 32000, woman: 32000, hung: 7000 }, MID = { soldier: 12000, zombie: 8500 };   // triangles up close, and across the drift
+const DEFS = { soldier: [SOLDIER, [0, 1]], zombie: [ZOMBIE, [0, 1]], jonah: [JONAH, [0]], marcus: [MARCUS, [0]], jonah0: [JONAH0, [0]], marcus0: [MARCUS0, [0]], man: [MAN, [0]], woman: [WOMAN, [0]], hung: [HUNG, [0]] };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(DEFS);
 for (const n of names) {
   const [def, lods] = DEFS[n];

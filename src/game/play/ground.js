@@ -1,16 +1,19 @@
 // Where bodies and the camera may be in the drift: a bending tube with things standing in it.
 import { cx, yawAt, CELLS } from '../mine/drift.js';
+import { halfW, roof, UP } from '../mine/line.js';
 import { smooth } from '../actor/ik.js';
 const OPEN = CELLS.filter((c) => c.open);
 export const SQ = { z0: 30.7, z1: 38.5, lane: 1.89 };                  // the shoulder's width beside the carrier
 export class Ground {
-  constructor(lv) { this.lv = lv; this.shut = true; this.zMax = 69.4; this.extra = []; }
+  constructor(lv, up) { this.lv = lv; this.up = up; this.lift = 0; this.shut = true; this.zMax = 69.4; this.extra = []; }
   squeeze(z) { return smooth(SQ.z0 - 0.35, SQ.z0 + 0.25, z) * (1 - smooth(SQ.z1 - 0.25, SQ.z1 + 0.35, z)); }
+  solids(z) { return z < 0 ? this.up.solid : this.lv.solid; }
   // pushes p out of everything; returns the last surface normal touched, or null
   resolve(p, r, out) {
     let hit = null; const put = (nx, nz, d) => { p.x += nx * d; p.z += nz * d; hit = out; out.x = nx; out.z = nz; };
     for (let it = 0; it < 3; it++) {
-      for (const [x, z, hx, hz, yaw] of this.lv.solid) this.box(p, r, x, z, hx, hz, yaw, put);
+      for (const [x, z, hx, hz, yaw] of this.solids(p.z)) if (hx > 0 && Math.abs(p.z - z) < 7) this.box(p, r, x, z, hx, hz, yaw, put);
+      if (p.z < 0) { const a = yawAt(p.z), d = p.x - cx(p.z), lim = halfW(p.z) - 0.34 - r; if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -lim) put(Math.cos(a), -Math.sin(a), -lim - d); if (p.z > -1.8) put(0, -1, p.z + 1.8); if (this.shut) { const q = UP + 2.86; if (p.z < q && p.z > UP + 2.5 - r) put(0, -1, p.z - UP - 2.5 + r); else if (p.z >= q && p.z < q + 0.16 + r) put(0, 1, q + 0.16 + r - p.z); } if (this.zMin !== undefined && p.z < this.zMin) put(0, 1, this.zMin - p.z); continue; }
       for (const o of this.extra) this.box(p, r, ...o, put);
       const c = cx(p.z), a = yawAt(p.z), d = p.x - c; let lim = 2.33 - r, l2 = lim; for (const o of OPEN) { const k = 1 - smooth(1.75, 2.25, Math.abs(p.z - o.z)); if (k > 0) { if (o.s > 0) lim = Math.min(lim, 2.33 - r - k * 0.62); else l2 = Math.min(l2, 2.33 - r - k * 0.62); } }
       if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -l2) put(Math.cos(a), -Math.sin(a), -l2 - d);
@@ -30,6 +33,8 @@ export class Ground {
   }
   // is a point of the given size buried in something the camera must not enter?
   solidAt(x, y, z, r) {
+    if (z < 0) { if (z < UP + 2.7) { y -= this.lift; if (z < UP + 0.5 + r) return true; } if (y < 0.06 + r || y > roof(z) - 0.34 - r || z > -1.6 - r) return true; const u = Math.abs(x - cx(z)); if (u > halfW(z) - 0.20 - Math.max(0, y - roof(z) + 0.9) * 0.35 - r) return true; if (x - cx(z) > 0.46 - r && x - cx(z) < 1.04 + r && y > roof(z) - 0.66 - r) return true; for (const [X, Z, hx, hz, yaw, h] of this.up.solid) { if (h < 1.0 || y > h + r || Math.abs(z - Z) > 6.5) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (h === 2.4) continue; return true; } } return false; }
+    if (z < 2.75) y -= this.lift;
     if (y < 0.06 + r || y > 2.95 - r || z < 0.5 + r || z > 69.5) return true; const d = Math.abs(x - cx(z)), lim = 2.44 - Math.max(0, y - 2.3) * 0.4; if (d > lim - r) return true;
     if (y > 2.32 - r && x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - r) return true;                           // the air duct
     for (const [X, Z, hx, hz, yaw, h] of this.lv.solid) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) return hx > 0.15 && hz > 0.15; }
