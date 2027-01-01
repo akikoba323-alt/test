@@ -33,7 +33,9 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
   vec4 q = uKM[i] * vec4(P + N * (0.010 + 0.010 * r * (1.0 - nl)), 1.0); if (q.w <= 0.0) return 1.0; q.xyz = q.xyz / q.w * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return 1.0;
   vec2 tile = vec2(float(i % 4), float(i / 4)); float s = 0.0;
 #ifdef KEYROT
-  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr); for (int k = 0; k < 9; k++) { if (k >= uKN) break; float t = a + float(k) * 2.39996, d = sqrt((float(k) + 0.5) / float(uKN)) * 3.4 * uKTex; vec2 u = clamp(q.xy + vec2(cos(t), sin(t)) * d, vec2(uKTex), vec2(1.0 - uKTex)); s += texture(tKey, vec3((u + tile) * vec2(0.25, 0.5), q.z)); } s /= float(uKN);
+  // what casts the shadow close by draws a hard edge, what hangs far away a soft one: ask again as if this point stood a good part nearer the lamp
+  float zv = 1.0 - q.z, rad; { float n1 = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 17.0, vec2(0.06711056, 0.00583715))) + uFr * 1.7) * 6.2832; vec2 o = vec2(cos(n1), sin(n1)) * 4.5 * uKTex; float z1 = 1.0 - zv * 1.30, z2 = 1.0 - zv * 1.06; vec2 ua = clamp(q.xy + o, vec2(uKTex), vec2(1.0 - uKTex)), ub = clamp(q.xy - o, vec2(uKTex), vec2(1.0 - uKTex)); float f1 = texture(tKey, vec3((ua + tile) * vec2(0.25, 0.5), z1)) + texture(tKey, vec3((ub + tile) * vec2(0.25, 0.5), z1)), f2 = texture(tKey, vec3((ua + tile) * vec2(0.25, 0.5), z2)) + texture(tKey, vec3((ub + tile) * vec2(0.25, 0.5), z2)); rad = 1.5 + 1.6 * (2.0 - f2) * 0.5 + 5.0 * (2.0 - f1) * 0.5; }
+  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr); for (int k = 0; k < 9; k++) { if (k >= uKN) break; float t = a + float(k) * 2.39996, d = sqrt((float(k) + 0.5) / float(uKN)) * rad * uKTex; vec2 u = clamp(q.xy + vec2(cos(t), sin(t)) * d, vec2(uKTex), vec2(1.0 - uKTex)); s += texture(tKey, vec3((u + tile) * vec2(0.25, 0.5), q.z)); } s /= float(uKN);
 #else
   s = textureLod(tKey, vec3((clamp(q.xy, vec2(uKTex), vec2(1.0 - uKTex)) + tile) * vec2(0.25, 0.5), q.z), 0.0);
 #endif

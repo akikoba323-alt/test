@@ -2,6 +2,7 @@
 // shafts in the hall's haze -> optional lens blur -> camera motion blur that leaves the hero sharp ->
 // bloom -> film response, grade, grain -> edge AA when multisampling is off.
 import * as THREE from 'three';
+import { lampU } from './lamps.js';
 
 const VERT = 'varying vec2 uvv; void main() { uvv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -29,10 +30,21 @@ void main() {
     vec3 v = vp(uvv + o) - p; float dd = dot(v, v); float c = dot(v, n) / sqrt(dd + 1e-5);
     occ += max(0.0, c - 0.12) * (1.0 - smoothstep(0.5, 1.0, sqrt(dd) / R));
   }
-  gl_FragColor = vec4(clamp(1.0 - occ * 0.24, 0.0, 1.0));
+  gl_FragColor = vec4(clamp(1.0 - occ * 0.30, 0.0, 1.0));
 }`;
 
 const FOG = LIN + `uniform sampler2D tZ; uniform mat4 cw; uniform vec2 tanF; uniform vec3 co; uniform float fr, time, haze; uniform vec4 lp[${NL}]; uniform vec3 lc[${NL}]; uniform vec4 sp[${NS}]; uniform vec4 sd[${NS}]; uniform vec3 sc[${NS}]; uniform vec3 fogNear, fogFar;
+precision highp sampler3D; precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform sampler3D tDust; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8]; uniform int vn; uniform float vk;
+// dust in the light of the lamps, with the shadows of everything that stands in it
+vec3 air(vec3 rd, float T, float jit) {
+  vec3 L = vec3(0.0); if (vn < 1) return L; float far = min(T, 13.0), st = far / float(vn);
+  for (int j = 0; j < 12; j++) { if (j >= vn) break; float s = (float(j) + jit) / float(vn); s = s * (0.35 + 0.65 * s); float t = s * far; vec3 p = co + rd * t; float w = (0.35 + 1.30 * (float(j) + jit) / float(vn)) * st; if (p.y < -0.05 && p.z > 0.2) continue;
+    float du = texture(tDust, p * vec3(0.16, 0.22, 0.16) + vec3(time * 0.006, -time * 0.004, time * 0.009)).r; du = 0.35 + 1.5 * smoothstep(0.36, 0.68, du); vec3 S = vec3(0.0);
+    for (int i = 0; i < 8; i++) { if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - p; float r = length(v); if (r > uKP[i].w) continue; vec3 l = v / r; float cn = clamp((-dot(l, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); if (cn <= 0.0) continue; cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - r / uKP[i].w; float I = cn * wn * wn / (0.35 + r * r * 0.55) * uKC[i].w; if (I < 0.004) continue;
+      vec4 q = uKM[i] * vec4(p, 1.0); q.xyz = q.xyz / q.w * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); float sh = e > 0.49 ? 1.0 : textureLod(tKey, vec3((q.xy + vec2(float(i % 4), float(i / 4))) * vec2(0.25, 0.5), q.z), 0.0); float c = dot(rd, l), hg = 0.62 / pow(1.30 - 1.10 * c, 1.5) * 0.55 + 0.35; S += uKC[i].rgb * I * sh * hg; }
+    L += S * du * w; }
+  return L * vk;
+}
 void main() {
   float z = texture2D(tZ, uvv).r; vec3 v = vec3((uvv * 2.0 - 1.0) * tanF, -1.0); float k = length(v); vec3 rd = normalize(mat3(cw) * v); float T = min(z * k, 230.0);
   vec3 L = vec3(0.0);
@@ -57,6 +69,7 @@ void main() {
     for (int j = 0; j < 9; j++) { vec3 p = O + rd * (t0 + (float(j) + jit) * st); float r = length(p), c = dot(p, D) / max(r, 1e-3); float w = clamp(1.0 - r / sp[i].w, 0.0, 1.0); acc += smoothstep(cs, mix(cs, 1.0, 0.6), c) * smoothstep(0.1, 3.0, r) * w * w / (1.0 + r * r * 0.012); }
     L += sc[i] * acc * st * 0.055;
   }
+  L += air(rd, T, ign(gl_FragCoord.xy * 1.0 + 3.0 + fr * 11.3));
   float depthK = 1.0 - exp(-T * 0.0105 * haze); vec3 end = co + rd * T;
   vec3 amb = mix(fogNear, fogFar, clamp(T / 120.0, 0.0, 1.0)); amb *= mix(0.55, 1.0, clamp((end.y + 9.5) / 12.0, 0.0, 1.0));
   if (co.z < 0.0) { depthK *= clamp((end.z) / 30.0, 0.05, 1.0); }
@@ -102,7 +115,7 @@ vec3 film(vec3 x) { // filmic curve with a soft toe and a long shoulder, applied
 void main() {
   vec2 c = uvv - 0.5; float r2 = dot(c * vec2(ar, 1.0), c * vec2(ar, 1.0)); vec2 ca = c * r2 * 0.0020;
   vec3 x = vec3(texture2D(t, uvv + ca).r, texture2D(t, uvv).g, texture2D(t, uvv - ca).b) + texture2D(b, uvv).rgb * bl;
-  x = film(x * ev); x = pow(max(x, 0.0), vec3(2.2)); x = pow(x * 1.10, vec3(1.30)); float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, sat * 1.02);
+  x = film(x * ev); x = pow(max(x, 0.0), vec3(2.2)); x = pow(x * 1.17, vec3(1.42)); float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, sat * 1.02);
   x = mix(x, x * vec3(0.84, 1.00, 1.08) , (1.0 - smoothstep(0.0, 0.14, l)) * 0.8);           // cool, slightly green shadows
   x = x * x * 0.25 + x * 0.86; x = max(x - 0.0006, 0.0);
   x *= 1.0 - vig * smoothstep(0.16, 0.95, r2); x = mix(x, x * vec3(0.62, 0.05, 0.04), hurt * smoothstep(0.05, 0.6, r2));
@@ -148,7 +161,7 @@ export class Post {
     this.mips = Array.from({ length: 6 }, () => rt()); this.ups = Array.from({ length: 6 }, () => rt());
     this.pHalf = new Pass(HALF, { tD: null, nf: V2() }); this.pAO = new Pass(AO, { tZ: null, px: V2(), tanF: V2(), fr: 0 });
     const v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 1)), v3 = (n) => Array.from({ length: n }, V3);
-    this.pFog = new Pass(FOG, { tZ: null, cw: M4(), tanF: V2(), co: V3(), fr: 0, time: 0, haze: 1, lp: v4(NL), lc: v3(NL), sp: v4(NS), sd: v4(NS), sc: v3(NS), fogNear: new THREE.Color(0.022, 0.030, 0.032), fogFar: new THREE.Color(0.046, 0.074, 0.082) });
+    this.pFog = new Pass(FOG, { tZ: null, cw: M4(), tanF: V2(), co: V3(), fr: 0, time: 0, haze: 1, lp: v4(NL), lc: v3(NL), sp: v4(NS), sd: v4(NS), sc: v3(NS), fogNear: new THREE.Color(0.022, 0.030, 0.032), fogFar: new THREE.Color(0.046, 0.074, 0.082), vn: 0, vk: 0.060, tDust: null }); for (const k of ['tKey', 'uKP', 'uKD', 'uKC', 'uKM']) this.pFog.u[k] = this.pFog.m.uniforms[k] = lampU[k];
     this.pComb = new Pass(COMB, { tC: null, tD: null, tZ: null, tF: null, tA: null, nf: V2(), aoK: 0 });
     this.pLens = new Pass(LENS, { tC: null, tD: null, nf: V2(), focus: 3, ap: 0, maxR: 8, px: V2() });
     this.pMB = new Pass(MB, { tC: null, tD: null, ip: M4(), pv: M4(), hero: V3(), k: 0.4, ar: 1.7 });
@@ -185,7 +198,7 @@ export class Post {
     if (q.ao) this.pAO.go(r, this.ao, { tZ: this.z.texture, px: hp, tanF, fr: this.n % 8 });
     const F = this.pFog.u; for (let i = 0; i < NL; i++) { const l = f.lamps[i]; if (l) { F.lp.value[i].set(l.x, l.y, l.z, l.s); F.lc.value[i].set(l.c[0], l.c[1], l.c[2]); } else F.lc.value[i].set(0, 0, 0); }
     for (let i = 0; i < NS; i++) { F.sp.value[i].copy(f.spotP[i]); F.sd.value[i].copy(f.spotD[i]); F.sc.value[i].copy(f.spotC[i]); if (i === 4) F.sc.value[i].multiplyScalar(0.26); }
-    this.pFog.go(r, this.f, { tZ: this.z.texture, cw: cam.matrixWorld, tanF, co: cam.position, fr: this.n % 8, time: f.time, haze: f.haze ?? 1 });
+    this.pFog.go(r, this.f, { tZ: this.z.texture, cw: cam.matrixWorld, tanF, co: cam.position, fr: this.n % 8, time: f.time, haze: f.haze ?? 1, vn: q.air ?? 6, tDust: f.dust });
     this.pComb.go(r, this.a, { tC: this.scene.texture, tD: D, tZ: this.z.texture, tF: this.f.texture, tA: this.ao.texture, nf, aoK: q.ao ? 1 : 0 });
     const T = this.pT.u; for (let i = 0; i < 6; i++) { const m = f.movers?.[i]; T.mp.value[i].set(m ? m.x : 0, m ? m.y : 0, m ? m.z : 0, m ? 1 : 0); if (m) T.md.value[i].set(m.dx, m.dy, m.dz); }
     { const m = f.cage; if (m) { T.cp.value.set(m.x, m.y, m.z); T.cd.value.set(m.dx, m.dy, m.dz); } else T.cp.value.set(0, -999, 0); }
