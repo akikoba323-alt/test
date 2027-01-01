@@ -74,6 +74,7 @@ void main() {
 }`,
     fragmentShader: `
 #define SPOTS 5
+#define KEYROT
 varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK;
 ${frag ? LAMP_GLSL + CAMO : ''}
 void main() { ${frag ? `vec3 n = normalize(vN), d, s, c = vC; float px = length(fwidth(vB.xyz)), cl = clamp(vK.x, 0.0, 1.0), hd = clamp(vK.y, 0.0, 1.0), near = 1.0 - smoothstep(0.002, 0.012, px);
@@ -94,10 +95,11 @@ export class Horde {
     this.lods = lods.map((l) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = l.geo.index; for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatA', 'aMatB', 'aEx', 'aAO']) g.setAttribute(k, l.geo.attributes[k]);
       const at = ['iA', 'iB', 'iC'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(l.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; });
-      g.instanceCount = 0; const m = new THREE.Mesh(g, material(tex, table, l.frag, o)); m.frustumCulled = false; this.group.add(m);
+      g.instanceCount = 0; const m = new THREE.Mesh(g, material(tex, table, l.frag, o)); m.frustumCulled = false; this.group.add(m); m.userData.lit = m.material; const dm = m.userData.dark = material(tex, table, true, o); dm.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }'; dm.colorWrite = false; dm.side = THREE.DoubleSide; dm.polygonOffset = true; dm.polygonOffsetFactor = 1.6; dm.polygonOffsetUnits = 3;
       return { ...l, g, at, m, c: 0 };
     });
   }
+  depth(on) { for (const m of this.group.children) m.material = on ? m.userData.dark : m.userData.lit; }
   set(i, x, y, z, yaw, clip, phase, scale, seed) { this.A.set([x, y, z, yaw], i * 4); this.B.set([clip, phase, scale, seed], i * 4); this.C.set([o2(this.o.react, seed), 0, 0, 0], i * 4); this.yawT[i] = this.home[i] = yaw; }
   // sounds: [{x, z, r, k}] loudness sources this moment
   hear(sounds, dt) {

@@ -13,6 +13,8 @@ export const lampU = {
   uSpotD: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, -1, 0, 0.98)) }, // direction, cos(outer)
   uSpotC: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) },
   uFireP: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFireC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
+  // fixtures with cast shadows (render/keylights.js)
+  tKey: { value: null }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) },
   // baked light volumes: A = the hall, B = everything indoors (offices are stored behind the lower level)
   tGA0: { value: null }, tGA1: { value: null }, tGB0: { value: null }, tGB1: { value: null },
   uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
@@ -25,6 +27,17 @@ uniform vec3 uDark;
 uniform vec4 uSpotP[5]; uniform vec4 uSpotD[5]; uniform vec3 uSpotC[5]; uniform vec4 uFireP[8]; uniform vec3 uFireC[8];
 precision highp sampler3D;
 uniform sampler3D tGA0, tGA1, tGB0, tGB1; uniform vec3 uGA0, uGA1, uGB0, uGB1; uniform float uGBz, uOffice, uCorr;
+precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8];
+float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
+  vec4 q = uKM[i] * vec4(P + N * (0.010 + 0.010 * r * (1.0 - nl)), 1.0); if (q.w <= 0.0) return 1.0; q.xyz = q.xyz / q.w * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return 1.0;
+  vec2 tile = vec2(float(i % 4), float(i / 4)); float s = 0.0;
+#ifdef KEYROT
+  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); for (int k = 0; k < 9; k++) { float t = a + float(k) * 2.39996, d = sqrt((float(k) + 0.5) / 9.0) * 3.4 * uKTex; vec2 u = clamp(q.xy + vec2(cos(t), sin(t)) * d, vec2(uKTex), vec2(1.0 - uKTex)); s += texture(tKey, vec3((u + tile) * vec2(0.25, 0.5), q.z)); } s /= 9.0;
+#else
+  s = textureLod(tKey, vec3((clamp(q.xy, vec2(uKTex), vec2(1.0 - uKTex)) + tile) * vec2(0.25, 0.5), q.z), 0.0);
+#endif
+  return mix(s, 1.0, smoothstep(0.455, 0.492, e));
+}
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 // one point-like lamp with a downward cone: returns irradiance colour and adds a GGX-ish highlight
 void lampAdd(vec3 P, vec3 N, vec3 Vd, float rough, vec3 lp, vec3 col, float range, float cone, inout vec3 diff, inout vec3 spec) {
@@ -55,6 +68,11 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
   diff += R0 * (a0 + (1.0 - a0) * (p + 1.0) * pow(q, p));
   { vec3 H = normalize(L + Vd); float a = max(rough * rough, 0.03), nh = max(dot(N, H), 0.0), a2 = a * a, den = nh * nh * (a2 - 1.0) + 1.0; spec += R0 * 4.0 * r * max(dot(N, L), 0.0) * min(a2 / (3.1416 * den * den), 14.0) * 0.045 * (1.0 + 4.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); spec += R0 * (1.0 - rough) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); }
   if (P.z > 0.35) {
+    for (int i = 0; i < 8; i++) { // the fixtures themselves, each with its shadow
+      if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk); if (nl <= 0.0) continue;
+      float cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w; if (I * uKC[i].y < 0.002) continue; I *= keyShadow(i, P, N, rr, nl); vec3 E = uKC[i].rgb * I * nl; diff += E;
+      vec3 Hk = normalize(Lk + Vd); float ak = max(rough * rough, 0.02), nh = max(dot(N, Hk), 0.0), a2 = ak * ak, dk = nh * nh * (a2 - 1.0) + 1.0; spec += E * min(a2 / (3.1416 * dk * dk), 30.0) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(Hk, Vd), 0.0), 5.0));
+    }
     // sodium lamps along the walkway, every 9 m, on alternating posts
     float di = floor(P.z / 9.0);
     for (int k = -1; k <= 1; k++) {
@@ -77,7 +95,7 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
 
 // Inject the hall lighting into a built-in lit material. Needs world position and normal.
 export function patchLamps(sh, o = {}) {
-  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n';
+  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n#define KEYROT\n';
   Object.assign(sh.uniforms, lampU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPl;')
     .replace('#include <project_vertex>', `#include <project_vertex>
