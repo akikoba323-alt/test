@@ -47,18 +47,18 @@ export const CAGE_CLIPS = [
   // 7: one arm over the shoulders in front
   { style: { ...DEAD_STYLE, sway: 2.8 }, seed: 82, pose: (b1, t) => { const k = shove(t, 9); at(b1, [0.02, 0.04], [0.04, -0.26], 13 + k * 5); put(b1, 'R', -0.10 + n(t * 1.3, 2) * 0.22, 1.60 + n(t * 1.6, 3) * 0.14, 0.52 + n(t, 4) * 0.08, 0.25 + 0.4 * Math.max(0, Math.sin(t * 6.28)), -0.8, -0.5); b1.add.uarmL = [-22, 0, 6]; b1.add.farmL = [-46, 0, 0]; b1.add.neck = [-12, 8, 0]; b1.add.head = [-12, n(t * 1.2, 6) * 18, n(t, 8) * 12]; b1.jaw = gnash(t, 13); } },
 ];
-// the two that take a man somewhere, by their place in the list
-export const GO = { walk: 2, run: 13 };
+// those that take a man somewhere, by their place in the list
+export const GO = { walk: 2, run: 13, back: 14 };
 export const TROOP_CLIPS = [
   { style: HUMAN_STYLE, seed: 2, pose: (b1, t) => { b1.look.yaw = n(t * 0.4, 1) * 0.7; b1.look.pitch = 0.25; holdRifle(b1, RIFLE.low); } },
   { style: HUMAN_STYLE, seed: 5, pose: (b1, t) => { b1.look.pitch = 0.5; b1.crouchT = 0.12; b1.add.chest = [8, 0, 0]; holdRifle(b1, RIFLE.down, n(t * 0.35, 2) * 0.16, n(t * 0.3, 8) * 0.06); } },
-  { style: HUMAN_STYLE, seed: 8, period: 2 * 1.27 * 1, pose: (b1) => { b1.vel.set(0, 0, 1.2); holdRifle(b1, RIFLE.low); } },
+  { style: HUMAN_STYLE, seed: 8, pose: (b1) => { b1.vel.set(0, 0, 1.2); holdRifle(b1, RIFLE.low); } },
   // down on one knee at a firing slot
   { style: HUMAN_STYLE, seed: 11, pose: (b1, t) => { b1.crouchT = 1.35; b1.add.chest = [14, 0, 0]; b1.look.pitch = 0.32; holdRifle(b1, RIFLE.aim, n(t * 0.3, 2) * 0.2, 0.34 + n(t * 0.25, 8) * 0.05); } },
   // both hands on the spade grips of the heavy gun
   { style: HUMAN_STYLE, seed: 14, pose: (b1, t) => { b1.crouchT = 0.22; b1.add.sp2 = [9, 0, 0]; b1.add.chest = [9, n(t * 0.3, 3) * 6, 0]; b1.look.pitch = 0.3; for (const [s, i] of [['L', 1], ['R', -1]]) { const h = b1.hand[s]; h.w = 1; h.grip = 0.75; h.q = null; h.p.set(i * 0.075, 1.1, 0.52).add(b1.pos); } } },
-  // firing from the shoulder
-  { style: HUMAN_STYLE, seed: 17, pose: (b1, t) => { const k = Math.max(0, Math.sin(t * Math.PI * 9)) ** 6; b1.crouchT = 0.3; b1.add.chest = [10 - k * 5, 0, 0]; b1.look.pitch = 0.4; holdRifle(b1, { o: [RIFLE.aim.o[0], RIFLE.aim.o[1], RIFLE.aim.o[2] - k * 0.022], r: RIFLE.aim.r }, n(t * 1.2, 2) * 0.10, 0.36 + n(t, 8) * 0.05 - k * 0.02); } },
+  // at the shoulder: one foot back, knees loose, the trunk forward over them. The recoil comes with each round (crowd.js)
+  { style: HUMAN_STYLE, seed: 17, aim: true, pose: (b1, t) => { b1.crouchT = 0.34; b1.stand.L = [0.03, 0.17]; b1.stand.R = [0.06, -0.20]; b1.add.hips = [4, -8, 0]; b1.add.sp2 = [4, 0, 0]; b1.add.chest = [5, 6, 0]; b1.add.neck = [8, 0, 0]; b1.add.head = [3, -4, -7]; b1.look.pitch = 0.04; b1.effort = 0.5; holdRifle(b1, RIFLE.aim, n(t * 0.9, 2) * 0.035, 0.03 + n(t * 0.7, 8) * 0.025); } },
   // directing: one arm out over the pit, the other at the throat microphone
   { style: HUMAN_STYLE, seed: 20, pose: (b1, t) => { const p = Math.max(0, n(t * 0.5, 4)) * 1.4; b1.look.yaw = n(t * 0.4, 1) * 0.9; b1.look.pitch = 0.2; b1.add.uarmR = [-70 * p, 0, -12 * p]; b1.add.farmR = [-8 * p, 0, 0]; b1.add.uarmL = [-46, 0, 10]; b1.add.farmL = [-104, -26, 0]; b1.hand.L.grip = 0.6; b1.hand.R.grip = 0.15; } },
   // ---- men who have been down here too long
@@ -75,7 +75,9 @@ export const TROOP_CLIPS = [
   // 12: one knee down at the foot of a jack, leaning into it, looking up at the frame
   { style: HUMAN_STYLE, seed: 47, pose: (b1, t) => { b1.crouchT = 1.35; b1.add.chest = [16, -8, 0]; b1.look.pitch = -0.45 + n(t * 0.5, 2) * 0.1; b1.look.yaw = 0.15; holdRifle(b1, { o: [-0.20, -0.34, 0.10], r: [30, 48, 0] }); const L = b1.hand.L, w = Math.sin(t * Math.PI) * 0.05; L.q = null; L.p.set(0.10 + w, 0.62 + Math.abs(w) * 0.4, 0.50).add(b1.pos); L.grip = 0.85; L.w = 1; L.pole = (L.pole || V()).set(0.8, -0.5, -0.2); } },
   // double time
-  { style: HUMAN_STYLE, seed: 23, period: 2 * 0.72, pose: (b1) => { b1.vel.set(0, 0, 3.1); holdRifle(b1, RIFLE.ready); } },
+  { style: HUMAN_STYLE, seed: 23, pose: (b1) => { b1.vel.set(0, 0, 3.1); holdRifle(b1, RIFLE.ready); } },
+  // going backwards with the sights on something: bent at the waist, hips quiet, the knees take the steps
+  { style: HUMAN_STYLE, seed: 29, aim: true, pose: (b1, t) => { b1.vel.set(0, 0, -0.95); b1.crouchT = 0.30; b1.add.sp2 = [5, 0, 0]; b1.add.chest = [6, 4, 0]; b1.add.neck = [8, 0, 0]; b1.add.head = [3, -4, -7]; b1.effort = 0.7; holdRifle(b1, RIFLE.aim, n(t * 1.1, 4) * 0.03, 0.03); } },
 ];
 
 // A plain service rifle, built in its own frame: grip at the origin, barrel +Z, sights +Y.

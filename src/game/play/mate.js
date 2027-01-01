@@ -37,7 +37,7 @@ export class Mate {
     const c0 = c; if (this.noBoard) A.uarmL = A.farmL = A.handL = Z; else { A.uarmL = [-20 * c0 - 26 * sq, 6 * c, 3 * c + 24 * sq]; A.farmL = [-78 * c - 50 * sq, -18 * c, 0]; A.handL = [-6 * c, 0, 0]; b.hand.L.grip = 0.3 + 0.42 * c; }
     A.uarmR = [-26 * ge - 34 * wr - 26 * sq, 0, -4 * ge + 8 * wr - 24 * sq]; A.farmR = [-46 * ge - 62 * wr - 50 * sq + Math.sin(this.t * 13) * 2 * wr, 26 * wr, 0]; A.neck = wr > 0.02 ? [14 * wr, 10 * wr, 0] : Z; A.head = wr > 0.02 ? [10 * wr, 8 * wr, 0] : Z; A.sp2 = sq > 0.02 ? [-6 * sq, 0, 0] : Z;
     if (this.hurt > 0.01) { const k = this.hurt * (1 - sq), q = this.show; A.uarmR = [-34 * k - 22 * q, 0, 18 * k * (1 - q)]; A.farmR = [-88 * k + 34 * q, 40 * k * (1 - q), 0]; A.handR = [0, 0, 0]; A.sp2 = [10 * k * (1 - q), 0, 0]; A.chest = [8 * k * (1 - q), 8 * k, 0]; A.uarmL = [-14 * k - 22 * q, 0, -2]; A.farmL = [-64 * k + 30 * q, 0, 0]; const h2 = b.hand.L; b.boneWorld('ftwR', h2.p); h2.p.y += 0.045; h2.q = null; h2.pole = null; h2.grip = 0.75; h2.w = damp(h2.w, k * (1 - q), 6, dt); } else if (b.hand.L.w > 0) b.hand.L.w = damp(b.hand.L.w, 0, 8, dt);
-    this.pose?.(b, dt); b.effort = damp(b.effort, this.hurt > 0 ? 0.75 : sq > 0.5 ? 0.5 : 0.18, 0.8, dt); if (!wr && ge < 0.1 && sq < 0.1 && !this.hurt && !this.pose) wallTouch(b, 'R', dt, sp < 2); else b.hand.R.w = damp(b.hand.R.w, 0, 8, dt);
+    this.pose?.(b, dt); this.dread?.step(dt, this.threat, this.pose !== null); b.effort = damp(b.effort, this.hurt > 0 ? 0.75 : sq > 0.5 ? 0.5 : 0.18, 0.8, dt); if (!wr && ge < 0.1 && sq < 0.1 && !this.hurt && !this.pose) wallTouch(b, 'R', dt, sp < 2); else b.hand.R.w = damp(b.hand.R.w, 0, 8, dt);
     b.update(dt);
   }
 }
