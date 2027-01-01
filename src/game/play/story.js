@@ -1,5 +1,6 @@
 // The count. Jonah and Marcus go down to the lowest level and number what is kept there, room by room.
 // Written as one script that waits on the player; nothing here ever cuts the picture away from them.
+import { wrap2 } from './stagecraft.js';
 import * as THREE from 'three';
 import { SECOND, second, stageSecond } from './second.js';
 import { CELLS, cx, yawAt } from '../mine/drift.js';
@@ -24,7 +25,6 @@ const ear = (s) => (b, k) => { // palms and one ear on a cold steel door
   for (const [h, x, y] of [['L', 0.25, 1.50], ['R', -0.20, 1.28]]) { const H = b.hand[h]; H.p.set(b.pos.x + c * x + sn * 0.37, y, b.pos.z - sn * x + c * 0.37); H.q = (H.q || new THREE.Quaternion()).setFromRotationMatrix(m4.makeBasis(vx.set(-sn, 0, -c).multiplyScalar(h === 'L' ? 1 : -1), vy.set(c * x * -0.4, -0.92, -sn * x * -0.4).normalize(), vz.crossVectors(vx, vy).normalize())); H.pole = null; H.w = k; H.grip = 0.06; }
 };
 const m4 = new THREE.Matrix4(), vx = V(), vy = V(), vz = V();
-const wrap2 = (at) => { const o = { t: 0, a: new Ramp(0.6), n: 0, w: 0.25 }; return (b, k, dt) => { o.t += dt; o.w -= dt; if (o.w < 0) { const T = 0.46 + 0.08 * ((o.n * 7) % 3); o.n++; o.a.go(0.6 + o.n * 2.35, T); o.w = T + 0.14; } o.a.step(dt); const pull = Math.sin(Math.PI * o.a.u), A = b.add, w = o.a.x, s = Math.sin(b.yaw), c = Math.cos(b.yaw); A.sp2 = [12 * k, 0, 0]; A.chest = [(8 + 1.2 * pull) * k, -2.5 * pull * k, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.q = null; H.pole = null; H.grip = i > 0 ? 0.55 + 0.12 * pull : 0.50 + 0.16 * pull; H.w = k; const q = i > 0 ? 0 : w; H.p.set(at.x + c * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - s * 0.03, at.y + (i < 0 ? Math.sin(q) * 0.07 : -0.05), at.z - s * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - c * 0.03); } }; };
 const count = (st) => (b, k, dt) => { // a pencil that taps once for every head. The eyes are on the next one before the hand is, and rest at the end of a row
   st.t += dt; st.n = (st.n ?? 0.6) - dt; st.b = (st.b ?? 9) + dt; if (st.on && st.n < 0) { st.i = ((st.i ?? -1) + 1) % 13; const end = st.i === 12; st.n = end ? 0.85 : 0.29 + 0.13 * b.al.rnd() + (st.i === 5 ? 0.16 : 0); if (!end) st.b = -0.13; st.to = end ? 15 : 15 - st.i * 2.6; }
   st.s = damp(st.s ?? 15, st.to ?? 15, 7, dt); st.lo = damp(st.lo ?? 0, st.on ? 0 : 1, 1.8, dt); const A = b.add, beat = Math.exp(-(((st.b - 0.05) / 0.05) ** 2)), sweep = st.s, lo = st.lo, q = k * (1 - 0.45 * lo); A.uarmR = [(-62 - beat * 4) * q, 0, -4 * k]; A.farmR = [(-34 - beat * 8) * k - 22 * lo * k, sweep * 0.5 * q, 0]; A.handR = [-9 * beat * k, 0, 0]; b.hand.R.grip = 0.62; A.chest = [0, sweep * 0.25 * q, 0]; A.uarmL = [-12 * k, 0, 2 * k]; A.farmL = [-42 * k, 0, 0];
