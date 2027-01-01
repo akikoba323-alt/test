@@ -70,6 +70,8 @@ export class Story {
   *use(p, label, r = 1.5) { const g = this.g, h = g.hero; this.aimAt = p; for (;;) { const d = Math.hypot(h.pos.x - p.x, h.pos.z - p.z), near = d < r; this.pr = near ? label : null; if (near && g.inp.act) { this.pr = null; this.aimAt = null; h.b.glance(V(p.x, (p.y || 0) > 0.3 ? p.y : h.b.floor + 1.2, p.z), 1.3); g.sfx?.cloth(0.5); return; } yield 0; } }
   *goTo(x, z, yaw) { const h = this.g.hero; h.locked = true; h.go(x, z, yaw); while (!h.there) yield 0; }
   free() { const h = this.g.hero; h.auto = null; h.pose = null; h.locked = false; this.shot = null; }
+  // the same with a last cut, into the view the player goes on with: for a talk that ends on a face seen from the front
+  *back(yaw = 0, pitch = 0.05, wait = 0.5) { this.g.cam.view(yaw, pitch); yield wait; this.g.cam.view(yaw, pitch); this.g.cam.snap = true; this.free(); }
   // a clear spot in front of a room, off a jack's foot
   spot(c, off) { const p = { x: 0, z: 0 }; for (const d of [0.15, -0.45, 0.7, -0.9, 1.1, -1.2]) { p.z = c.z + d; p.x = cx(p.z) + c.s * off; const x = p.x, z = p.z; if (!this.g.ground.resolve(p, 0.24, { x: 0, z: 0 }) || Math.hypot(p.x - x, p.z - z) < 0.05) return { x, z, yaw: yawAt(z) + c.s * Math.PI / 2 }; } return { x: cx(c.z) + c.s * off, z: c.z, yaw: yawAt(c.z) + c.s * Math.PI / 2 }; }
   cut() { this.queue.length = 0; }

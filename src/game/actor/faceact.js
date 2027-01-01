@@ -9,7 +9,7 @@ const I = Object.fromEntries(ACT.map((n, i) => [n, i])), N = ACT.length;
 export const MOOD = {
   flat: {}, tired: { lidL: 0.20, lidR: 0.20, browIn: 0.10, smileL: -0.16, smileR: -0.16 },
   worry: { browIn: 0.75, knit: 0.55, smileL: -0.22, smileR: -0.22, press: 0.15, wide: 0.1 },
-  stern: { browIn: -0.55, browOutL: -0.25, browOutR: -0.25, knit: 0.85, squint: 0.45, lidL: 0.10, lidR: 0.10, press: 0.30, sneer: 0.10 },
+  stern: { browIn: -0.55, browOutL: -0.25, browOutR: -0.25, knit: 0.85, squint: 0.45, lidL: 0.10, lidR: 0.10, press: 0.30, sneer: 0.10, smileL: -0.26, smileR: -0.26 },
   angry: { browIn: -0.85, browOutL: -0.2, browOutR: -0.2, knit: 1, squint: 0.55, sneer: 0.45, upLip: 0.25, loLip: 0.35, flare: 0.7, stretch: 0.25 },
   fear: { browIn: 0.95, browOutL: 0.55, browOutR: 0.55, knit: 0.6, wide: 1, stretch: 0.45, upLip: 0.15, loLip: 0.30, flare: 0.6 },
   sad: { browIn: 0.85, knit: 0.45, lidL: 0.26, lidR: 0.26, smileL: -0.50, smileR: -0.50, chin: 0.45 },
@@ -17,7 +17,7 @@ export const MOOD = {
   wry: { smileL: 0.08, smileR: 0.52, browOutL: 0.45, squint: 0.22, lidL: 0.06, lidR: 0.12 },
   disgust: { sneer: 0.8, browIn: -0.35, knit: 0.5, upLip: 0.35, chin: 0.4, squint: 0.4 },
   pain: { knit: 1, browIn: -0.25, squint: 1, cheek: 0.75, stretch: 0.65, upLip: 0.45, loLip: 0.45, lidL: 0.45, lidR: 0.45, flare: 0.5 },
-  focus: { knit: 0.38, browIn: -0.15, squint: 0.28, press: 0.18 },
+  focus: { knit: 0.38, browIn: -0.15, squint: 0.28, press: 0.18, smileL: -0.10, smileR: -0.10 },
   doubt: { browOutL: 0.65, browIn: 0.15, knit: 0.30, smileR: -0.25, squint: 0.15, press: 0.15 },
   shock: { browIn: 0.55, browOutL: 0.85, browOutR: 0.85, wide: 1, loLip: 0.2 },
 };
