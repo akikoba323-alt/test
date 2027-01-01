@@ -74,7 +74,7 @@ export class Body {
   }
   // a hand that talks: a place in front of the breastbone, carried by the body
   gest(s, g) { const o = (this.gh ||= {})[s] ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), pole: null, w: 1, grip: 0.3 }, c = Math.cos(this.yaw), n = Math.sin(this.yaw), y = this.floor + this.hipY + 0.335, P = g.p, W = (a, out) => out.set(a[0] * c + a[2] * n, a[1], -a[0] * n + a[2] * c); o.p.set(this.pos.x + P[0] * c + P[2] * n, y + P[1], this.pos.z - P[0] * n + P[2] * c); if (g.wrist) { this.boneWorld('ftw' + (s === 'L' ? 'R' : 'L'), v3); v3.y += 0.046; o.p.lerp(v3, g.wrist); } if (g.face) o.p.lerp(v3.set(g.m * g.face[0], g.face[1], g.face[2]).applyMatrix4(this.b.head.matrixWorld), g.u); W(g.X, v1).normalize(); W(g.Y, v2).addScaledVector(v1, -v2.dot(v1)).normalize(); v3.crossVectors(v1, v2); o.q.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); o.pole = W([g.m * 0.20, -0.88, -0.45], o.pole || new THREE.Vector3()); o.grip = g.grip; o.w = 1; o.free = 1 - Math.max(g.wrist, g.face ? g.u : 0); return o; }
-  newFoot(m) { return { m, g: new THREE.Vector3(), yaw: 0, from: new THREE.Vector3(), fromYaw: 0, to: new THREE.Vector3(), air: false, u: 0, dur: 0.4, pitch: 0, fromPitch: 0, solo: false, planted: true, h: 0, ankle: new THREE.Vector3(), age: 1, fresh: true, po: 0, pa: 9, T: 0.4, t: 0, late: false, free: false, lack: 0, al: 0, a0: 0, st: 0, peel: 0 }; }
+  newFoot(m) { return { m, tx: 0, tz: 0, g: new THREE.Vector3(), yaw: 0, from: new THREE.Vector3(), fromYaw: 0, to: new THREE.Vector3(), air: false, u: 0, dur: 0.4, pitch: 0, fromPitch: 0, solo: false, planted: true, h: 0, ankle: new THREE.Vector3(), age: 1, fresh: true, po: 0, pa: 9, T: 0.4, t: 0, late: false, free: false, lack: 0, al: 0, a0: 0, st: 0, peel: 0 }; }
 
   place(x, y, z, yaw) {
     this.pos.set(x, y, z); this.at?.copy(this.pos); this.floor = y; this.yaw = this.prevYaw = yaw; this.vel.set(0, 0, 0); this.prevVel.set(0, 0, 0);
@@ -183,7 +183,7 @@ export class Body {
       if (!f.air && !f.free && f.age > 0.07 && (f.lack || 0) > 0.060 && (!other.air || other.u > 0.72) && !(go && pf < duty && (duty - pf) * T < 0.10)) { this.liftoff(f); f.free = true; f.t = 0; f.T = clamp(0.20 + (f.lack - 0.05) * 0.5, 0.20, 0.30); }
       if (f.free) {
         f.t += dt; const k = sat(f.t / f.T), ah = (1 - k) * f.T + (go ? duty * T * 0.42 : 0), w = S.gap, yl = this.facing((1 - k) * f.T); f.u = k; this.coast(ah, 0, v2);
-        v3.set(this.pos.x + v2.x + Math.cos(yl) * w * f.m, this.floor, this.pos.z + v2.z - Math.sin(yl) * w * f.m); this.beside(f, other, v3, f.yw = wrap(yl + f.m * S.toeOut * DEG + this.ahead(f, yl)), yl); this.chase(f, v3, k < 0.06, dt); this.fly(f, k, f.yw, strike * 0.4, 0.045 + run * 0.05); this.round(f, other, k * k * (3 - 2 * k), f.yw, dt);
+        v3.set(this.pos.x + v2.x + Math.cos(yl) * w * f.m, this.floor, this.pos.z + v2.z - Math.sin(yl) * w * f.m); this.beside(f, other, v3, f.yw = wrap(yl + f.m * S.toeOut * DEG + this.ahead(f, yl)), yl); this.chase(f, v3, dt); this.fly(f, k, f.yw, strike * 0.4, 0.045 + run * 0.05); this.round(f, other, k * k * (3 - 2 * k), f.yw, dt);
         if (k >= 1) { this.land(s, f, Math.max(0.6, speed)); if (go && !(other.air && !other.free && pf < duty - 0.12)) { this.phase = s === 'R' ? 0.5 : 0; this.jump = true; } } keep(); continue;
       }
       if (go) {
@@ -195,7 +195,7 @@ export class Body {
           const k = f.u0 < 0.98 ? sat((u - f.u0) / (1 - f.u0)) : 1; f.u = k;
           { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * sat(v01 * 2.2) - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.361 + 0.361 * Math.cos((6 + 9 * run) * DEG) - hl * hl)) + back - 0.005 - 0.015 * run; if (d1 > lim) v2.multiplyScalar(lim / d1); f.far = lim - d0; }   // where the body will be, speeding up or slowing down as it is
           const sidle = this.sid, w0 = mixf(S.gap * (S.jerk ? 0.86 : 0.62), S.gap * 0.4, run) + this.crouch * 0.05, w = w0 + sidle * Math.max(0.10, L * 0.25 + 0.062 - w0) + (f.rw || 0); if (f.rl) v2.multiplyScalar(1 + f.rl);   // going sideways the one foot steps out and the other closes up to it
-          const yl = this.facing((1 - u) * (1 - duty) * T); v3.set(this.pos.x + v2.x + Math.cos(yl) * w * f.m, this.floor, this.pos.z + v2.z - Math.sin(yl) * w * f.m); f.yw = wrap(yl + f.m * (S.toeOut + lame * 16) * DEG + this.ahead(f, yl)); if (duty > 0.5) { this.beside(f, other, v3, f.yw, yl); this.within(f, v3, (1 - u) * (1 - duty) * T, yl); } this.chase(f, v3, k < 0.06, dt);
+          const yl = this.facing((1 - u) * (1 - duty) * T); v3.set(this.pos.x + v2.x + Math.cos(yl) * w * f.m, this.floor, this.pos.z + v2.z - Math.sin(yl) * w * f.m); f.yw = wrap(yl + f.m * (S.toeOut + lame * 16) * DEG + this.ahead(f, yl)); if (duty > 0.5) { this.beside(f, other, v3, f.yw, yl); this.within(f, v3, (1 - u) * (1 - duty) * T, yl); } this.chase(f, v3, dt);
           this.swing(f, k, pf, f.yw, strike, S.lift * (1 - lame * 0.75) * (1 + sidle * 1.2), f.big = k < 0.02 ? some * Math.max(0.2, ahead) : damp(f.big ?? 1, some * Math.max(0.2, ahead), 4, dt), dt); this.round(f, other, G.tab(G.along, k), f.yw, dt);
         } else {
           if (f.air && f.h > 0.014 + run * 0.01) { // the step is over before the foot is down: bring it down, do not drop it
@@ -395,7 +395,7 @@ export class Body {
   // but no further from the hip than the leg reaches without the whole body dropping to it
   within(f, p, t, yl) { const o = this.coast(t, 0, v4), x = p.x - this.pos.x - o.x - Math.cos(yl) * 0.09 * f.m, z = p.z - this.pos.z - o.z + Math.sin(yl) * 0.09 * f.m, d = Math.hypot(x, z), R = Math.max(0.24, f.far); if (d > R) { p.x -= x * (1 - R / d); p.z -= z * (1 - R / d); } }
   // the place a foot is going to is seen anew all the time; the foot bends its way there, it does not jerk
-  chase(f, p, now, dt) { if (now) { f.to.copy(p); f.tx = f.tz = 0; return; } const w = 17, n = Math.max(1, Math.ceil(dt * 50)), h = dt / n; for (let i = 0; i < n; i++) { f.tx += (w * w * (p.x - f.to.x) - 2 * w * f.tx) * h; f.tz += (w * w * (p.z - f.to.z) - 2 * w * f.tz) * h; f.to.x += f.tx * h; f.to.z += f.tz * h; } f.to.y = p.y; }
+  chase(f, p, dt) { if (f.anew) { f.to.copy(p); f.tx = f.tz = 0; f.anew = false; return; } const w = 17, n = Math.max(1, Math.ceil(dt * 50)), h = dt / n; for (let i = 0; i < n; i++) { f.tx += (w * w * (p.x - f.to.x) - 2 * w * f.tx) * h; f.tz += (w * w * (p.z - f.to.z) - 2 * w * f.tz) * h; f.to.x += f.tx * h; f.to.z += f.tz * h; } f.to.y = p.y; }
   // which way he will be facing in t seconds: a foot is put down for that, not for the way he faces while it is in the air
   facing(t) { const q = this.turnTo, v = this.yawRate, lim = t * Math.max(1.6, Math.abs(v)) * 0.8; return this.yaw + clamp(q === undefined ? v * t * 0.7 : clamp(q, -lim, lim), -0.75, 0.75); }
   // and turned further still if the turn goes on after that: the foot on the inside opens as far as a hip lets it, the outer one only a little
@@ -415,7 +415,7 @@ export class Body {
   }
   // a foot leaves the ground with the speed it already has, and is carried to its next place without a kink. rw, rl: every step is a little
   // wide or narrow, short or long; a sick body more so, and it steps short on the good side. circ: a stiff leg
-  liftoff(f) { f.air = true; f.y0 = this.yaw; f.hw = 0; f.ra = 0; f.rs = 0; const S = this.style; f.rw = S.sdW ? this.gs() * S.sdW : 0; f.rl = S.cvL ? this.gs() * S.cvL - (f.m > 0 === (this.lame === 'L') ? 0 : S.short || 0) : 0; f.circ = S.circ && (f.m > 0) === (this.lame === 'L') ? S.circ : 0; f.from.copy(f.g); f.fromYaw = f.yaw; f.fromPitch = f.pitch; f.v0x = f.vx || 0; f.v0z = f.vz || 0; f.pv0 = f.pv || 0; f.p0v = clamp(f.pv0, -260, 260); f.h0 = f.h; f.h0v = f.hv || 0; f.a0 = f.al || 0; f.lack = 0; f.age = 0; f.at = 0; }
+  liftoff(f) { f.air = f.anew = true; f.y0 = this.yaw; f.hw = 0; f.ra = 0; f.rs = 0; const S = this.style; f.rw = S.sdW ? this.gs() * S.sdW : 0; f.rl = S.cvL ? this.gs() * S.cvL - (f.m > 0 === (this.lame === 'L') ? 0 : S.short || 0) : 0; f.circ = S.circ && (f.m > 0) === (this.lame === 'L') ? S.circ : 0; f.from.copy(f.g); f.fromYaw = f.yaw; f.fromPitch = f.pitch; f.v0x = f.vx || 0; f.v0z = f.vz || 0; f.pv0 = f.pv || 0; f.p0v = clamp(f.pv0, -260, 260); f.h0 = f.h; f.h0v = f.hv || 0; f.a0 = f.al || 0; f.lack = 0; f.age = 0; f.at = 0; }
   fly(f, k, yaw, strike, rise, mid = 7) {
     this.carry(f, k);
     const T = f.T, k2 = k * k, k3 = k2 * k, a = 2 * k3 - 3 * k2 + 1, b = (k3 - 2 * k2 + k) * T, c = 1 - a; f.g.set(f.from.x * a + f.v0x * b + f.to.x * c, f.to.y, f.from.z * a + f.v0z * b + f.to.z * c);
