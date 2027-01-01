@@ -6,7 +6,7 @@ import { hold, palm } from './people.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士', H = 'ホルト', W = '女性職員', N = '男性職員';
 export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const K = Math.PI, at = (z, off, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
+export const K = Math.PI, at = (z, off = 0, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 // a hand on a thing that is somewhere in the world. X, Y: see people.js, in the body's own left, up and forward
 export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); };
 // somebody who comes along behind the player, along the way he went
