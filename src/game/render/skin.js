@@ -29,15 +29,15 @@ const slot = Array.from({ length: 8 }, () => ({ c: [0.2, 0.2, 0.2], r: 0.6, k: 0
 TABLES.jonah = slot.map((t) => ({ ...t })); TABLES.marcus = slot.map((t) => ({ ...t }));
 // who he is: age, suit, helmet, skin, hair, iris, number
 TABLES.jonah.who = { old: 0.15, suit: [0.086, 0.118, 0.122], hat: [0.50, 0.49, 0.45], skin: [0.300, 0.190, 0.138], hair: [0.058, 0.040, 0.029], iris: [0.060, 0.030, 0.014], no: '31' };
-TABLES.marcus.who = { old: 1.0, suit: [0.118, 0.140, 0.132], hat: [0.42, 0.135, 0.030], skin: [0.400, 0.235, 0.172], hair: [0.155, 0.148, 0.138], iris: [0.070, 0.105, 0.115], no: '08' };
+TABLES.marcus.who = { old: 1.0, suit: [0.118, 0.140, 0.132], hat: [0.42, 0.135, 0.030], skin: [0.400, 0.235, 0.172], hair: [0.155, 0.148, 0.138], iris: [0.062, 0.080, 0.083], no: '08' };
 { // above ground. Same two faces, plus the people who stay up there
   const W = (o) => slot.map((t) => ({ ...t })), mk = (n, who) => { TABLES[n] = W(); TABLES[n].who = { mouth: 1, coat: n !== 'jonah0', ...who }; }; const J = TABLES.jonah.who, K = TABLES.marcus.who;
-  J.open = 1.12; K.open = 0.84; mk('jonah0', { ...J, civil: 1, suit: [0.235, 0.225, 0.195], trs: [0.060, 0.058, 0.055], hat: [0.1, 0.1, 0.1], cloth: 0, mouth: 1 }); mk('marcus0', { ...K, mouth: 1 });
-  mk('irena', { open: 1.04, old: 0.45, fem: 1, civil: 1, skin: [0.420, 0.270, 0.200], hair: [0.052, 0.030, 0.018], iris: [0.075, 0.085, 0.050], suit: [0.20, 0.070, 0.055], trs: [0.045, 0.045, 0.050], hat: [0.185, 0.165, 0.125], cloth: 2 });
-  mk('holt', { open: 0.9, old: 0.9, civil: 1, skin: [0.380, 0.235, 0.180], hair: [0.085, 0.080, 0.072], iris: [0.045, 0.055, 0.060], suit: [0.33, 0.325, 0.30], trs: [0.035, 0.036, 0.040], hat: [0.048, 0.052, 0.060], cloth: 0 });
-  mk('man1', { open: 0.9, old: 0.2, civil: 1, skin: [0.135, 0.078, 0.052], hair: [0.010, 0.009, 0.009], iris: [0.035, 0.018, 0.010], suit: [0.095, 0.120, 0.150], trs: [0.090, 0.082, 0.068], hat: [0.180, 0.160, 0.120], cloth: 1 });
-  mk('man2', { open: 0.9, old: 0.7, civil: 1, skin: [0.400, 0.250, 0.185], hair: [0.120, 0.075, 0.035], iris: [0.070, 0.105, 0.115], suit: [0.100, 0.120, 0.080], trs: [0.055, 0.060, 0.072], hat: [0.172, 0.155, 0.118], cloth: 2 });
-  mk('woman1', { open: 1.04, old: 0.15, fem: 1, civil: 1, skin: [0.290, 0.165, 0.105], hair: [0.014, 0.011, 0.010], iris: [0.045, 0.024, 0.012], suit: [0.250, 0.235, 0.205], trs: [0.060, 0.050, 0.046], hat: [0.178, 0.158, 0.120], cloth: 1 });
+  J.open = 1.0; K.open = 0.84; J.lips = [8.4, 10.0]; K.lips = [6.0, 8.0]; mk('jonah0', { ...J, civil: 1, suit: [0.235, 0.225, 0.195], trs: [0.060, 0.058, 0.055], hat: [0.1, 0.1, 0.1], cloth: 0, mouth: 1 }); mk('marcus0', { ...K, mouth: 1 });
+  mk('irena', { lips: [7.6, 9.4], open: 1.04, old: 0.62, fem: 1, civil: 1, skin: [0.420, 0.270, 0.200], hair: [0.068, 0.041, 0.025], iris: [0.066, 0.068, 0.041], suit: [0.20, 0.070, 0.055], trs: [0.045, 0.045, 0.050], hat: [0.185, 0.165, 0.125], cloth: 2 });
+  mk('holt', { lips: [6.6, 8.6], open: 0.9, old: 0.9, civil: 1, skin: [0.380, 0.235, 0.180], hair: [0.085, 0.080, 0.072], iris: [0.045, 0.055, 0.060], suit: [0.33, 0.325, 0.30], trs: [0.035, 0.036, 0.040], hat: [0.048, 0.052, 0.060], cloth: 0 });
+  mk('man1', { lips: [10.2, 11.4], open: 0.9, old: 0.2, civil: 1, skin: [0.135, 0.078, 0.052], hair: [0.010, 0.009, 0.009], iris: [0.035, 0.018, 0.010], suit: [0.095, 0.120, 0.150], trs: [0.090, 0.082, 0.068], hat: [0.180, 0.160, 0.120], cloth: 1 });
+  mk('man2', { lips: [7.0, 9.0], open: 0.9, old: 0.7, civil: 1, skin: [0.400, 0.250, 0.185], hair: [0.120, 0.075, 0.035], iris: [0.070, 0.105, 0.115], suit: [0.100, 0.120, 0.080], trs: [0.055, 0.060, 0.072], hat: [0.172, 0.155, 0.118], cloth: 2 });
+  mk('woman1', { lips: [9.4, 10.6], open: 1.04, old: 0.15, fem: 1, civil: 1, skin: [0.290, 0.165, 0.105], hair: [0.014, 0.011, 0.010], iris: [0.045, 0.024, 0.012], suit: [0.250, 0.235, 0.205], trs: [0.060, 0.050, 0.046], hat: [0.178, 0.158, 0.120], cloth: 1 });
 }
 export const COLOR_FN = /* glsl */ `
 float n3v(vec3 p) { return texture(tNoise, p).r; }
@@ -70,8 +70,8 @@ export function skinMaterial(table, noise, opts = {}) {
   const arm = table === TABLES.soldier; if (arm) Object.assign(u, { ...scanU, ...foldUniforms('suitA') });
   if (who?.civil) m.defines = { ...m.defines, CIVIL: 1 };
   const dead = opts.dead; if (dead) Object.assign(u, { ...scanU, ...foldUniforms('rag'), uSeed: { value: dead } });
-  if (who) u.uOpen.value = who.open ?? 1; m.userData.u = u;
-  const key2 = opts.live && table.who?.civil ? 'civil' : ''; m.customProgramCacheKey = () => key2 + 'game-skin' + (who ? 'live' : dead ? 'dead' : arm ? 'arm' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...(m.defines || {}), EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
+  if (who) { u.uOpen.value = who.open ?? 1; u.uLip = { value: new THREE.Vector2(...(who.lips || [8.6, 10])).multiplyScalar(0.001) }; } m.userData.u = u;
+  const key2 = (opts.live && table.who?.civil ? 'civil' : '') + (opts.live && table.who?.fem ? 'fem' : ''); m.customProgramCacheKey = () => key2 + 'game-skin' + (who ? 'live' : dead ? 'dead' : arm ? 'arm' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...(m.defines || {}), EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -82,7 +82,7 @@ vec3 fP = position; { vec3 fq = position - vec3(0.0, 1.605, 0.0); float fk = max
   float la = step(0.5, aEx.w) * step(1.66, position.y); vec3 p0 = faceMove(fq, la), t1 = normalize(cross(normal, abs(normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(normal, t1), fa = faceMove(fq + t1 * 0.0008, la) - p0, fbb = faceMove(fq + t2 * 0.0008, la) - p0, nn = cross(fa, fbb); float nl = length(nn);
   fP = position + (p0 - fq) * fk; if (nl > 1e-9) { nn /= nl; float ag = dot(nn, normal); objectNormal = normalize(mix(normal, nn, fk * smoothstep(-0.1, 0.35, ag))); } } }` : '#include <beginnormal_vertex>')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-${who ? 'transformed = fP; if (aEx.w < 0.5) transformed -= normal * 0.0022 * smoothstep(0.3, 0.9, aMatB.x) * step(1.55, position.y); /* the strands stand on a coarser head: this one stays under it */' : ''} vBN = normal; ${dead ? 'transformed = person(position, normal, uSeed);' : ''} vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
+${who ? 'transformed = fP; if (aEx.w < 0.5) transformed -= normal * ' + (who.fem ? '0.0012' : '0.0022') + ' * smoothstep(0.3, 0.9, aMatB.x) * step(1.55, position.y); /* the strands stand on a coarser head: this one stays under it */' : ''} vBN = normal; ${dead ? 'transformed = person(position, normal, uSeed);' : ''} vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
@@ -90,7 +90,7 @@ uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform
 float gRgh, gSSS, gAO; vec2 gGrad = vec2(0.0); uniform float uArmy;
 ${CAMO}
 ${COLOR_FN}
-${who ? 'precision highp sampler2DArray; uniform vec2 uWho, uCut; uniform vec3 uTrs; uniform vec2 uCloth; uniform float uMouth, uFem; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\nuniform vec4 uFace[5]; uniform float uOpen; float fb(float x, float w) { x /= w; return exp(-x * x); } float fs(float a, float b, float x) { return smoothstep(a, b, x); }\n' + PORE_GLSL + LINES_GLSL + LIVE_GLSL : arm ? 'precision highp sampler2DArray; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + TROOP_GLSL : dead ? 'precision highp sampler2DArray; uniform float uSeed; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL : ''}
+${who ? 'precision highp sampler2DArray; uniform vec2 uWho, uCut; uniform vec3 uTrs; uniform vec2 uCloth; uniform vec2 uLip; uniform float uMouth, uFem; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\nuniform vec4 uFace[5]; uniform float uOpen; float fb(float x, float w) { x /= w; return exp(-x * x); } float fs(float a, float b, float x) { return smoothstep(a, b, x); }\n' + PORE_GLSL + LINES_GLSL + LIVE_GLSL : arm ? 'precision highp sampler2DArray; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + TROOP_GLSL : dead ? 'precision highp sampler2DArray; uniform float uSeed; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL : ''}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
@@ -169,7 +169,7 @@ float gH;
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRgh;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpN(-vViewPosition, normal, gH, faceDirection);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-${who?.civil ? '' : 'totalEmissiveRadiance += uEmit * vEx.r;'}`)
+${who?.civil ? '' : 'totalEmissiveRadiance += uEmit * vEx.r * smoothstep(0.5, 0.9, vMB.z + vMB.w);'}`)
       .replace('#include <aomap_fragment>', `
 reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);

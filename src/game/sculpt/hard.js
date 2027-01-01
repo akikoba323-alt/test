@@ -9,7 +9,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function finish(P, T, o) {
   const pos = [], nrm = [], idx = [], exv = o.exAt ? [] : null, fn = [], at = P.map(() => []); T.forEach((t, k) => { const [a, b, c] = t.map((i) => P[i]), n = b.clone().sub(a).cross(c.clone().sub(a)); fn.push(n); for (const i of t) at[i].push(k); });
   const cosA = Math.cos((o.crease ?? 38) * Math.PI / 180), un = fn.map((n) => n.clone().normalize()), key = new Map(); T.forEach((t, k) => { if (fn[k].lengthSq() < 1e-20) return; for (const i of t) { const n = V(0, 0, 0); for (const q of at[i]) if (un[q].dot(un[k]) > cosA) n.add(fn[q]); n.normalize(); const s = i + ':' + [n.x, n.y, n.z].map((v) => Math.round(v * 40)).join(); let v = key.get(s); if (v === undefined) { v = pos.length / 3; key.set(s, v); pos.push(P[i].x, P[i].y, P[i].z); exv?.push(o.exAt(i)); nrm.push(n.x, n.y, n.z); } idx.push(v); } });
-  return { pos, nrm, idx, mat: o.mat, bones: o.bones, ex: o.ex, exv };
+  return { pos, nrm, idx, mat: o.mat, bones: o.bones, ex: o.ex, exv, hold: o.hold };
 }
 const quad = (T, a, b, c, d) => { T.push([a, b, c], [a, c, d]); };
 const frame = (t, n) => { const x = V(0, 0, 0).crossVectors(t, n).normalize(); return [x, V(0, 0, 0).crossVectors(x, t).normalize()]; };
