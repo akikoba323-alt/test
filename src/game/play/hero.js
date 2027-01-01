@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Body, HUMAN_STYLE } from '../actor/body.js';
 import { damp, clamp, wrap, smooth, sat } from '../actor/ik.js';
 import { cx, yawAt } from '../mine/drift.js';
+import { Ramp } from '../actor/alive.js';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4();
 // steer a body toward a wished velocity and heading with human limits
@@ -59,7 +60,7 @@ export class Hero {
     // eyes: the thing of interest if there is one in front, else where the camera points
     let ly = wrap(a - b.yaw), lp = cam.pitch; const L = this.lookAt;
     if (L) { b.boneWorld('head', v); w.copy(L).sub(v); const y = wrap(Math.atan2(w.x, w.z) - b.yaw); if (Math.abs(y) < 1.6) { ly = y; lp = -Math.atan2(w.y, Math.hypot(w.x, w.z)); } }
-    b.look.yaw = Math.abs(ly) > 2.3 ? 0 : ly; b.look.pitch = lp; this.pk = damp(this.pk, this.pose ? 1 : 0, 4, dt); if (this.pose) this.last = this.pose;
+    b.look.yaw = Math.abs(ly) > 2.3 ? 0 : ly; b.look.pitch = lp; { const r = this.pr ||= new Ramp(this.pk), w = this.pose ? 1 : 0; if (r.x !== this.pk) r.set(this.pk); if (r.to !== w) r.go(w, w ? 0.95 : 1.05); this.pk = clamp(r.step(dt), 0, 1); } if (this.pose) this.last = this.pose;
     const sp = Math.hypot(b.vel.x, b.vel.z); b.effort = damp(b.effort, o.strain ?? (sp > 2.6 ? 0.85 : 0.12), sp > 2.6 || o.strain ? 0.35 : 0.16, dt);
     for (const n in b.add) b.add[n] = Z0; b.stand.L[0] = b.stand.L[1] = b.stand.R[0] = b.stand.R[1] = 0; b.hipOff.set(0, 0, 0);
     if (sq > 0.02) { b.add.sp2 = [-6 * sq, 0, 0]; b.add.uarmL = [-26 * sq, 0, 26 * sq]; b.add.uarmR = [-26 * sq, 0, -26 * sq]; b.add.farmL = [-50 * sq, 0, 0]; b.add.farmR = [-50 * sq, 0, 0]; b.add.chest = [-4 * sq, 0, 0]; }
