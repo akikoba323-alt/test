@@ -6,13 +6,14 @@ import { drive, arrive, wallTouch, PEOPLE } from './hero.js';
 import { cx, yawAt } from '../mine/drift.js';
 import { damp, clamp, wrap, smooth } from '../actor/ik.js';
 import { palm, hold, nursed } from './people.js';
+import { sick } from '../actor/sick.js';
 
 const N = { x: 0, z: 0 }, v = new THREE.Vector3(), w = new THREE.Vector3(), Z = [0, 0, 0], PACE = { ...PEOPLE, accel: 2.1, decel: 2.6, fastAccel: 3.8, turn: 3.3 };   // he keeps up with somebody who is quicker than people are
 // the line he walks: distance along the drift, metres left (+x) of its middle
 const LANE = [[-97, 0.24], [-91, 0.34], [-90.2, 0.2], [-88, -0.8], [-85.6, -1.35], [-84, -1.60], [-83, -1.40], [-79.5, -0.80], [-77.6, -0.84], [-76.4, -0.75], [-73, -0.55], [-70.5, -0.30], [-66, -0.03], [-61.5, 0.0], [-58.6, 0.45], [-57.3, 0.2], [-55, 0.0], [-51, -0.25], [-49.5, -0.25], [-48.4, -0.45], [-47.4, -0.95], [-43, -0.95], [-41.5, 0.15], [0, 0], [1.5, 0.42], [3.4, 0.25], [6.5, -0.45], [12, -0.1], [14.5, 0.35], [17, -0.5], [20.5, -0.75], [24, -0.55], [25.6, -0.2], [28.5, 0.6], [30.3, 1.86], [36.3, 1.84], [37.1, 1.60], [38.5, 1.60], [39.1, 0.45], [42, 0.1], [45, 0.0], [47.5, 0.9], [52, 0.2], [70, 0]];
 export const lane = (z) => { let i = 0; while (i < LANE.length - 2 && z > LANE[i + 1][0]) i++; const a = LANE[i], b = LANE[i + 1]; return a[1] + (b[1] - a[1]) * clamp((z - a[0]) / (b[0] - a[0]), 0, 1); };
 export class Mate {
-  constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, skull: 1.05, armOut: 10, sway: 1.35, toeOut: 12, bounce: 1.1 }, 11); this.g = ground; this.radius = 0.25; this.goal = null; this.lead = 1.5; this.talk = 0; this.wait = 0; this.t = 0; this.px = this.pz = 0; this.write = 0; this.writeT = 0; this.lookAt = null; this.sq = 0; this.hurt = 0; this.show = 0; this.pose = null; }
+  constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, skull: 1.05, armOut: 10, sway: 1.35, toeOut: 12, bounce: 1.1 }, 11); this.g = ground; this.radius = 0.25; this.goal = null; this.lead = 1.5; this.talk = 0; this.wait = 0; this.t = 0; this.px = this.pz = 0; this.write = 0; this.writeT = 0; this.lookAt = null; this.sq = 0; this.hurt = 0; this.show = 0; this.ill = 0; this.pose = null; }
   // a place, or somebody (then it is their face)
   get gaze() { const L = this.lookAt; return L?.boneWorld ? L.boneWorld('head', this.gz ||= new THREE.Vector3()) : L; }
   get pos() { return this.b.pos; }
@@ -41,7 +42,7 @@ export class Mate {
       // it is not only the distance: once a corner has been between the two of them for a second he stops, and if nobody comes he goes back to look
       const way = G.z > b.pos.z ? 1 : -1, gap = Math.min(b.pos.z, h.pos.z) < 41 && Math.max(b.pos.z, h.pos.z) > 29, free = !G.stay && !G.hurry && !gap && way * ahead > 1.4; this.lost = free && !this.seen(h.pos) ? (this.lost || 0) + dt : Math.max(0, Math.min(this.lost || 0, 1.2) - dt * 4); const late = (way * ahead > (G.hurry ? 6 : 3.6) || this.lost > 1) && !G.stay, back = this.lost > 3.2 && this.wait > 0.9; this.wait = late ? Math.min(1, this.wait + dt * 2) : way * ahead < 2.3 ? Math.max(0, this.wait - dt * 3) : this.wait; if (!late && this.lost === 0 && this.saw) { this.wait = Math.max(0, this.wait - dt * 3); if (this.wait === 0) this.saw = false; } if (this.lost > 1) this.saw = true;
       const lead = this.lead + hs * (G.hurry ? 0.7 : 0.35), tz = G.stay ? G.z : way > 0 ? Math.min(G.z, Math.max(h.pos.z + lead, b.pos.z)) : Math.max(G.z, Math.min(h.pos.z - lead, b.pos.z)), dz = tz - b.pos.z, near = Math.abs(G.z - b.pos.z) < 1.1 && G.off !== undefined, z1 = near ? G.z : b.pos.z + clamp(dz, -0.9, 0.9), ex = cx(z1) + (near ? G.off : this.beside(h, z1, way, dt)) - b.pos.x, ez = z1 - b.pos.z, d = Math.hypot(ex, ez);
-      if (this.wait < 0.5 && (near ? d > 0.08 : Math.abs(dz) > 0.12)) { const pace = (near ? arrive(d, 1.3) : clamp(1.35 + Math.abs(dz) * 0.5 + Math.max(0, hs - 1.5) * 0.8 + (G.hurry ? 0.9 : 0), 0.5, hs > 2 || G.hurry ? 3.7 + clamp(0.7 - way * ahead * 0.5, 0, 0.5) : 3.1)) * (1 - sq * 0.58); wx = ex / d * pace; wz = ez / d * pace; }
+      if (this.wait < 0.5 && (near ? d > 0.08 : Math.abs(dz) > 0.12)) { const pace = (near ? arrive(d, 1.3) : clamp(1.35 + Math.abs(dz) * 0.5 + Math.max(0, hs - 1.5) * 0.8 + (G.hurry ? 0.9 : 0), 0.5, hs > 2 || G.hurry ? 3.7 + clamp(0.7 - way * ahead * 0.5, 0, 0.5) : 3.1)) * (1 - sq * 0.58) * (G.hurry ? 1 : 1 - 0.25 * this.ill); wx = ex / d * pace; wz = ez / d * pace; }
       if (back) { const z2 = b.pos.z - way * 0.6, qx = cx(z2) + lane(z2) - b.pos.x, qz = z2 - b.pos.z, q = Math.hypot(qx, qz); wx = qx / q * 1.3; wz = qz / q * 1.3; }
       if (Math.hypot(wx, wz) < 0.2 && G.yaw !== undefined && Math.abs(G.z - b.pos.z) < 0.5) face = G.yaw;
     }
@@ -61,6 +62,7 @@ export class Mate {
     const writing = this.writeT > 0 && !this.noBoard && sq < 0.1 && sp < 1.2, wall = !writing && wr < 0.05 && sq < 0.1 && !this.hurt && !this.pose; if (!wall) { b.hand.R.w = damp(b.hand.R.w, 0, 8, dt); b.hand.R.pinch = 0; }
     if (writing) { hold(b, 'L', 0.13, 1.075, 0.245, 1, [0.16, -0.84, 0.50], [0.72, -0.16, -0.66], 0.62); const R = b.hand.R, s = Math.sin(b.yaw), k = Math.cos(b.yaw); this.pa = (this.pa || 0) + dt * ink; this.nib = ((this.nib || 0) + dt * (this.pen ? 0.016 : 0.03) * wr) % 0.08; this.nibS = damp(this.nibS ?? 0, this.nib, 11, dt); palm(R, v.set(k * 0.68, -0.72, -s * 0.68), w.set(k * 0.10 - s * 0.85, 0.34, -s * 0.10 - k * 0.85)); b.b.handL.localToWorld(R.p.set(-0.045 - (1 - ink) * 0.005, -0.055 - this.nibS - ink * Math.sin(this.pa * 27) * 0.0024, 0.03 + ink * Math.sin(this.pa * 22) * 0.0024)); R.p.sub(w.set(0.078, -0.0426, 0.0232).applyQuaternion(R.q)); R.pole = null; R.grip = 0.62; R.pinch = 1; R.w = 1; b.glance(this.eye ||= new THREE.Vector3(), 0.1); this.eye.copy(R.p); }
     this.pose?.(b, dt); this.dread?.step(dt, this.threat, this.pose !== null); b.effort = damp(b.effort, this.hurt > 0 ? 0.75 : sq > 0.5 ? 0.5 : 0.18, 0.8, dt); if (wall) wallTouch(b, 'R', dt, sp < 2);
+    if (this.ill > 0 || b.ails?.on) sick(b, dt, this.ill);   // ill: 0.2 he is not well, 0.6 it is bad
     b.update(dt);
   }
 }
