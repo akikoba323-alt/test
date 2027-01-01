@@ -114,6 +114,7 @@ void main() { vec3 m = texture2D(t, uvv).rgb; float M = L(m), a = L(texture2D(t,
   vec2 g = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float k = 1.0 / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * 0.03125, 0.0078)); g = clamp(g * k, -8.0, 8.0) * px;
   vec3 A = 0.5 * (texture2D(t, uvv + g * (1.0 / 3.0 - 0.5)).rgb + texture2D(t, uvv + g * (2.0 / 3.0 - 0.5)).rgb), B = A * 0.5 + 0.25 * (texture2D(t, uvv - g * 0.5).rgb + texture2D(t, uvv + g * 0.5).rgb); float lb = L(B); gl_FragColor = vec4(lb < lo || lb > hi ? A : B, 1.0); }`;
 
+const LUM = `uniform sampler2D t; uniform vec2 px; void main() { float s = 0.0; for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec3 c = texture2D(t, uvv + (vec2(float(x), float(y)) / 4.0 - 0.375) * px).rgb; s += log2(clamp(dot(c, vec3(0.3, 0.6, 0.1)), 0.002, 8.0)); } gl_FragColor = vec4(clamp((s / 16.0 + 9.0) / 12.0, 0.0, 1.0)); }`;
 export class Post {
   constructor(r, q) {
     this.r = r; this.q = q;
@@ -132,6 +133,7 @@ export class Post {
     this.pMB = new Pass(MB, { tC: null, tD: null, ip: M4(), pv: M4(), hero: V3(), k: 0.4, ar: 1.7 });
     this.pPre = new Pass(PRE, { t: null, px: V2(), th: 1.1 }); this.pDown = new Pass(DOWN, { t: null, px: V2() }); this.pUp = new Pass(UP, { t: null, b: null, px: V2(), k: 1 });
     this.pFin = new Pass(FIN, { t: null, b: null, time: 0, ev: 1, bl: 0.1, fade: 0, vig: 0.4, hurt: 0, sat: 1, ar: 1.7, grain: 0.05, fadeC: V3() }); this.pAA = new Pass(FXAA, { t: null, px: V2() });
+    this.pLum = new Pass(LUM, { t: null, px: V2() }); this.lum = new THREE.WebGLRenderTarget(24, 14, { depthBuffer: false }); this.ev = 1; this.evT = 1; this.evN = 0; this.evBusy = false; this.evTime = 0;
     this.pv = M4(); this.vp = M4(); this.ip = M4(); this.n = 0;
   }
   setQuality(q) { this.q = q; if (this.scene.samples !== q.msaa) { this.scene.samples = q.msaa; this.scene.dispose(); } if (this.w) this.size(this.w, this.h); }
@@ -139,6 +141,12 @@ export class Post {
     this.w = w; this.h = h; const hw = w >> 1, hh = h >> 1;
     this.scene.setSize(w, h); this.a.setSize(w, h); this.b.setSize(w, h); this.ldr.setSize(w, h); this.z.setSize(hw, hh); this.f.setSize(hw, hh); this.ao.setSize(hw, hh);
     let a = hw, b = hh; for (let i = 0; i < 6; i++) { this.mips[i].setSize(Math.max(2, a), Math.max(2, b)); this.ups[i].setSize(Math.max(2, a), Math.max(2, b)); a >>= 1; b >>= 1; }
+  }
+  // the eye opens in the dark and narrows in the light, slowly and only so far
+  adapt(t, f) {
+    const r = this.r, dt = Math.min(0.1, Math.max(0, f.time - this.evTime)); this.evTime = f.time; const set = (B) => { let s = 0, w = 0; for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) { const k = Math.exp(-(((x - 11.5) / 9) ** 2) - ((y - 6.5) / 5.5) ** 2); s += k * B[(y * 24 + x) * 4] / 255; w += k; } const L = Math.pow(2, s / w * 12 - 9); this.evT = Math.max(0.88, Math.min(1.95, Math.pow(0.085 / L, 0.42))); };
+    if (this.sync || (!this.evBusy && this.evN++ % 10 === 0)) { this.pLum.go(r, this.lum, { t, px: V2().set(1 / 24, 1 / 14) }); this.evB ||= new Uint8Array(24 * 14 * 4); if (this.sync) { r.readRenderTargetPixels(this.lum, 0, 0, 24, 14, this.evB); set(this.evB); this.ev = this.evT; } else { this.evBusy = true; r.readRenderTargetPixelsAsync(this.lum, 0, 0, 24, 14, this.evB).then((B) => { set(B); this.evBusy = false; }, () => { this.evBusy = true; }); } }
+    if (f.cut) this.ev = this.evT; this.ev += (this.evT - this.ev) * (1 - Math.exp(-dt * (this.evT > this.ev ? 0.9 : 2.2))); return this.ev;
   }
   // depth of the big still pieces first, so nothing hidden is ever shaded
   first(list, cam) {
@@ -162,7 +170,7 @@ export class Post {
     this.pPre.go(r, this.mips[0], { t: c.texture, px, th: 0.9 });
     const L = q.bloom ?? 6; for (let i = 1; i < L; i++) this.pDown.go(r, this.mips[i], { t: this.mips[i - 1].texture, px: V2().set(0.75 / this.mips[i].width, 0.75 / this.mips[i].height) });
     let u = this.mips[L - 1]; for (let i = L - 2; i >= 0; i--) { this.pUp.go(r, this.ups[i], { t: u.texture, b: this.mips[i].texture, px: V2().set(0.5 / u.width, 0.5 / u.height), k: 0.9 }); u = this.ups[i]; }
-    this.pFin.go(r, q.msaa ? out : this.ldr, { t: c.texture, b: u.texture, time: f.time, ev: f.exposure ?? 1, bl: 0.10, fade: f.fade ?? 0, vig: f.vig ?? 0.42, hurt: f.hurt ?? 0, sat: f.sat ?? 1, ar: cam.aspect });
+    this.pFin.go(r, q.msaa ? out : this.ldr, { t: c.texture, b: u.texture, time: f.time, ev: (f.exposure ?? 1) * this.adapt(c.texture, f), bl: 0.10, fade: f.fade ?? 0, vig: f.vig ?? 0.42, hurt: f.hurt ?? 0, sat: f.sat ?? 1, ar: cam.aspect });
     if (!q.msaa) this.pAA.go(r, out, { t: this.ldr.texture, px });
     this.pv.copy(this.vp); this.n++;
   }
