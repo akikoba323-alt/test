@@ -35,6 +35,7 @@
   #fight { position: absolute; left: 50%; top: 66%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .15s; display: grid; justify-items: center; gap: 10px; } #fight.on { opacity: 1; }
   #fight .ring { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--bone) calc(var(--k, .4) * 360deg), rgba(220, 216, 203, .16) 0); position: relative; } #fight .ring::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: rgba(6, 7, 7, .82); } #fight .ring span { position: relative; font-weight: 900; font-size: 26px; } #fight.low .ring { background: conic-gradient(#d0452b calc(var(--k, .4) * 360deg), rgba(208, 69, 43, .2) 0); } #fight .ring.hit span { transform: scale(.82); }
   #card { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: clamp(20px, 2.6vw, 34px); opacity: 0; transition: opacity .7s; } #card.on { opacity: 1; }
+  #dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: rgba(220, 216, 203, .85); box-shadow: 0 0 3px #000; opacity: 0; transition: opacity .3s; } .playing #dot.on { opacity: 1; }
   #stick { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; border: 2px solid rgba(220, 216, 203, .28); display: none; } #stick.on { display: block; } #nub { position: absolute; left: 36px; top: 36px; width: 48px; height: 48px; border-radius: 50%; background: rgba(220, 216, 203, .4); } #nub.run { background: rgba(240, 200, 120, .75); }
   .tb { display: none; position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); gap: 14px; pointer-events: auto; align-items: end; } .touch.playing .tb { display: flex; } .tb button { width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgba(220, 216, 203, .5); background: rgba(8, 9, 9, .5); font-size: 13px; font-weight: 700; touch-action: none; padding: 0; white-space: nowrap; } .tb button.big { width: 86px; height: 86px; font-size: 14px; } #tpause { display: none; position: absolute; right: 16px; top: max(14px, env(safe-area-inset-top)); width: 48px; height: 48px; border: 0; background: rgba(8, 9, 9, .5); pointer-events: auto; font-weight: 900; } .touch.playing #tpause { display: block; }
   .pad #menu :focus { outline: 2px solid var(--bone); outline-offset: 3px; }
@@ -51,7 +52,7 @@
   <div id="goal"></div><div id="sub" role="status" aria-live="polite"></div>
   <div id="prompt"><span class="key" id="pk">E</span><span id="pt"></span></div>
   <div id="fight"><div class="ring"><span id="fk">E</span></div><div id="ft">連打して押し返す</div></div>
-  <div id="card"></div>
+  <div id="card"></div><div id="dot"></div>
   <div id="stick"><div id="nub"></div></div>
   <div class="tb"><button data-b="crouch">しゃがむ</button><button data-b="light">ライト</button><button class="big" data-b="act" id="tact">アクション</button></div>
   <button id="tpause" aria-label="一時停止">II</button>
@@ -69,6 +70,11 @@
       <label for="os">視点の速さ<input id="os" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
       <label for="ok">画面の揺れ<input id="ok" type="range" min="0" max="1" step="0.1" value="1"></label>
       <label for="oi"><input id="oi" type="checkbox">上下を反転</label>
+      <label for="od">カメラの距離<input id="od" type="range" min="-5" max="5" step="1" value="0"></label>
+      <label for="ow">視野の広さ<input id="ow" type="range" min="-5" max="5" step="1" value="0"></label>
+      <label for="oa">カメラの補助<select id="oa"><option value="auto">自動</option><option value="on">入</option><option value="off">切</option></select></label>
+      <label for="ot"><input id="ot" type="checkbox">走るを切り替えにする</label>
+      <label for="oc"><input id="oc" type="checkbox">画面の中央に点を出す</label>
       <label for="oh"><input id="oh" type="checkbox">連打を長押しにする</label>
     </div>
     <p class="note">流血、急な大きい音、灯りの点滅があります。ヘッドホン推奨。声は入っていないので、会話は字幕で出ます。</p>

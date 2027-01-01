@@ -67,6 +67,8 @@ export class ShoulderCam {
   out(a, c, r) { const B = this.box; if (!B.solidAt || !B.solidAt(c.x, c.y, c.z, r)) return 1; let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const m = (lo + hi) * 0.5; if (B.solidAt(a.x + (c.x - a.x) * m, a.y + (c.y - a.y) * m, a.z + (c.z - a.z) * m, r)) hi = m; else lo = m; } return lo; }
   // out of the other people's faces: step round them, towards the side the view is already on
   clear(p, r) { for (const q of this.folk || []) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4 && p.y - q.y < 2.0) { const k = (r - d) / d; p.x += dx * k; p.z += dz * k; } } }
+  // somebody stands between: the lens goes no further back than in front of them (from o along d, L at most); one who stands right at his back does not count
+  ahead(o, d, L) { let m = L; for (const q of this.folk || []) { const dx = q.x - o.x, dz = q.z - o.z, t = dx * d.x + dz * d.z; if (t < 0.9 || t > L + 0.45 || o.y + d.y * t - q.y > 2.1) continue; m = Math.min(m, t - 0.44 + smooth(0.24, 0.46, Math.abs(dx * d.z - dz * d.x)) * L); } return m; }
   // is somebody other than the player standing there?
   body(x, z, r) { for (const q of this.folk || []) if (Math.hypot(x - q.x, z - q.z) < 0.24 + r) return true; return false; }
   // can the head be seen from where the arm would end?
@@ -124,13 +126,14 @@ export class ShoulderCam {
     // arm: pivot -> shoulder -> camera
     const RR = this.rr = damp(this.rr ?? 0.13, mode === 'squeeze' ? 0.06 : 0.13, 6, dt);   // how much room the lens wants; beside the carrier there is not that much
     const asp = this.cam.aspect, narrow = clamp(asp / 1.45, 0.4, 1);   // on an upright telephone he stands nearer to the middle
-    const [dist, side0, up, fov] = this.cur, side = side0 * narrow, down = smooth(0.2, 1.0, this.pitch), upk = smooth(-0.1, -0.9, this.pitch);
+    const own = mode === 'vista' || mode === 'cage' || mode === 'squeeze' ? 0 : 1; this.own = damp(this.own ?? own, own, 3.6, dt);   // his own wishes for distance and width, where the place leaves a choice
+    const [dist0, side0, up, fov0] = this.cur, dist = dist0 * (1 + 0.05 * (this.opt.dist || 0) * this.own), fov = fov0 + 1.2 * (this.opt.wide || 0) * (0.4 + 0.6 * this.own), side = side0 * narrow, down = smooth(0.2, 1.0, this.pitch), upk = smooth(-0.1, -0.9, this.pitch);
     a.set(this.pivot.x, py, this.pivot.z); const reset = this.kS === undefined || this.fresh; this.fresh = false;
     const back = w1.set(0, 0, 1).applyQuaternion(q), side1 = w2.set(1, 0, 0).applyQuaternion(q).multiplyScalar(side * this.sideS * (1 - upk * 0.25)), rise = up + down * 0.22 - upk * 0.12, want = dist * (1 - upk * 0.28);
     // over the shoulder when there is room, closer in behind the head through a door: asked a moment ahead of the body, so the view is already there
     const bk = this.bk ||= new THREE.Vector3(), arm = (k, o, tw = 0) => {
       bk.copy(back); if (tw) bk.applyAxisAngle(UP, tw); b.copy(side1).multiplyScalar(k); b.y += rise; const L = b.length(); if (L < 1e-3) { c.copy(o); return this.ray(c, bk, want, RR); }
-      b.divideScalar(L); const f = this.ray(o, b, L, RR); c.copy(o).addScaledVector(b, f); return this.ray(c, bk, want, RR) * (0.4 + 0.6 * f / L) * (0.55 + 0.45 * this.sees(o, c, bk, want));
+      b.divideScalar(L); const f = this.ray(o, b, L, RR); c.copy(o).addScaledVector(b, f); return Math.min(this.ray(c, bk, want, RR), this.ahead(c, bk, want)) * (0.4 + 0.6 * f / L) * (0.55 + 0.45 * this.sees(o, c, bk, want));
     };
     let best = 1, top = -9; const o2 = w3.set(a.x + body.vel.x * 0.38, a.y, a.z + body.vel.z * 0.38); const crowd = (this.folk || []).some((q) => Math.hypot(q.x - a.x, q.z - a.z) < 2.3); for (const k of crowd ? [1, 0.7, 0.42, 0.14, -0.14, -0.55, -1] : [1, 0.7, 0.42, 0.14, -0.14]) { const s0 = Math.min(arm(k, a), sp > 0.3 ? arm(k, o2) + 0.25 * want : 9) / want - Math.abs(k - (this.kS ?? 1)) * 0.05 - (1 - k) * 0.22; if (s0 > top) { top = s0; best = k; } if (k === 1 && s0 > 0.93) break; }
     // too little room straight back: the arm swings round him, the view stays where the player holds it, and he stays in the picture
@@ -147,8 +150,8 @@ export class ShoulderCam {
     b.copy(side1).multiplyScalar(this.kS); b.y += rise; const L = b.length(); b.divideScalar(L); const lat = this.ray(a, b, L, RR) / L; this.latS = reset ? lat : lat < this.latS ? Math.max(lat, damp(this.latS, lat, 16, dt) - 0.01) : damp(this.latS, lat, 4, dt);
     c.copy(a).addScaledVector(b, L * this.latS); this.sh.copy(c);
     // feelers to both sides, further out on the side the view is turning to: the arm is short before the post comes, not when it is there
-    const yr = this.yr = damp(this.yr ?? 0, reset ? 0 : wrap(ry - (this.lry ?? ry)) / dt, 20, dt); this.lry = ry; let free = this.ray(c, bk, want, RR);
-    if (!this.slot) for (const s of [1, -1]) { const lead = Math.max(0, yr * s) * 0.08; for (const d of FEEL) { if (d > lead + 0.10) break; const pen = Math.max(0, d - lead) * want * 2; if (pen < free) free = Math.min(free, this.ray(c, w4.copy(bk).applyAxisAngle(UP, d * s), want, RR) + pen); } }
+    const yr = this.yr = damp(this.yr ?? 0, reset ? 0 : wrap(ry - (this.lry ?? ry)) / dt, 20, dt); this.lry = ry; let free = Math.min(this.ray(c, bk, want, RR), this.ahead(c, bk, want));
+    if (!this.slot) for (const s of [1, -1]) { const lead = Math.max(0, yr * s) * 0.08; for (const d of FEEL) { if (d > lead + 0.10) break; const pen = Math.max(0, d - lead) * want * 2; if (pen < free) { w4.copy(bk).applyAxisAngle(UP, d * s); free = Math.min(free, this.ray(c, w4, want, RR) + pen, this.ahead(c, w4, want) + pen); } } }
      this.dist = reset ? free : Math.max(free, damp(this.dist, free, free < this.dist ? 13 : 2.6, dt) - (free < this.dist ? dt * 0.4 : 0)); if (free > this.dist) this.dist = reset ? free : damp(this.dist, free, 2.6, dt);
     c.addScaledVector(bk, Math.max(0.28, this.dist));
     // in the squeeze it does not hang behind the view but comes after him on the way he came
