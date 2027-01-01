@@ -160,7 +160,7 @@ export class Body {
           { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * v01 - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.361 + 0.361 * Math.cos((6 + 9 * run) * DEG) - hl * hl)) + back - 0.005 - 0.015 * run; if (d1 > lim) v2.multiplyScalar(lim / d1); }   // where the body will be, speeding up or slowing down as it is
           const sidle = 1 - Math.abs(fk), w = mixf(S.gap * (S.jerk ? 0.86 : 0.62), S.gap * 0.4, run) + this.crouch * 0.05 + sidle * 0.10 + (f.rw || 0); f.pass = f.m * vl < 0 ? sidle * clamp(L * 0.5 - 2 * w + 0.10, 0, 0.16) : 0;   // going sideways the feet are wider, and the one that has to get past goes round the front if (f.rl) v2.multiplyScalar(1 + f.rl);
           v3.set(this.pos.x + v2.x + cy * w * f.m, this.floor, this.pos.z + v2.z - sy * w * f.m); if (k < 0.12) f.to.copy(v3); else f.to.lerp(v3, 1 - Math.exp(-dt * 11));
-          this.swing(f, k, pf, wrap(this.yaw + f.m * (S.toeOut + lame * 16) * DEG), strike, S.lift * (1 - lame * 0.75), f.big = k < 0.02 ? some * Math.max(0.2, ahead) : damp(f.big ?? 1, some * Math.max(0.2, ahead), 4, dt), dt);
+          this.swing(f, k, pf, wrap(this.yaw + f.m * (S.toeOut + lame * 16) * DEG), strike, S.lift * (1 - lame * 0.75) * (1 + sidle * 1.2), f.big = k < 0.02 ? some * Math.max(0.2, ahead) : damp(f.big ?? 1, some * Math.max(0.2, ahead), 4, dt), dt);
         } else {
           if (f.air && f.h > 0.014 + run * 0.01) { // the step is over before the foot is down: bring it down, do not drop it
             if (!f.late) { this.liftoff(f); f.late = true; f.T = 0.13; f.t = 0; } f.t += dt; const k = sat(f.t / f.T); f.u = k; this.fly(f, k, wrap(this.yaw + f.m * S.toeOut * DEG), 0, 0, f.fromPitch * 0.4); if (k < 1) { keep(); continue; }
@@ -271,7 +271,7 @@ export class Body {
     // ---- legs
     for (const s of ['L', 'R']) {
       const f = this.feet[s]; if (!f.air && f.age >= 0.08) f.ease = 0.008;
-      const ky = mixf(this.yaw, f.yaw, 0.55) + f.m * (0.05 + cr * 0.28);
+      const ky = this.yaw + wrap(f.yaw - this.yaw) * 0.55 + f.m * (0.05 + cr * 0.28);
       v2.set(Math.sin(ky), 0.12, Math.cos(ky));
       if (f.air || f.age < 0.08) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = legAt(0.5 + 8 * run * (f.air ? 1 : 1 - f.age / 0.08)), e = f.ease = damp(f.ease || 0.008, 0.008 + 0.034 * (1 - smooth(0.7, 1, f.u)) * smooth(0, 0.3 - 0.2 * run, f.u), 20 + 20 * run, dt); if (l > M - e) f.ankle.copy(v1).addScaledVector(v3, (M - e * Math.exp(-(l - M + e) / e)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, true);
