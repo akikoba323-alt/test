@@ -55,7 +55,8 @@ export const GEST = {
   brow:   { pts: [[0.10, 0.10, 0.24, 0.62, 0], [0.035, 0.315, 0.13, 0.34, 0.9]], X: [0.2, 0.2, 1], Y: [0.35, -1, 0.1], grip: 0.3, chest: [3, 0, 0], head: [9, 0, 2] },                               // thumb and finger to the eyes: tired
   nape:   { pts: [[0.24, 0.06, 0.16, 0.60, 0], [0.085, 0.235, -0.06, 0.40, 1.2]], X: [0.5, 0.5, -0.5], Y: [0.8, -0.6, 0.3], grip: 0.25, chest: [-1, 3, 0], head: [6, 8, -5] },                       // hand on the back of the neck
 };
-const pick = (r, L) => { let s = 0; for (const q of L) s += q[1]; let k = r * s; for (const q of L) if ((k -= q[1]) <= 0) return q[0]; return L[0][0]; };
+// in the rig the same axis comes out of the back of the left hand and out of the palm of the right one
+const back = (X, m) => m > 0 ? X : [X[0], -X[1], -X[2]];
 
 export class Alive {
   // tempo > 1 slower. restless: how often the weight changes. open: how large the hands speak
@@ -85,6 +86,8 @@ export class Alive {
   // now and then the thumb goes over the fingers, or the hand closes and opens once
   rubs(s) { const R = this.rb; return R && R.s === s ? R.a * Math.sin(PI * sat(R.t / R.T)) * (R.n ? 0.6 + 0.4 * Math.sin(2 * PI * R.n * R.t / R.T) : 1) : 0; }
   nod(A = 4, n = 1, at = 0) { this.nods.push({ at, A, f: 1.5, n }); }
+  // a bang: the shoulders come up and the head goes in before anybody has thought anything
+  start(k = 1) { this.jolted = { t: -0.07 - 0.07 * this.rnd(), k: k * (0.8 + 0.4 * this.rnd()) }; this.small('still', 0.95, 1.2); }
   // what the head and the breath do by themselves. at: seconds from now when it shows most
   small(name, at = 0, z = 1) {
     if (name === 'nod' || name === 'nods') this.nod(4.2 * z, name === 'nods' ? 2 : 1, Math.max(0, at - 0.3)); else if (name === 'tilt') this.tilt = [(this.rnd() < 0.5 ? 1 : -1) * 5 * z, 2 * z];
@@ -110,10 +113,11 @@ export class Alive {
     if (idle > 0.9) { this.hold -= dt; if (this.hold < 0) this.shift(); } this.load.step(dt); if (this.pend && this.load.x * (this.pend[0] === 'L' ? 1 : -1) < -0.38) { const [s, v] = this.pend; this.foot[s] = v; this.move[s] = true; this.pend = null; }   // not before the other leg has him
     this.fid -= dt; if (this.fid < 0) { this.fid = this.norm(50, 16, 15) / this.o.restless; this.fd = { t: 0, T: 1.6 + this.rnd(), x: (0.10 + 0.14 * this.rnd()) * (this.rnd() < 0.5 ? 1 : -1), z: 0.012 * this.g1() }; }
     let fx = 0, fz = 0; if (this.fd) { const F = this.fd; F.t += dt; const e = Math.sin(PI * sat(F.t / F.T)) ** 2; fx = F.x * e; fz = F.z * e; if (F.t > F.T) this.fd = null; }
+    o.clav = 0; o.jolt = 0; if (this.jolted) { const j = this.jolted; j.t += real; if (j.t > 0) { const x = j.t / 0.09; o.jolt = j.k * (x < 1 ? x * x * (3 - 2 * x) : Math.exp(-(j.t - 0.09) / 0.42)); o.clav = 5.5 * o.jolt; if (j.t > 2.5) this.jolted = null; } }
     o.load = (this.load.x + fx) * idle; const ml = 0.0052 * (0.75 * this.n(0.06, 1) + 0.5 * this.n(0.2, 2) + 0.2 * this.n(0.6, 3)), ap = 0.0100 * (0.75 * this.n(0.05, 4) + 0.5 * this.n(0.17, 5) + 0.2 * this.n(0.55, 6));
     o.sx = ml * idle; o.sz = (0.045 + ap + fz) * idle; o.turn = (1.6 * this.n(0.13, 7) + 0.9 * this.n(0.45, 8)) * idle; o.pitch = ap / 0.93 * 57.3 * idle; o.roll = -ml / 0.93 * 57.3 * idle;
     // ---- breath: in faster than out, a rest at the bottom, no two alike
-    const k = 1 + 1.5 * effort; this.bt += dt * k; if (this.bt > this.Ti + this.Te + this.Tp) { this.bt = 0; this.newBreath(); } { const b = this.bt, s = (x) => x * x * (3 - 2 * x); this.lift = b < this.Ti ? this.b0 + (this.A - this.b0) * s(b / this.Ti) : b < this.Ti + this.Te ? this.A * (1 - s(Math.pow((b - this.Ti) / this.Te, this.sp ? 1 : 0.8))) : 0; }
+    const k = 1 + 1.5 * effort; this.bt += dt * k; if (this.bt > this.Ti + this.Te + this.Tp) { this.bt = 0; this.newBreath(); } { const b = this.bt, s = (x) => x * x * (3 - 2 * x); this.lift = b < this.Ti ? this.b0 + (this.A - this.b0) * s(b / this.Ti) : b < this.Ti + this.Te ? this.A * (1 - s(Math.pow((b - this.Ti) / this.Te, this.sp ? 1 : 0.8))) : 0; } o.flow = (this.lift - (this.lift0 ?? this.lift)) / real; this.lift0 = this.lift;
     // ---- what idle hands do
     this.rbT = (this.rbT ?? 8 + 20 * this.rnd()) - dt; if (this.rbT < 0) { this.rbT = (16 + 34 * this.rnd()) / this.o.restless; this.rb = { t: 0, T: 0.9 + 1.1 * this.rnd(), a: 0.10 + 0.16 * this.rnd(), n: this.rnd() < 0.5 ? 2 : 0, s: this.rnd() < 0.5 ? 'L' : 'R' }; } if (this.rb && (this.rb.t += dt) > this.rb.T) this.rb = null;
     // ---- eyes that leave and come back
@@ -121,7 +125,7 @@ export class Alive {
     o.eye[0] = o.eye[1] = 0; if (this.away) { const w = this.away; w.at += dt; if (w.at > w.T) this.away = null; else { o.eye[0] = w.d[0]; o.eye[1] = w.d[1]; } }
     // ---- nods: down first, each swing smaller
     let nod = 0; for (const q of this.nods) { q.at -= dt; if (q.at < 0) { const x = -q.at * q.f; if (x < q.n) nod += q.A * 0.5 * (1 - Math.cos(2 * PI * x)) * Math.pow(0.6, Math.floor(x)); else q.done = true; } } if (this.nods.length) this.nods = this.nods.filter((q) => !q.done);
-    o.head[0] = nod + 1.6 * this.n(0.12, 11) + 1.3 * this.n(0.45, 12); o.head[1] = 2.2 * this.n(0.1, 13) + 1.7 * this.n(0.4, 14); o.head[2] = 1.8 * this.n(0.07, 15) + 1.0 * this.n(0.35, 16);
+    o.head[0] = nod + 5 * o.jolt + 1.6 * this.n(0.12, 11) + 1.3 * this.n(0.45, 12); o.head[1] = 2.2 * this.n(0.1, 13) + 1.7 * this.n(0.4, 14); o.head[2] = 1.8 * this.n(0.07, 15) + 1.0 * this.n(0.35, 16);
     this.doing(real, o); dt = real;
     // ---- the hands
     for (const g of this.q) g.at -= dt; o.chest[0] = o.chest[1] = o.chest[2] = 0; if (!this.g) { const i = this.q.findIndex((g) => g.at < g.G.pts[0][3] * T + g.G.pts[1][3]); if (i >= 0) { this.g = this.q.splice(i, 1)[0]; this.g.t = 0; this.g.k = new Ramp(0); } }
@@ -131,8 +135,8 @@ export class Alive {
   // what the gesturing hand wants: place from the breastbone, or null. s: 'L' | 'R'
   want(s) {
     const g = this.g; if (!g || !g.on) return null; const m = s === 'L' ? 1 : -1, [a, b] = g.G.pts;
-    if (g.hand !== s) { if (!g.G.other) return null; const p = g.G.other; return { p: [m * p[0], p[1], p[2]], X: [m * 0.3, -0.9, 0], Y: [m * 0.9, 0, -0.5], grip: 0.3, m }; }
-    const z = g.size, h = this.n(0.3, 21) * 0.008; return { p: [m * (a[0] + (b[0] - a[0]) * g.u * z) + h, a[1] + (b[1] - a[1]) * g.u * z + h * 0.7, a[2] + (b[2] - a[2]) * g.u * z], X: [m * g.G.X[0], g.G.X[1], g.G.X[2]], Y: [m * g.G.Y[0], g.G.Y[1], g.G.Y[2]], grip: g.G.grip + 0.05 * this.n(0.4, 22), m };
+    if (g.hand !== s) { if (!g.G.other) return null; const p = g.G.other; return { p: [m * p[0], p[1], p[2]], X: back([0.3, 0.9, 0], m), Y: [m * 0.9, 0, -0.5], grip: 0.3, m }; }
+    const z = g.size, h = this.n(0.3, 21) * 0.008; return { p: [m * (a[0] + (b[0] - a[0]) * g.u * z) + h, a[1] + (b[1] - a[1]) * g.u * z + h * 0.7, a[2] + (b[2] - a[2]) * g.u * z], X: back(g.G.X, m), Y: [m * g.G.Y[0], g.G.Y[1], g.G.Y[2]], grip: g.G.grip + 0.05 * this.n(0.4, 22), wrist: g.G.other ? g.u : 0, m };
   }
 }
 // where phrases start and end, from the sounds of the line (faceact.sounds)

@@ -50,12 +50,12 @@ export class FaceAct {
   feel(mood, secs, k = 1) { this.cur = mood; this.k = k; this.curT = secs; }
   get talking() { return !!this.line && this.lt < this.line.end; }
   // gaze: where the eyes sit in the head; effort 0..1; lid: 1 open
-  update(dt, { gx = 0, gy = 0, effort = 0, lid = 1, shift = 0, still = false } = {}) {
+  update(dt, { gx = 0, gy = 0, effort = 0, lid = 1, shift = 0, still = false, flow } = {}) {
     this.t += dt; const t = this.t, s = this.s, M = this.mood; this.curT -= dt; const on = this.curT > 0, mo = MOOD[on ? this.cur : this.base] || MOOD.flat, mk = on ? this.k : 0.55;
     for (let i = 0; i < N; i++) { const g = (mo[ACT[i]] || 0) * mk; M[i] = damp(M[i], g, g > M[i] ? 5.5 : 3.2, dt); T[i] = M[i]; }
     // ---- nothing in a living face is ever quite still
-    const q = still ? 0.3 : 1; T[I.browIn] += noise2(t * 0.37, s) * 0.14 * q; T[I.browOutL] += noise2(t * 0.31, s + 2) * 0.09 * q; T[I.browOutR] += noise2(t * 0.31, s + 3) * 0.09 * q; T[I.knit] += Math.max(0, noise2(t * 0.27, s + 5)) * 0.16 * q; T[I.press] += Math.max(0, noise2(t * 0.21, s + 8) - 0.25) * 0.55 * q; T[I.smileL] += noise2(t * 0.24, s + 11) * 0.07; T[I.smileR] += noise2(t * 0.24, s + 13) * 0.07; T[I.flare] += Math.max(0, Math.sin(t * (1.5 + effort * 2.9))) * (0.12 + effort * 0.5);
-    let jaw = effort * (0.10 + 0.08 * Math.sin(t * 4.4)), fast = 12;
+    const q = still ? 0.3 : 1; T[I.browIn] += noise2(t * 0.37, s) * 0.14 * q; T[I.browOutL] += noise2(t * 0.31, s + 2) * 0.09 * q; T[I.browOutR] += noise2(t * 0.31, s + 3) * 0.09 * q; T[I.knit] += Math.max(0, noise2(t * 0.27, s + 5)) * 0.16 * q; T[I.press] += Math.max(0, noise2(t * 0.21, s + 8) - 0.25) * 0.55 * q; T[I.smileL] += noise2(t * 0.24, s + 11) * 0.07; T[I.smileR] += noise2(t * 0.24, s + 13) * 0.07; T[I.flare] += (flow === undefined ? Math.max(0, Math.sin(t * (1.5 + effort * 2.9))) : clamp(flow * 1.1, 0, 1)) * (0.12 + effort * 0.5);
+    let jaw = effort * (0.10 + 0.08 * (flow === undefined ? Math.sin(t * 4.4) : clamp(flow * 0.5, -1, 1))) + (flow > 1.2 ? Math.min(0.06, (flow - 1.2) * 0.03) : 0), fast = 12;
     // ---- speech
     this.beat = damp(this.beat, 0, 7, dt);
     if (this.line) {

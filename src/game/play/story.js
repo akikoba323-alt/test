@@ -43,7 +43,7 @@ export class Story {
   react(dt) {
     const g = this.g, C = this.clinch, F = (b) => (b.fa ||= new FaceAct(b.seed)), all = [[g.hero.b, 'tired'], [g.mate.b, 'tired'], ...Object.entries(g.people).filter(([, p]) => p.b.group.visible).map(([n, p]) => [p.b, REST[n] || 'flat'])];
     for (const [b, m] of all) F(b).rest(m); const q = this.quake || 0, hit = q > (this.q0 || 0) + 0.2; this.q0 = q;
-    if (hit) for (const [b] of all) { const f = F(b); if (!f.talking) { f.feel('shock', 0.55 + (b.seed % 5) * 0.05, Math.min(1, 0.4 + q * 0.6)); f.next = ['worry', 3.2, 0.7]; } }
+    if (hit) for (const [b] of all) { const f = F(b); b.al?.start(Math.min(1, 0.35 + q * 0.5)); if (!f.talking) { f.feel('shock', 0.55 + (b.seed % 5) * 0.05, Math.min(1, 0.4 + q * 0.6)); f.next = ['worry', 3.2, 0.7]; } }
     for (const [b] of all) { const f = F(b); if (f.next && f.curT <= 0.02 && !f.talking) { f.feel(...f.next); f.next = null; } }
     const h = F(g.hero.b), n = g.attack && !g.attack.gone ? g.attack.near : null; if (C) h.feel(C.k < 0.35 ? 'pain' : 'fear', 0.3, 1); else if (n && n.dist < 3.2 && !h.talking) h.feel('fear', 0.4, 0.85); if (n && Math.abs(n.pos.z - g.mate.pos.z) < 3.5) { const m = F(g.mate.b); if (!m.talking) m.feel('angry', 0.4, 0.6); }
   }
@@ -63,7 +63,7 @@ export class Story {
   by(z, ...lines) { this.queue.push(...lines.map((l) => [...l, z])); }
   once(k, f) { if (this.heard.has(k)) return; this.heard.add(k); f(); }
   // wait for the player to come to a place and choose to act there
-  *use(p, label, r = 1.5) { const g = this.g, h = g.hero; this.aimAt = p; for (;;) { const d = Math.hypot(h.pos.x - p.x, h.pos.z - p.z), near = d < r; this.pr = near ? label : null; if (near && g.inp.act) { this.pr = null; this.aimAt = null; g.sfx?.click(null, 0.35); return; } yield 0; } }
+  *use(p, label, r = 1.5) { const g = this.g, h = g.hero; this.aimAt = p; for (;;) { const d = Math.hypot(h.pos.x - p.x, h.pos.z - p.z), near = d < r; this.pr = near ? label : null; if (near && g.inp.act) { this.pr = null; this.aimAt = null; h.b.glance(V(p.x, (p.y || 0) > 0.3 ? p.y : h.b.floor + 1.2, p.z), 1.3); g.sfx?.click(null, 0.35); return; } yield 0; } }
   *goTo(x, z, yaw) { const h = this.g.hero; h.locked = true; h.go(x, z, yaw); while (!h.there) yield 0; }
   free() { const h = this.g.hero; h.auto = null; h.pose = null; h.locked = false; this.shot = null; }
   // a clear spot in front of a room, off a jack's foot

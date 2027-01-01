@@ -17,7 +17,7 @@ export function face(b, u, dt, o = {}) {
   F.sac = (F.sac ?? 0) - dt; if (F.sac < 0) { F.sac = 0.35 + 1.5 * h1(Math.floor(t * 7) + b.seed) ** 2; const f = (o.fix ?? 0.35); F.sx = (h1(t * 3.1 + b.seed) - 0.5) * 0.26 * f; F.sy = (h1(t * 5.7 + b.seed) - 0.5) * 0.13 * f; }
   const eT = b.eyeT || [b.look.yaw, b.look.pitch], want = clamp((eT[0] - (b.lookS?.[0].x ?? 0)) * 0.95, -0.42, 0.42), wy = (o.down ?? 0) - clamp((eT[1] - (b.lookS?.[1].x ?? 0)) * 0.8, -0.30, 0.24), tx = F.sx + want, ty = F.sy + wy, jump = Math.hypot(tx - (b.eyeX ?? 0), ty - (b.eyeY ?? 0));
   b.eyeX = damp(b.eyeX ?? 0, tx, 34, dt); b.eyeY = damp(b.eyeY ?? 0, ty, 34, dt); b.lidK = damp(b.lidK ?? 0.86, o.lid ?? 0.86, 8, dt);
-  F.update(dt, { gx: b.eyeX, gy: b.eyeY, effort: b.effort > 0.3 ? b.effort : 0, lid: b.lidK, shift: jump, still: o.still }); void far; for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, 1); F.write(u); b.jaw = F.jaw;
+  F.update(dt, { gx: b.eyeX, gy: b.eyeY, effort: b.effort > 0.3 ? b.effort : 0, lid: b.lidK, shift: jump, still: o.still, flow: b.al?.out.flow }); void far; for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, 1); F.write(u); b.jaw = F.jaw;
 }
 // move a body by a step that is not its own: the floor it stands on is moving
 export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; if (b.ez) b.ez.mass.p[1] += dz; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
@@ -49,7 +49,7 @@ const N2 = { x: 0, z: 0 }, w2 = new THREE.Vector3();
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // both arms round a box. box: the object that follows
 export const carry = (box) => (b, k) => {
-  const A = b.add, s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), y = b.floor + 0.93 + (b.hipY - 0.95) * 0.9; A.sp1 = [-3 * k, 0, 0]; A.sp2 = [-3 * k, 0, 0]; box.position.set(b.pos.x, y, b.pos.z).addScaledVector(F, 0.385); box.rotation.set(0, b.yaw + Math.PI / 2, 0);
+  const A = b.add, s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), y = b.floor + 0.93 + (b.hipY - 0.95) * 0.9; A.sp1 = [-3 * k, 0, 0]; A.sp2 = [-3 * k, 0, 0]; box.position.set(b.pos.x, y, b.pos.z).addScaledVector(F, 0.385); if (b.live) box.position.addScaledVector(L, b.live[0] * 0.85).addScaledVector(F, b.live[2] * 0.85); box.rotation.set(0, b.yaw + Math.PI / 2, 0);
   for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.p.copy(box.position).addScaledVector(L, i * 0.185).addScaledVector(F, -0.03); H.p.y += 0.075; palm(H, L, V().copy(F).multiplyScalar(-0.9).addScaledVector(L, i * 0.35).setY(0.12)); H.w = k; H.grip = 0.22; H.pole = (H.pole || V()).copy(L).multiplyScalar(i * 0.7).setY(-0.75).addScaledVector(F, -0.4); }
 };
 // a hand that lies on a table: now and then it is set down a little differently
@@ -96,7 +96,7 @@ export const tally = (boxes) => { const st = { t: 1.5, i: 0, k: new Ramp(0), a: 
 }; };
 // a cup that is mostly only held: a sip, a long while, another sip
 export const sip = (b, t, dt, k, who) => { const st = who.sp ||= { t: 5, d: new Ramp(0), n: 0 }, al = b.al; st.t -= dt; const busy = who.talk > 0; if (st.d.to === 0 && st.t < 0 && !busy) { st.d.go(1, 1.0); st.t = 2.1 + 0.6 * al.rnd(); } else if (st.d.to === 1 && (st.t < 0 || busy)) { st.d.go(0, 1.05); st.t = 12 + 24 * al.rnd(); }
-  const d = clamp(st.d.step(dt), 0, 1), h = clamp(st.d.at(0.16), 0, 1), tip = smooth(0.82, 1, d); hold(b, 'R', -0.07 + 0.045 * d, 0.83 + d * 0.325, 0.43 - d * 0.19 + 4 * d * (1 - d) * 0.05, k, [1, 0, 0.2], [-0.2, 0.05 - 0.42 * tip, -1], 0.62); b.hand.R.free = d > 0.02 ? 1 : 0; b.add.neck = [(b.add.neck?.[0] || 0) + 5 * h, 0, 0]; b.add.head = [7 * h - 11 * tip, 0, 0];
+  const d = clamp(st.d.step(dt), 0, 1), h = clamp(st.d.at(0.16), 0, 1), tip = smooth(0.82, 1, d); hold(b, 'R', -0.07 + 0.045 * d, 0.812 + d * 0.325, 0.43 - d * 0.19 + 4 * d * (1 - d) * 0.05, k, [1, 0, 0.2], [-0.2, 0.05 - 0.42 * tip, -1], 0.62); b.hand.R.free = d > 0.02 ? 1 : 0; b.add.neck = [(b.add.neck?.[0] || 0) + 5 * h, 0, 0]; b.add.head = [7 * h - 11 * tip, 0, 0];
   const e = lying(b, st, dt); hold(b, 'L', 0.16 + e[0], 0.805 + e[1], 0.40 + e[2], k, [0, 1, 0], [0.3, 0, -0.9], 0.15 + e[3]); b.hand.L.free = 0; b.hand.L.rest = 1; if (d > 0.3) b.glance(st.eye ||= V(), 0.1); if (st.eye) st.eye.copy(b.hand.R.p); };
 export const sit = (h, L, R, arms) => (b, t, dt, k, who) => { const A = b.add; b.hipOff.set(0, (h - (b.P.hipY - 0.014)) * k, 0); b.stand.L = [L[0] * k, L[1] * k]; b.stand.R = [R[0] * k, R[1] * k]; A.sp1 = [12 * k, 0, 0]; A.sp2 = [12 * k, 0, 0]; A.chest = [7 * k, 0, 0]; A.neck = [-6 * k, 0, 0]; arms?.(b, t, dt, k, who); };
 // a hand that holds something at a place in front of the body (left, up from the floor, forward)

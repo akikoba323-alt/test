@@ -6,6 +6,8 @@ import { cx, yawAt, UP, CAGE, PIT } from '../mine/line.js';
 import { SLOT } from '../mine/upper.js';
 import { carry, write, handler, sit, hold, carryBody, tally, sip } from './people.js';
 import { Ramp } from '../actor/alive.js';
+import { Geo } from '../world/geo.js';
+import { mug } from '../mine/things.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', I = 'イレーナ', G = '兵士', H = 'ホルト', W = '女性職員', N = '男性職員', K = Math.PI;
 export const ORDER = ['start', 'racks', 'check', 'suits', 'ride'];
@@ -17,6 +19,7 @@ export function stageAbove(st, from) {
   stage.suits[3].visible = n < 4; stage.home(UP + CAGE, 0); ground.lift = 0; ground.shut = true; ground.zMin = undefined; g.attack.gone = true; stage.gateT = stage.gateK = 0; for (const p of Object.values(Q)) { p.act = p.look = p.frozen = null; p.still = p.sk = 0; p.face = null; p.b.group.visible = true; } for (const it of Object.values(up.items)) { it.visible = n === 0; if (it.home) { it.position.copy(it.home); it.rotation.set(0, it.ry, 0); } } g.pen.visible = n === 0;
   Q.irena.place(cx(-5) - 0.33, -5.80, 0); Q.woman1.place(cx(-14.2) - 1.42, -14.3, -K / 2); Q.man2.place(cx(-18.6) + 1.74, -18.52, K); Q.man1.place(cx(-25) - 2.0, -25.0, K / 2); Q.holt.place(cx(-35.9) + 0.42, -35.85, 0);
   Q.woman1.soft = Q.man2.soft = true; const rest = V(cx(-5) - 0.33, 0.931, -5.30); st.hand = { other: () => hero.b.boneWorld('head', V()) }; Q.irena.act = handler(rest, st.hand); Q.irena.look = n === 0 ? null : V(-0.3, 0.95, -5); Q.irena.face = { down: -0.1 };
+  if (!g.mug1) { const G = new Geo(1e5); G.at(0); mug(G, [0.30, 0.285, 0.245], 2.6, 3); g.mug1 = G.build(up.mat, { cast: true, dynamic: true }); g.mug1.position.set(0.050, -0.076, -0.046); g.mug1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)); Q.man1.b.b.handR.add(g.mug1); }
   if (!g.board) { g.board = g.clip.clone(); g.pen1 = g.pen.clone(); Q.woman1.b.b.handL.add(g.board); Q.woman1.b.b.handR.add(g.pen1); } g.board.visible = g.pen1.visible = true;
   Q.woman1.act = tally([[-14.02, 1.52], [-14.45, 1.55], [-14.86, 1.18], [-14.30, 0.82], [-13.72, 1.16]].map(([z, y]) => V(cx(z) - 2.30, y, z)));
   Q.man2.act = (b, t, dt, k) => { b.add.sp2 = [10 * k, 0, 0]; for (const [s, i] of [['L', 1], ['R', -1]]) hold(b, s, i * 0.20, 1.02, 0.42, k, [i, 0, 0.2], [0, -0.2, -1], 0.85); for (const s of ['L', 'R']) b.hand[s].free = 0; };
