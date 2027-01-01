@@ -36,7 +36,7 @@ export class Body {
     this.add = {};                      // additive euler degrees per bone, set by gameplay each frame
     this.ground = {};                   // absolute pelvis offsets
     this.hipOff = new THREE.Vector3();  // body-space pelvis offset (left, up, forward)
-    this.hand = { L: { w: 0, p: new THREE.Vector3(), q: null, pole: null, grip: 0.3 }, R: { w: 0, p: new THREE.Vector3(), q: null, pole: null, grip: 0.3 } };
+    this.hand = { L: { w: 0, p: new THREE.Vector3(), q: null, pole: null, grip: 0.36 }, R: { w: 0, p: new THREE.Vector3(), q: null, pole: null, grip: 0.36 } };
     this.jaw = 0; this.stand = { L: [0, 0], R: [0, 0], toe: 0 };   // where the feet rest when still: extra sideways, forward; toe-out
     this.feet = { L: this.newFoot(1), R: this.newFoot(-1) };
     this.leanF = new Spring(1.7, 0.75); this.leanS = new Spring(1.7, 0.75); this.dip = new Spring(2.4, 0.6);
@@ -47,11 +47,12 @@ export class Body {
     this.hipY = this.P.hipY;
     this.first = true;
   }
-  newFoot(m) { return { m, g: new THREE.Vector3(), yaw: 0, from: new THREE.Vector3(), fromYaw: 0, to: new THREE.Vector3(), air: false, u: 0, dur: 0.4, pitch: 0, fromPitch: 0, solo: false, planted: true, h: 0, ankle: new THREE.Vector3(), age: 1 }; }
+  newFoot(m) { return { m, g: new THREE.Vector3(), yaw: 0, from: new THREE.Vector3(), fromYaw: 0, to: new THREE.Vector3(), air: false, u: 0, dur: 0.4, pitch: 0, fromPitch: 0, solo: false, planted: true, h: 0, ankle: new THREE.Vector3(), age: 1, fresh: true, po: 0, pa: 9, T: 0.4, t: 0, late: false, free: false, lack: 0, al: 0, a0: 0, st: 0, peel: 0 }; }
 
   place(x, y, z, yaw) {
     this.pos.set(x, y, z); this.floor = y; this.yaw = this.prevYaw = yaw; this.vel.set(0, 0, 0); this.prevVel.set(0, 0, 0);
-    for (const s of ['L', 'R']) { const f = this.feet[s]; this.neutral(f, f.g); f.yaw = yaw + f.m * this.style.toeOut * DEG; f.air = false; f.pitch = 0; f.h = 0; }
+    for (const s of ['L', 'R']) { const f = this.feet[s]; this.neutral(f, f.g); f.yaw = yaw + f.m * this.style.toeOut * DEG; f.air = f.solo = f.late = f.free = false; f.fresh = true; f.pitch = f.h = f.vx = f.vz = f.pv = f.hv = f.al = f.a0 = f.lack = f.peel = f.st = 0; f.age = 1; this.solveAnkle(f); }
+    this.cs = 0; this.fk = 1; this.moving = 0; this.amp = 0; this.ampS.x = this.ampS.v = 0; this.acc.set(0, 0, 0); if (this.wish) this.wish.x = this.wish.z = 0;
   }
   fwd(out, yaw = this.yaw) { return out.set(Math.sin(yaw), 0, Math.cos(yaw)); }
   left(out, yaw = this.yaw) { return out.set(Math.cos(yaw), 0, -Math.sin(yaw)); }
@@ -80,7 +81,7 @@ export class Body {
     const af = clamp(ax * sy + az * cy, -14, 14), al = clamp(ax * cy - az * sy, -14, 14);
     this.yawRate = damp(this.yawRate, wrap(this.yaw - this.prevYaw) / dt, 14, dt); this.prevYaw = this.yaw;
     const turn = clamp(this.yawRate, -6, 6);
-    const leanF = this.leanF.step(af * 1.5 + run * 7 * fk + v01 * 2.2 * fk, dt), leanS = this.leanS.step(-al * 1.1 - turn * speed * 0.9, dt);
+    const leanF = this.leanF.step(af * 1.5 + run * 11 * fk + v01 * 2.2 * fk, dt), leanS = this.leanS.step(-al * 1.1 - turn * speed * 0.9, dt);
     this.chestX.step(-af * 0.55, dt); this.chestZ.step(al * 0.45, dt); this.headX.step(-af * 0.5, dt); this.headZ.step(al * 0.4, dt);
     this.twist.step(-turn * 5.5, dt);
     const dip = this.dip.step(-sat(Math.abs(af) / 14) * 0.035, dt);
@@ -201,17 +202,17 @@ export class Body {
     rot('jaw', this.jaw * 16 - (this.shut || 0), 0, 0);
 
     // ---- arms
-    const swing = mixf(24, 38, run) * v01 * S.arms * A, lag = this.armLag.step(-af * 0.8, dt);
+    const swing = mixf(17, 36, run) * v01 * S.arms * A, lag = this.armLag.step(-af * 0.8, dt);
     for (const s of ['L', 'R']) {
       const m = s === 'L' ? 1 : -1, cc = (m > 0 ? armL : armR) * fk, ce = (m > 0 ? elL : elR) * fk, cw = (m > 0 ? wrL : wrR) * fk;
-      const el = mixf(S.elbow + 9 * A + (0.5 - 0.5 * ce) * 19 * v01, 84 - ce * 13, run * Math.max(0, fk) * S.arms) + cr * 26;
+      const el = mixf(S.elbow + 4 * A + (0.5 - 0.5 * ce) * 15 * v01, 84 - ce * 13, run * Math.max(0, fk) * S.arms) + cr * 26;
       const c0 = add('clav' + s), u0 = add('uarm' + s), f0 = add('farm' + s), h0 = add('hand' + s);
       qdeg(c0[0], c0[1] + m * cc * -2.5 * A, c0[2] + m * (breath * 0.7 * bA + 1.5 * run - (S.skull ? 7 : 0)), B['clav' + s].quaternion);
       const nx = S.jerk ? noise2(t * 1.1 + sd, m * 4) * 9 * S.jerk : noise2(t * 0.3 + sd, m * 4) * 1.4;
-      qdeg(2.5 * A - 1 + cc * swing + lag - cr * 22 - run * 4 + nx - S.hunch * 0.7 + u0[0], m * (4 + run * 10) + u0[1], m * (S.armOut + 2.2 * v01 + cr * 7 + this.armLag.v * 0.0) - leanS * 0.35 + u0[2], B['uarm' + s].quaternion);
+      qdeg(5.0 * A * (1 - run) - 1 + cc * swing + lag - cr * 22 - run * 4 + nx - S.hunch * 0.7 + u0[0], m * (4 + run * 10) + u0[1], m * (S.armOut + 2.2 * v01 + cr * 7 + this.armLag.v * 0.0) - leanS * 0.35 + u0[2], B['uarm' + s].quaternion);
       qdeg(-el + f0[0] + nx * 0.7, m * 6 + f0[1], f0[2], B['farm' + s].quaternion);
-      qdeg(0, m * -8, 0, B['ftw' + s].quaternion);
-      qdeg(-4 + cw * 7 * v01 * A * S.arms + h0[0], m * -14 + h0[1], m * -4 + h0[2], B['hand' + s].quaternion);
+      qdeg(0, m * -19 * (1 - this.hand[s].w), 0, B['ftw' + s].quaternion);
+      qdeg(-4 + cw * 7 * v01 * A * S.arms + h0[0], m * -19 + h0[1], m * -4 + h0[2], B['hand' + s].quaternion);
       this.fingers(s, m, this.hand[s].grip + noise2(t * 0.5 + sd, m * 8) * 0.05, this.hand[s].pinch || 0);
     }
     B.root.updateMatrixWorld(true);
@@ -258,7 +259,7 @@ export class Body {
   fingers(s, m, g, p = 0) {
     const B = this.b; g = sat(g);
     for (let i = 1; i <= 4; i++) {
-      const k = 0.86 + i * 0.05;
+      const k = 0.70 + i * 0.11;
       qdeg(0, 0, m * -mixf((8 + g * 78) * k, PINCH[i - 1][0], p), B[`f${i}a${s}`].quaternion);
       qdeg(0, 0, m * -mixf((12 + g * 92) * k, PINCH[i - 1][1], p), B[`f${i}b${s}`].quaternion);
     }

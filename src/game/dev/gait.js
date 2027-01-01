@@ -5,6 +5,8 @@ import { loadGeometry } from '../assets.js';
 import { skinMaterial, TABLES } from '../render/skin.js';
 import { noiseVolume } from '../render/noise.js';
 import { lampU } from '../render/lamps.js';
+import { loadScans } from '../render/scanload.js';
+import { loadCloth } from '../render/fold.js';
 
 export async function gait(canvas) {
   const W = 300, H = 420;
@@ -16,11 +18,11 @@ export async function gait(canvas) {
   sc.add(key, key.target, new THREE.HemisphereLight(0xaab4c0, 0x40382e, 1.1));
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 200), new THREE.MeshStandardMaterial({ color: 0x55585a })); fl.rotation.x = -Math.PI / 2; fl.position.z = 50; fl.receiveShadow = true;
   const grid = new THREE.GridHelper(200, 400, 0x222222, 0x3a3d40); grid.position.set(0, 0.002, 50); sc.add(fl, grid);
-  const noise = noiseVolume(24);
+  const noise = noiseVolume(24); await loadScans(512); await loadCloth(); lampU.uNear.value = 0;
   const geo = {};
   window.__strip = async (who, script, times, view) => {
     geo[who] ||= await loadGeometry(who);
-    const b = new Body(geo[who], skinMaterial(TABLES[who], noise, { blood: who === 'zombie' ? 1 : 0 }), who === 'zombie' ? DEAD_STYLE : HUMAN_STYLE);
+    const b = new Body(geo[who], skinMaterial(TABLES[who], noise, { live: !!TABLES[who].who, blood: who === 'zombie' ? 1 : 0 }), who === 'zombie' ? DEAD_STYLE : { ...HUMAN_STYLE, skull: 1.05 });
     sc.add(b.group); b.place(0, 0, 5, 0);
     const f = new Function('t', 'b', script), out = [];
     let t = 0, slip = 0, ti = 0, kneeMin = 9; const last = { L: null, R: null };
