@@ -37,7 +37,9 @@ export class Around {
     const hush = below ? st.hushK : 1, still = this.still = below && (stage.quiet > 0 || st.hushK < 0.5), zone = z > 0 || z < UP + 30 ? sm(-48.5, -50.5, z) || (below ? 1 : 0) : sm(-48.5, -50.5, z);
     // how much is at stake: the company on a working day, the count, and the minutes when it all comes down
     const tense = g.ductUp.want > 0.1 && !below ? 1 : z < 0 ? (st.ride ? 0.55 : st.rev ? 0.35 : 0) : st.cp === 'lower' ? (next?.n === 18 || stage.quiet ? 1 : 0.6) : st.cp === 'walk' ? 0.5 : 1, loud = st.prowl && (st.prowl.st === 'hunt' || st.prowl.st === 'seen' || C); S.tripod = K.burst > 0; S.update(dt, { L, zone, ear: this.ear, tense: loud ? 1 : tense });
-    this.gap = Math.max(0, this.gap - dt, S.lulled || 0); S.lulled = 0; this.events(dt, { z, st, K, stage, C, L }); this.grip(C, dt); this.loose(st.prowl, dt, L); const quiet = still || this.gap > 0 || listening || this.hark;
+    this.gap = Math.max(0, this.gap - dt, S.lulled || 0); S.lulled = 0; this.events(dt, { z, st, K, stage, C, L }); this.grip(C, dt); if (st.calling) this.rang = true;
+    // the telephone has stopped, and the whole checkpoint listens for what comes next
+    this.hung = !!this.rang && !st.calling && st.cp === 'gate' && st.hushK === 0; this.loose(st.prowl, dt, L); const quiet = still || this.gap > 0 || listening || this.hark || this.hung;
 
     this.walk(dt, { hero, mate, K, Q, stage, mask, sp, z }); this.breathe(dt, { hero, mate, mask, still, listening, C, L });
     this.ducts(dt, { below, hush, K, L, z }); this.rooms(dt, { z, st, next, listening, still, C, L, below }); this.others(dt, { quiet, still, Q, L, z, below, stage, mate }); this.ground(dt, { quiet, st, L, z, below, stage });
@@ -48,7 +50,7 @@ export class Around {
     this.was.cp = st.cp; this.was.tries = st.tries; void T;
   }
   // a new beginning: nothing that was going on goes on
-  again() { this.T = {}; this.gap = 0; this.dead.clear(); this.feet.clear(); this.air = 1; this.eff = this.meff = 0.12; this.was = { }; this.rad = null; this.pr = null; this.hark = false; this.first = new Set(); this.S.line(false); this.S.torn = null; }
+  again() { this.T = {}; this.gap = 0; this.dead.clear(); this.feet.clear(); this.air = 1; this.eff = this.meff = 0.12; this.was = { }; this.rad = null; this.pr = null; this.hark = this.hung = this.rang = false; this.first = new Set(); this.S.line(false); this.S.torn = null; }
 
   // ---- things that happen once, seen from here
   events(dt, { z, st, K, stage, C, L }) {
@@ -89,7 +91,7 @@ export class Around {
     else if (p.st === 'drag') { S.put('groan', -33, head, { wet: -4, rate: U(0.78, 0.9), vary: 2, ear3d: true }); o.next = U(3, 7); }
   }
   // how a steel leaf goes: the bars drawn, the pins, and the stop or the frame at the moment the picture shows it
-  leaf(d) { const { S } = this, p = P(d.o.position.x, 1.2, d.o.position.z), T = 3 / (d.rate ?? 2.6), k = U(0.92, 1.05); if (d.t) { S.put('bolt', -23, p, { rate: 0.9 * k }); S.put('bolt', -26, p, { rate: 1.05 * k, delay: 0.13 }); S.put('hinge', -30, p, { delay: 0.22, rate: clamp(1.9 / T) * k, wet: -2 }); S.put('bangS', -24, p, { delay: T * 0.93, rate: 0.72, wet: -2 }); } else { S.put('hinge', -32, p, { rate: clamp(2.1 / T) * k, wet: -2 }); S.put('slam', -19, p, { delay: T * 0.80, rate: 0.95 * k, wet: -1, vary: 1 }); S.put('bolt', -25, p, { delay: T * 0.80 + 0.42, rate: 0.9 }); } }
+  leaf(d) { const { S } = this, p = P(d.o.position.x, 1.2, d.o.position.z), T = 3 / (d.rate ?? 2.6), k = U(0.92, 1.05); if (d.t) { S.put('bolt', -23, p, { rate: 0.9 * k }); S.put('bolt', -26, p, { rate: 1.05 * k, delay: 0.13 }); S.put('hinge', -30, p, { delay: 0.22, rate: clamp(1.9 / T) * k, wet: -2 }); S.put('bangS', -24, p, { delay: T * 0.93, rate: 0.72, wet: -2 }); } else { S.put('hinge', -32, p, { rate: clamp(2.1 / T) * k, wet: -2 }); S.put('slam', -22, p, { delay: T * 0.80, rate: 0.95 * k, wet: -1, vary: 1 }); S.put('bolt', -25, p, { delay: T * 0.80 + 0.42, rate: 0.9 }); } }
 
   // ---- feet, and what is worn over them
   walk(dt, { hero, mate, K, Q, stage, mask, sp, z }) {
@@ -115,7 +117,7 @@ export class Around {
 
   // ---- the yellow duct. It breathes over everybody's head from the first room to the last; when something fills it, it stops
   ducts(dt, { below, hush, K, L, z }) {
-    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : this.hark ? 0.55 : 0, D = below ? K.duct : up, torn = typeof D.torn === 'number', zt = torn ? D.torn : 0; this.air += ((1 - full) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
+    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : this.hark ? 0.55 : this.hung ? 0.8 : 0, D = below ? K.duct : up, torn = typeof D.torn === 'number', zt = torn ? D.torn : 0; this.air += ((1 - full) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
     const zz = below ? Math.max(3, L.z) : Math.min(-1.6, L.z), y = below ? low(zz) : z < -50 ? low(zz + 60) : Math.min(2.7, ductUp(zz)), seam = Math.abs((((below ? zz : -zz - 0.3) + 1.2) % 2.4) - 1.2), a = this.air, l = -45 + 4 * Math.exp(-((seam / 0.45) ** 2)) + 20 * Math.log10(Math.max(0.003, a)) - (torn ? 9 : 0) - (this.ear * 4);
     S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(a > 0.02 ? l : -99, P(cx(zz) + 0.75, y, zz), { f: 900 + 500 * a + 300 * (1 - a) * (full ? 1 : 0), tau: 0.1 });
     // where it is torn the whole mine blows out of it; upstairs there is less of it left
@@ -146,7 +148,10 @@ export class Around {
   // ---- everybody else: nobody in armour stands without a sound, and nobody at a desk does either
   others(dt, { quiet, Q, L, z, below, stage, mate }) {
     const { S, T } = this; if (!quiet && due(T, 'gear', dt, () => U(1.6, 6))) { const p = this.nearest(13, true); if (p) { S.put('gear', -36, p, { wet: -2, rate: U(0.85, 1.05) }); if (Math.random() < 0.35) S.step(P(p.x, p.y - 1.1, p.z), 1.0, false, false, p.z < 0 && p.z > -31.5, 'boot'); } }
-    const s = this.g.story.supper, sup = this.sup = !!s && this.g.story.cp === 'mess'; if (!below) { if (sup && !(s.talk || s.cover || this.gap)) for (const k of ['man1', 'man2', 'woman1']) { const q = Q[k]; if (q?.act && q.b.group.visible && Math.abs(q.pos.z - L.z) < 14 && due(T, 'sp' + k, dt, () => U(1.6, 4.5))) { const h = q.b.boneWorld('handR', this.v ||= q.b.pos.clone()); S.put('spoon', -35, P(h.x, h.y, h.z), { wet: -2 }); } } const at = (k, n, l, next) => { const q = Q[k]; if (!q?.b.group.visible || q.still || Math.abs(q.pos.z - L.z) > 12 || !due(T, k, dt, next)) return; S.put(n[(Math.random() * n.length) | 0], l, P(q.pos.x, 1.0, q.pos.z), { wet: -3 }); }; at('woman1', ['lid', 'paper', 'cloth', 'shoe'], -37, () => U(3, 9)); at('man2', ['lid', 'paper', 'cloth'], -37, () => U(3.5, 10)); at('man1', this.sup ? ['spoon', 'lid', 'cloth'] : ['table', 'table', 'cloth'], -37, () => U(1.8, 7)); at('holt', ['paper', 'cloth'], -41, () => U(5, 12)); if (z > -9) at('irena', ['cloth', 'paper'], -44, () => U(4, 9)); }
+    const s = this.g.story.supper, sup = this.sup = !!s && this.g.story.cp === 'mess'; 
+    // what comes up through the floor is heard on the tables: everything on them answers for a moment
+    if (sup && s.cover && !this.covered) for (let i = 0; i < 9; i++) { const zz = -25 - (i % 3) * 1.8; S.put('spoon', -24 - i * 0.7, P(cx(zz) - 1.5 + U(-0.4, 0.4), 0.8, zz), { delay: 0.03 + i * U(0.05, 0.09), wet: -2, rate: U(0.86, 1.2) }); } this.covered = !!s?.cover;
+    if (!below) { if (sup && !(s.talk || s.cover || this.gap)) for (const k of ['man1', 'man2', 'woman1']) { const q = Q[k]; if (q?.act && q.b.group.visible && Math.abs(q.pos.z - L.z) < 14 && due(T, 'sp' + k, dt, () => U(1.6, 4.5))) { const h = q.b.boneWorld('handR', this.v ||= q.b.pos.clone()); S.put('spoon', -35, P(h.x, h.y, h.z), { wet: -2 }); } } const at = (k, n, l, next) => { const q = Q[k]; if (!q?.b.group.visible || q.still || Math.abs(q.pos.z - L.z) > 12 || !due(T, k, dt, next)) return; S.put(n[(Math.random() * n.length) | 0], l, P(q.pos.x, 1.0, q.pos.z), { wet: -3 }); }; at('woman1', ['lid', 'paper', 'cloth', 'shoe'], -37, () => U(3, 9)); at('man2', ['lid', 'paper', 'cloth'], -37, () => U(3.5, 10)); at('man1', this.sup ? ['spoon', 'lid', 'cloth'] : ['table', 'table', 'cloth'], -37, () => U(1.8, 7)); at('holt', ['paper', 'cloth'], -41, () => U(5, 12)); if (z > -9) at('irena', ['cloth', 'paper'], -44, () => U(4, 9)); }
     // he writes the number down
     if (mate.writeT > 0.15 && mate.write > 0.6 && due(T, 'pen', dt, () => U(0.10, 0.30))) { const h = mate.b.boneWorld('handR', this.v ||= mate.b.pos.clone()); S.put('pen', -38, P(h.x, h.y, h.z), { wet: -6 }); }
     void stage;

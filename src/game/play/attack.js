@@ -64,7 +64,7 @@ export class Ghoul {
     this.hold = hold * (0.75 + 0.5 * R()); this.fast = fast; this.set('fall');
   }
   // on its feet at z, out of sight, whatever it was doing before
-  bring(z) { const B = this.b; if (this.rag || this.up || this.over) { this.hide(); B.group.visible = true; B.place(cx(z) + lane(z), 0, z, Math.PI); } else B.pos.z = z; this.set('chase'); }
+  bring(z) { const B = this.b, S = this.whole, a = B.limpArm; this.whole = null; this.hide(); this.whole = S; B.limpArm = a; B.group.visible = true; B.place(cx(z) + lane(z), 0, z, Math.PI); B.vel.set(0, 0, 0); this.set('chase'); }
   limp(mode, o = {}) { return new Ragdoll(this.b, null, 1 / 60, () => 0, { mode, wall: this.rock, side: R() < 0.5 ? 'L' : 'R', ...o }); }
   set(st) { this.st = st; this.t = 0; }
   // thrown off: it goes as far as its feet can follow, and not always that far

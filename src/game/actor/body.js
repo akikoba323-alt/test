@@ -57,7 +57,7 @@ export class Body {
   // what the scene asks for, taken over without a jump
   settle(dt) {
     const J = this.style.jerk ? 2.4 : 1, E = this.ez ||= { add: {}, hip: new Glide(3, 0.3, 7.5), mass: new Mass(26, 7, 0.11), L: null, R: null }; if (!E.L) for (const s of ['L', 'R']) E[s] = { r: new Ramp(0), want: 0, lw: 0, d: 0.4, p: this.al ? new Ease(3, 0.9, (o) => reachTime(o, this.al.o.tempo)) : new Glide(3, 0.9 * J, 11 * J), pole: new Glide(3, 3 * J, 10 * J), w: new Glide(1, 2.5 * J, 11 * J), g: new Glide(2, 6, 12), q: new Turn(7 * J, 9 * J), qw: 0 };
-    if (this.first) { this.rw?.set(0, 0, 0); for (const n in E.add) E.add[n].reset(); E.hip.reset(); E.mass.reset(); for (const s of ['L', 'R']) { const h = E[s]; h.p.reset(); h.pole.reset(); h.w.reset(); h.g.reset(); h.q.reset(); h.qw = this.hand[s].q ? 1 : 0; } }
+    if (this.first) { this.rw?.set(0, 0, 0); for (const n in E.add) E.add[n].reset(); E.hip.reset(); E.mass.reset(); for (const s of ['L', 'R']) { const h = E[s]; h.p.reset(); h.pole.reset(); h.w.reset(); h.g.reset(); h.q.reset(); h.qw = this.hand[s].q ? 1 : 0; h.want = this.hand[s].plan ?? (this.hand[s].w > 0.5 ? 1 : 0); h.r.set(h.want); h.lw = this.hand[s].w; } }
     const B = this.addE ||= {}; for (const n in this.add) { let G = E.add[n]; if (!G) { G = E.add[n] = this.al ? new Ease(3, 80, (o) => clamp(0.36 + 0.0075 * o, 0.36, 1.1) * this.al.o.tempo, LATE[n] || LATE[n.slice(0, -1)] || 0) : new Glide(3, 80 * J, 10.5 * J); if (!this.first) G.step(Z3, dt); } B[n] = G.step(this.add[n] || Z3, dt); }
     const ho = this.hipOff; this.hipE = E.hip.step([ho.x, ho.y, ho.z], dt); const c = Math.cos(this.yaw), n = Math.sin(this.yaw), mo = this.off = E.mass.step(this.pos.x, this.pos.z, dt), ox = this.pos.x + mo[0], oz = this.pos.z + mo[1]; qy.setFromAxisAngle(UP, this.yaw); qi.copy(qy).invert();
     for (const s of ['L', 'R']) {
@@ -79,6 +79,8 @@ export class Body {
     this.pos.set(x, y, z); this.at?.copy(this.pos); this.floor = y; this.yaw = this.prevYaw = yaw; this.vel.set(0, 0, 0); this.prevVel.set(0, 0, 0);
     for (const s of ['L', 'R']) { const f = this.feet[s]; this.neutral(f, f.g); f.yaw = yaw + f.m * this.style.toeOut * DEG; f.air = f.solo = f.late = f.free = false; f.fresh = true; f.pitch = f.h = f.vx = f.vz = f.pv = f.hv = f.al = f.a0 = f.lack = f.peel = f.st = 0; f.age = 1; this.solveAnkle(f); }
     this.cs = 0; this.fk = 1; this.moving = 0; this.amp = 0; this.ampS.x = this.ampS.v = 0; this.acc.set(0, 0, 0); if (this.wish) this.wish.x = this.wish.z = 0; this.first = true;
+    this.gz = this.gl = null; if (this.al) { this.al.g = null; this.al.q.length = this.al.nods.length = 0; } for (const s of ['L', 'R']) { this.hand[s].w = this.hand[s].lent = 0; this.hand[s].plan = undefined; }   // what he was looking at and holding stays behind
+    const B = this.b; B.root.position.set(x, y, z); B.root.quaternion.setFromAxisAngle(UP, yaw); B.root.updateWorldMatrix(true, true);   // whoever asks where his head is before the next step gets the new place
   }
   fwd(out, yaw = this.yaw) { return out.set(Math.sin(yaw), 0, Math.cos(yaw)); }
   left(out, yaw = this.yaw) { return out.set(Math.cos(yaw), 0, -Math.sin(yaw)); }
@@ -131,9 +133,9 @@ export class Body {
     // hold: knocked, he stands on the old feet for a moment before the first step comes
     this.hold = Math.max(0, (this.hold || 0) - dt); const go = speed > 0.12 && !(this.hold > 0);
     if (go && !this.moving) {
-      // step off with the foot that is further behind the direction of travel
+      // step off with the foot that is further behind the direction of travel; one that is in the air already goes on
       const d = (f) => (f.g.x - this.pos.x) * this.vel.x + (f.g.z - this.pos.z) * this.vel.z;
-      this.phase = d(this.feet.L) < d(this.feet.R) ? duty : (duty + 0.5) % 1; this.jump = true;
+      const A0 = this.feet.L.air, B0 = this.feet.R.air; this.phase = (A0 !== B0 ? A0 : d(this.feet.L) < d(this.feet.R)) ? duty : (duty + 0.5) % 1; this.jump = true;
       this.moving = 1;
     } else if (!go && this.moving && !this.feet.L.air && !this.feet.R.air) this.moving = 0;
     // every step takes its own time (cvT), one side a little longer than the other, and the time spent on a bad leg is shorter (asym)
@@ -166,7 +168,7 @@ export class Body {
           if (!f.air || broken || f.late) { this.liftoff(f); f.late = false; f.u0 = u; f.T = Math.max(0.12, (1 - u) * (1 - duty) * T); }
           const k = f.u0 < 0.98 ? sat((u - f.u0) / (1 - f.u0)) : 1; f.u = k;
           { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * v01 - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.361 + 0.361 * Math.cos((6 + 9 * run) * DEG) - hl * hl)) + back - 0.005 - 0.015 * run; if (d1 > lim) v2.multiplyScalar(lim / d1); }   // where the body will be, speeding up or slowing down as it is
-          const sidle = 1 - Math.abs(fk), w = mixf(S.gap * (S.jerk ? 0.86 : 0.62), S.gap * 0.4, run) + this.crouch * 0.05 + sidle * 0.10 + (f.rw || 0); f.pass = f.m * vl < 0 ? sidle * clamp(L * 0.5 - 2 * w + 0.10, 0, 0.16) : 0;   // going sideways the feet are wider, and the one that has to get past goes round the front if (f.rl) v2.multiplyScalar(1 + f.rl);
+          const sidle = 1 - Math.abs(fk), w = mixf(S.gap * (S.jerk ? 0.86 : 0.62), S.gap * 0.4, run) + this.crouch * 0.05 + sidle * 0.10 + (f.rw || 0); f.pass = f.m * vl < 0 ? sidle * clamp(L * 0.5 - 2 * w + 0.10, 0, 0.16) : 0; if (f.rl) v2.multiplyScalar(1 + f.rl);   // going sideways the feet are wider, and the one that has to get past goes round the front
           v3.set(this.pos.x + v2.x + cy * w * f.m, this.floor, this.pos.z + v2.z - sy * w * f.m); if (k < 0.12) f.to.copy(v3); else f.to.lerp(v3, 1 - Math.exp(-dt * 11));
           this.swing(f, k, pf, wrap(this.yaw + f.m * (S.toeOut + lame * 16) * DEG), strike, S.lift * (1 - lame * 0.75) * (1 + sidle * 1.2), f.big = k < 0.02 ? some * Math.max(0.2, ahead) : damp(f.big ?? 1, some * Math.max(0.2, ahead), 4, dt), dt);
         } else {
