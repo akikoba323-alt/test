@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Lines here are long, and a // comment dropped into the middle of one silently switches off everything after it.
+{ const { readdirSync, readFileSync } = await import('node:fs'), bad = [], walk = (d) => { for (const f of readdirSync(d, { withFileTypes: true })) { const q = d + '/' + f.name; if (f.isDirectory()) walk(q); else if (f.name.endsWith('.js')) readFileSync(q, 'utf8').split('\n').forEach((l, n) => { const m = l.match(/[;{}]\s*\/\/ (.*)$/); if (m && /(;\s*(const|let|yield|if|for|return|this\.|st\.|g\.|\})|\belse (this|st|g)\.|\byield\*? |\bconst \w+ =)/.test(m[1])) bad.push(`${q}:${n + 1}  // ${m[1].slice(0, 90)}`); }); } }; walk(new URL('../../src/game', import.meta.url).pathname); if (bad.length) { console.error('code hidden behind a // comment:\n' + bad.join('\n')); process.exit(1); } }
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const dev = process.argv.includes('--dev');
 const used = new Set(), beside = { name: 'beside', setup(b) { b.onLoad({ filter: /\.bin$/ }, (a) => { used.add(a.path); return { contents: `export default self.__A[${JSON.stringify(path.basename(a.path))}];`, loader: 'js' }; }); } };
