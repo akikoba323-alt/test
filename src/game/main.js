@@ -24,6 +24,7 @@ import { Attack, clinch, Duct } from './play/attack.js';
 import { Person, face } from './play/people.js';
 import { DUCT_UP, ductUp } from './mine/upper.js';
 import { UP, AIR } from './mine/line.js';
+import { SECOND } from './play/second.js';
 import { Fx } from './play/fx.js';
 import { Sfx } from './play/sfx.js';
 import { Bank } from './play/sound/bank.js';
@@ -132,7 +133,7 @@ async function boot() {
   const read = () => { g.opt.sens = +$('os').value; g.opt.shake = +$('ok').value; g.opt.invert = $('oi').checked; g.opt.hold = $('oh').checked; g.opt.dist = +$('od').value; g.opt.wide = +$('ow').value; g.opt.assist = $('oa').value; g.opt.dash = $('ot').checked; g.opt.dot = $('oc').checked; g.opt.volume = +$('ov').value; g.sfx?.volume(g.opt.volume); for (const k in O) store.set(k, $(k).type === 'checkbox' ? ($(k).checked ? '1' : '') : $(k).value); };
   for (const k in O) { const v = store.get(k) ?? O[k]; if ($(k).type === 'checkbox') $(k).checked = !!v; else $(k).value = v; $(k).addEventListener('input', read); } read(); g.input.bindTouch($('hud')); if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); g.input.device = 'touch'; }
   const tick = async (m, f) => { go.textContent = `${m}　${Math.round(f * 100)}%`; await new Promise((r) => setTimeout(r, 0)); };
-  await g.init(qs.get('q') || $('oq').value, tick); go.textContent = 'はじめる'; go.disabled = false; const cont = $('cont'), cp = store.get('cp'), PARTS = ['racks', 'check', 'suits', 'ride', 'lower', 'fall', 'run']; let from = 'start'; if (PARTS.includes(cp)) { cont.hidden = false; go.textContent = '最初から'; cont.onclick = () => { from = cp; go.onclick(); }; } $('oq').addEventListener('change', () => { const n = g.pickQuality($('oq').value); g.auto = $('oq').value === 'auto'; const c = QUALITY[n]; Object.assign(g.q, { ...c, crowdGap: g.q.crowdGap }); g.qn = n; g.scale = 1; g.post.setQuality(g.q); g.resize(); });
+  await g.init(qs.get('q') || $('oq').value, tick); go.textContent = 'はじめる'; go.disabled = false; const cont = $('cont'), cp = store.get('cp'), PARTS = ['racks', 'check', 'suits', 'ride', 'lower', 'fall', 'run', ...SECOND]; let from = 'start'; if (PARTS.includes(cp)) { cont.hidden = false; go.textContent = '最初から'; cont.onclick = () => { from = cp; go.onclick(); }; } $('oq').addEventListener('change', () => { const n = g.pickQuality($('oq').value); g.auto = $('oq').value === 'auto'; const c = QUALITY[n]; Object.assign(g.q, { ...c, crowdGap: g.q.crowdGap }); g.qn = n; g.scale = 1; g.post.setQuality(g.q); g.resize(); });
   addEventListener('resize', () => g.resize());
   if (__DEV__) { window.G = g; window.LAMPU = lampU; window.NONE = NONE; window.CX_ = cx; window.LANE_ = lane; window.Sfx = class extends Sfx { constructor(c) { super(c, bank); } }; if (qs.has('auto')) { $('menu').hidden = true; g.play(); if (qs.get('from')) g.story.reset(qs.get('from')); window.__ready = true; return; } }
   let last = performance.now(), slowN = 0, fastN = 0, busy = false;
