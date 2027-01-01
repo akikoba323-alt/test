@@ -28,7 +28,7 @@ export class KeyLights {
   // root: set pieces drawn with the set material; crowds: Horde instances
   cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat && !o.userData.noCast) this.solid.push(o); }); this.crowd = crowds; this.still = this.solid.map((o) => ({ o, s: this.sign(o) })); this.moving = []; }
   // where a piece stands and whether it is there at all; a piece that ever changes stops being part of the still set
-  sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14], o.userData.ver || 0]; }   /* ver: counted up by whoever changes the shape of a piece */
+  sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14], o.userData.form ? o.userData.form() : o.userData.ver || 0]; }   /* ver: counted up by whoever changes the shape of a piece; form: asks it for its shape, coarsely */
   // whether a piece that moves can throw a shadow in the light of this lamp at all
   near(o, k) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return _p.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(k.p) < k.l.range + g.boundingSphere.radius * 1.5 + 0.5; }
   // whole floors and rooms are shown and hidden now and then, all through the story: that is not moving. Only what blinks
@@ -36,7 +36,7 @@ export class KeyLights {
   // again, or after an hour every box somebody has touched would be drawn into every lamp, every time
   sift() {
     const T = this.turn, ch = []; for (let i = this.still.length - 1; i >= 0; i--) { const q = this.still[i], n = this.sign(q.o), see = n[0] !== q.s[0]; if (see) q.n = T - (q.at ?? -999) < 40 ? q.n + 1 : 1; if (n.some((v, k) => k && Math.abs(v - q.s[k]) > 1e-5) || (see && q.n > 5)) { q.s = n; q.t = T; this.moving.push(q.o); (this.was ||= new Map()).set(q.o, q); this.still.splice(i, 1); ch.push(q.o); } else if (see) { q.s = n; q.at = T; ch.push(q.o); } }
-    if (this.was && T % 30 === 0) for (let i = this.moving.length - 1; i >= 0; i--) { const o = this.moving[i], q = this.was.get(o); if (!q || q.back > 5 || o.morphTargetInfluences?.length) continue; const n = this.sign(o); if (n.some((v, k) => Math.abs(v - q.s[k]) > 1e-5)) { q.s = n; q.t = T; } else if (T - q.t > 180 && n[0]) { q.back = (q.back || 0) + 1; q.n = 0; this.moving.splice(i, 1); this.still.push(q); ch.push(o); } }
+    if (this.was && T % 30 === 0) for (let i = this.moving.length - 1; i >= 0; i--) { const o = this.moving[i], q = this.was.get(o); if (!q || q.back > 5 || (o.morphTargetInfluences?.length && !o.userData.form)) continue; const n = this.sign(o); if (n.some((v, k) => Math.abs(v - q.s[k]) > 1e-5)) { q.s = n; q.t = T; } else if (T - q.t > 180 && n[0]) { q.back = (q.back || 0) + 1; q.n = 0; this.moving.splice(i, 1); this.still.push(q); ch.push(o); } }
     // only the lamps that reach a piece have to look at it again
     for (const o of ch) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); _p.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); const r = g.boundingSphere.radius * 1.5; for (const k of this.lamps) if (k.kept >= 0 && _p.distanceTo(k.p) < k.l.range + r) k.kept = -1; }
   }
