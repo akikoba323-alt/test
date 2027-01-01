@@ -85,8 +85,8 @@ export class Body {
   // the rise and fall of the hips (cm), a little earlier than measured at the sacrum: where legs of this length need it
   rise(p) { return this.gt.at('pelvisY', p + 0.035 - 0.015 * clamp(this.runS.x, 0, 1)); }
   // how far the hips ride below standing height on the average, and how much of the measured rise and fall (cm) fits legs of this length
-  rideLow(v, run) { return mixf(-0.006 - 0.0115 * Math.min(v, 2), 0.0035 - 0.017 * clamp(v, 2, 4.5), run); }
-  rideK(v, run) { return 0.01 * mixf(0.85 + 0.10 * Math.min(v, 2), 0.5, run); }
+  rideLow(v, run) { return mixf(-0.006 - 0.0115 * Math.min(v, 2), -0.0010 - 0.017 * clamp(v, 2, 4.5), run); }
+  rideK(v, run) { return 0.01 * mixf(0.85 + 0.10 * Math.min(v, 2), 0.63, run); }
   // how much less than half of a standing foot's way the foot comes down ahead of the hips
   short(v, run) { return mixf(clamp(0.106 * v - 0.027, 0, 0.17), 0.172 - 0.025 * clamp(v, 2, 4.5), run); }
   strideLen(v) { const k = this.fk ?? 1, n = this.runS ? clamp(this.runS.x, 0, 1) : 0; return (0.50 + mixf(0.68, 0.55, n) * v) * (this.hab?.pace ?? 1) * this.style.stride * (1 - 0.16 * this.crouch) * (k > 0 ? mixf(0.66, 1, k) : mixf(0.66, 0.82, -k)); }
