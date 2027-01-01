@@ -96,7 +96,7 @@ export class Body {
     const S = this.style, B = this.b;
     this.settle(dt); this.t += dt; this.steps.length = 0;
     const t = this.t, sd = this.seed * 13.7;
-    this.crouch = damp(this.crouch, this.crouchT, 7, dt);
+    { const w = 9.5, n = Math.max(1, Math.ceil(dt * 30)), h = dt / n; for (let i = 0; i < n; i++) { this.crouchV = (this.crouchV || 0) + (w * w * (this.crouchT - this.crouch) - 2 * w * (this.crouchV || 0)) * h; this.crouch += this.crouchV * h; } }   // going down and up starts and ends softly
     const speed = Math.hypot(this.vel.x, this.vel.z);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const vf = this.vel.x * sy + this.vel.z * cy, vl = this.vel.x * cy - this.vel.z * sy; // forward / left speed
@@ -126,7 +126,8 @@ export class Body {
       this.phase = d(this.feet.L) < d(this.feet.R) ? duty : (duty + 0.5) % 1; this.jump = true;
       this.moving = 1;
     } else if (!go && this.moving && !this.feet.L.air && !this.feet.R.air) this.moving = 0;
-    const H = this.hab; if (go) { const hf = Math.floor(this.phase * 2), other = ((this.phase + (this.lame === 'L' ? 0.5 : 0)) % 1) >= duty; if (hf !== this.half) { this.half = hf; this.beat = 1 + this.gs() * (S.cvT || 0); if (hf === 0) H.stride(); } this.phase = (this.phase + dt / T * clamp(this.beat * (1 + (hf ? 1 : -1) * H.uneven) * (S.asym ? (other ? 1 + S.asym : 1 - S.asym * 0.6) : 1), 0.45, 1.9)) % 1; } H.step(dt);
+    const H = this.hab; if (go) { const hf = Math.floor(this.phase * 2), other = ((this.phase + (this.lame === 'L' ? 0.5 : 0)) % 1) >= duty; if (hf !== this.half) { this.half = hf; this.beat = 1 + this.gs() * (S.cvT || 0); if (hf === 0) H.stride(); } let rush = 0; for (const q of ['L', 'R']) { const f = this.feet[q], x = (this.phase + (q === 'R' ? 0.5 : 0)) % 1; if (!f.air && x > 0.08 && x < duty - 0.06) rush = Math.max(rush, smooth(25, 65, f.pitch - Math.max(0, G.at('foot', x)))); } this.rush = damp(this.rush || 0, rush, 18, dt);   // a standing foot that is left behind before its time: the next step comes sooner
+      this.phase = (this.phase + dt / T * (1 + this.rush * 1.4) * clamp(this.beat * (1 + (hf ? 1 : -1) * H.uneven) * (S.asym ? (other ? 1 + S.asym : 1 - S.asym * 0.6) : 1), 0.45, 1.9)) % 1; } H.step(dt);
     // turned or pushed until the standing leg trails further than a step ever does: take the next step now
     if (go && !this.feet.L.air && !this.feet.R.air) for (const s of ['L', 'R']) { const f = this.feet[s], pf = (this.phase + (s === 'R' ? 0.5 : 0)) % 1, lim = Math.max(0.34, L * duty * 0.5 + this.short(speed, run) + 0.07); if (pf > 0.30 && pf < duty - 0.01 && ((this.pos.x - f.g.x) * this.vel.x + (this.pos.z - f.g.z) * this.vel.z) / speed > lim) { this.phase = (this.phase + duty - pf) % 1; this.jump = true; break; } }
     const p = this.phase;
@@ -186,7 +187,7 @@ export class Body {
     const idle = 1 - A;
     const jerk = S.jerk ? noise2(t * 1.7 + sd, 3.1) * S.jerk : 0, jerk2 = S.jerk ? noise2(t * 2.6 + sd, 9.7) * S.jerk : 0;
     // everything that follows the phase of the step. When the step starts over somewhere else, what it was is let go of smoothly
-    const W = this.w; if (this.jump) { const e = 0.01, n = this.wave(this.phase + e); for (let i = 0; i < CH.length; i++) W.r[i] -= n[i] * dt / T / e; const q = this.wave(this.phase); for (let i = 0; i < CH.length; i++) { W.o[i] = W.v[i] - q[i]; W.d[i] = (W.r[i] + q[i] * dt / T / e) / dt; } W.t = 0; this.jump = false; this.skip = true; } else this.skip = false;
+    const W = this.w; if (this.going !== go) { this.going = go; this.jump = true; } if (this.jump) { const e = 0.01, on = go ? dt / T / e : 0, n = this.wave(this.phase + e); for (let i = 0; i < CH.length; i++) W.r[i] -= n[i] * on; const q = this.wave(this.phase); for (let i = 0; i < CH.length; i++) { W.o[i] = W.v[i] - q[i]; W.d[i] = (W.r[i] + q[i] * on) / dt; } W.t = 0; this.jump = false; this.skip = true; } else this.skip = false;
     W.t += dt; { const wave = this.wave(this.phase), e = Math.exp(-11 * W.t); for (let i = 0; i < CH.length; i++) { const x = wave[i] + (W.o[i] + (W.d[i] + 11 * W.o[i]) * W.t) * e; W.r[i] = x - W.v[i]; W.v[i] = x; } }
     const [, pvX, pvF, pvY, pvL, pvT, chY, chL, chP, hdY, hdL, hdP] = W.v, pvU = W.v[0];
     // standing still the weight goes from one leg to the other, and the free knee gives
