@@ -79,7 +79,7 @@ vec3 fP = position; { vec3 fq = position - vec3(0.0, 1.605, 0.0); float fk = max
   float la = step(0.5, aEx.w) * step(1.66, position.y); vec3 p0 = faceMove(fq, la), t1 = normalize(cross(normal, abs(normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(normal, t1), fa = faceMove(fq + t1 * 0.0008, la) - p0, fbb = faceMove(fq + t2 * 0.0008, la) - p0, nn = cross(fa, fbb); float nl = length(nn);
   fP = position + (p0 - fq) * fk; if (nl > 1e-9) { nn /= nl; float ag = dot(nn, normal); objectNormal = normalize(mix(normal, nn, fk * smoothstep(-0.1, 0.35, ag))); } } }` : '#include <beginnormal_vertex>')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-${who ? 'transformed = fP;' : ''} vBN = normal; ${dead ? 'transformed = person(position, normal, uSeed);' : ''} vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
+${who ? 'transformed = fP; if (aEx.w < 0.5) transformed -= normal * 0.0022 * smoothstep(0.3, 0.9, aMatB.x) * step(1.55, position.y); /* the strands stand on a coarser head: this one stays under it */' : ''} vBN = normal; ${dead ? 'transformed = person(position, normal, uSeed);' : ''} vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
@@ -171,7 +171,7 @@ reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * 
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
 reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.10, 0.04, 0.03);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');   // tells the frame builder that this moves by itself
-    patchLamps(sh, { ao: 'gAO', fade: true, sss: !!who, eye: !!(who || dead || arm) });
+    patchLamps(sh, { ao: 'gAO', fade: true, sss: !!who, fill: who ? 0.38 : dead ? 0.15 : 0.30 });
   };
   return m;
 }

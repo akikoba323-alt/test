@@ -30,13 +30,13 @@ export function addHair(mesh, name, who, seed = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'hair'; m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aMatB; attribute float aAO; uniform float uN; uniform vec4 uLen, uCurl; uniform vec3 uFlow; varying vec3 vRoot, vGrow; varying vec3 vK; varying vec3 vSn;
+attribute vec4 aMatB; attribute float aAO; uniform float uN; uniform vec4 uLen, uCurl; uniform vec3 uFlow; varying vec3 vRoot, vGrowW; varying vec3 vK;
 ${TAPER}`)
       .replace('#include <begin_vertex>', `float ht = 1.0 - float(gl_InstanceID) / uN; vec3 qh = position - vec3(0.0, 1.605, 0.0); float crown = smoothstep(0.085, 0.165, qh.y); float ln = uLen.x * mix(uLen.y, 1.0, crown) * smoothstep(0.0, 0.85, aMatB.x); if (uCurl.z < 0.5) ln *= mix(0.16, 1.0, taper(qh));
 vec3 fl = uFlow; if (uCurl.z > 0.5) fl = normalize(vec3(0.0, 0.102, -0.135) - qh); else { fl = mix(vec3(0.0, -1.0, -0.25), fl, crown); } fl -= normal * dot(fl, normal); vec3 gr = normal * ht + fl * uLen.z * pow(ht, 1.6) * 0.8;
-vec3 transformed = position + gr * ln; vRoot = qh; vK = vec3(ht, aMatB.x, aAO); vGrow = normalize(normal + fl * uLen.z * 1.3 * pow(ht, 0.6)); vSn = normal;`);
+vec3 transformed = position + gr * ln; vRoot = qh; vK = vec3(ht, aMatB.x, aAO); vGrowW = mat3(modelMatrix) * (skinMatrix * vec4(normalize(uCurl.z > 0.5 ? fl + normal * 0.12 : gr + normal * 0.001), 0.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRoot, vGrow; varying vec3 vK; varying vec3 vSn; uniform vec4 uLen, uCurl; uniform vec3 uHair; uniform float uOld, uThin; float hT, hRnd, hAO; vec2 hTilt;
+varying vec3 vRoot, vGrowW; varying vec3 vK; uniform vec4 uLen, uCurl; uniform vec3 uHair; uniform float uOld, uThin; float hT, hRnd, hAO, hLock; vec2 hTilt;
 vec3 h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 ${TAPER}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -46,14 +46,15 @@ ${TAPER}`)
   else { vec3 a = abs(d); if (a.y > a.x && a.y > a.z) { uv = d.xz / a.y; face = d.y > 0.0 ? 1.0 : 2.0; } else if (a.x > a.z) { uv = d.zy / a.x; face = d.x > 0.0 ? 3.0 : 4.0; } else { uv = d.xy / a.z; face = d.z > 0.0 ? 5.0 : 6.0; } uv = atan(uv) * 0.0900; }
   face += uCurl.w; vec2 lu = uv / 0.0042 + 31.0; vec2 li = floor(lu); vec3 lr = h3(vec3(li, face)); vec2 lc = (li + 0.25 + lr.xy * 0.5 - 31.0) * 0.0042; uv += (uv - lc) * uCurl.y * hT * hT * 0.55; float an = lr.z * 6.283 + hT * 5.0; uv += vec2(cos(an), sin(an)) * uCurl.x * 0.0011 * hT;
   vec2 cu = uv / cell + 97.0, ci = floor(cu), cf = fract(cu) - 0.5; vec3 r1 = h3(vec3(ci, face + 3.0)); hRnd = r1.z; { float kl = uCurl.z > 0.5 ? 0.30 : 1.0; hTilt = vec2((r1.x - 0.5) * (2.0 - kl) + (lr.x - 0.5) * kl, (r1.y - 0.5) * (2.0 - kl) + (lr.y - 0.5) * kl); } vec2 off = (r1.xy - 0.5) * 0.45; float top = mix(0.45, 1.0, r1.z) * mix(0.75, 1.0, lr.y), k = clamp(1.0 - hT / top, 0.0, 1.0), rad = 0.46 * sqrt(k) * step(0.001, k), dd = length(cf - off), wd = max(px / cell, 0.02); float cv = smoothstep(rad + wd * 0.6, rad - wd * 0.6, dd); cv = mix(cv, min(1.0, 3.1 * rad * rad), smoothstep(0.7, 1.8, wd)); cv *= step(0.001, k); float tp = uCurl.z > 0.5 ? 1.0 : taper(vRoot); cv *= smoothstep(0.02, 0.5, vK.y * 1.2 - r1.x * 0.45); cv *= step(r1.y * 0.9 + lr.x * 0.1, 1.02 - uThin) * smoothstep(0.0, 0.25, tp + 0.30 - lr.y * 0.28 - r1.x * 0.22);
-  float nz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr + hT * 7.3); if (cv <= nz * 0.98 + 0.01) discard; hAO = mix(0.28, 1.0, smoothstep(0.0, 0.8, hT)); }`)
-      .replace('#include <color_fragment>', `{ float gy = step(1.0 - uOld * 0.34, hRnd); float hv = fract(hRnd * 7.7); vec3 hc = uHair * (uCurl.z > 0.5 ? 0.78 + 0.44 * hv : 0.55 + 0.9 * hv) * mix(0.7, 1.25, hT); hc = mix(hc, hc * 1.9 + 0.035, gy * uOld); diffuseColor.rgb = hc; }`)
+  float nz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr + hT * 7.3); if (cv <= nz * 0.98 + 0.01) discard; hAO = mix(0.28, 1.0, smoothstep(0.0, 0.8, hT)); { float own = 1.0 - smoothstep(0.35, 1.1, wd); hLock = lr.z * (1.0 - own * 0.45) + hRnd * own * 0.45; hRnd = mix(0.5, hRnd, own); hTilt *= 0.25 + 0.75 * own; } }`)
+      // strands of one head differ little in colour; grey comes in locks, not strand by strand
+      .replace('#include <color_fragment>', `{ float gy = smoothstep(1.0 - uOld * 0.62, 1.0 - uOld * 0.20, hLock); vec3 hc = uHair * mix(0.80, 1.20, hRnd) * mix(0.62, 1.15, hT) * (uCurl.z > 0.5 ? mix(0.85, 1.15, hLock) : mix(0.62, 1.45, hLock)); hc = mix(hc, hc * 1.35 + 0.014, gy * uOld); diffuseColor.rgb = hc; gT = normalize(normalize(vGrowW) + vec3(hTilt, hTilt.x * hTilt.y) * (uCurl.z > 0.5 ? 0.10 : 0.26 + 0.34 * uCurl.x)); gKK = mix(hRnd, hLock, 0.5); }`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-{ vec3 gv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); normal = normalize(vNormal); vec3 tx = normalize(cross(normal, gv) + 1e-4), ty = cross(tx, normal); float tl = uCurl.z > 0.5 ? 0.42 : 1.0; normal = normalize(normal + (tx * hTilt.x * 0.95 + ty * hTilt.y * 0.55) * tl); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.36, 0.56, hRnd);')
+{ vec3 gv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); normal = normalize(vNormal); vec3 tx = normalize(cross(normal, gv) + 1e-4), ty = cross(tx, normal); float tl = uCurl.z > 0.5 ? 0.10 : 0.45; normal = normalize(normal + (tx * hTilt.x * 0.95 + ty * hTilt.y * 0.55) * tl); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.55;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hAO; reflectedLight.directDiffuse *= mix(0.45, 1.0, hAO); reflectedLight.directSpecular *= hAO * 0.7; reflectedLight.indirectSpecular *= hAO * 0.6;')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');
-    patchLamps(sh, { ao: 'hAO', fade: true, shine: 0.24 });
+    patchLamps(sh, { ao: 'hAO', fade: true, hair: true });
   };
   const h = new THREE.SkinnedMesh(g, m); h.frustumCulled = false; h.castShadow = false; h.receiveShadow = mesh.receiveShadow; h.renderOrder = 1; mesh.add(h); h.updateMatrixWorld(true); h.bind(mesh.skeleton, mesh.bindMatrix); h.userData.full = 12; h.userData.u = u; mesh.userData.hair = h; layers(h, 12); return h;
 }
