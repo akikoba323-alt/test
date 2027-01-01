@@ -36,8 +36,8 @@ export class Around {
     const next = st.next, listening = !!next && !next.open && hero.locked && !!hero.pose && !st.shot?.cut; if (listening && !this.was.lis) { S.put('lid', -38, null, { rate: 1.1, to: 'inner', wet: -14 }); S.put('suit', -42, null, { wet: -14 }); this.held = 0; } this.was.lis = listening; this.ear += ((listening ? 1 : 0) - this.ear) * (1 - Math.exp(-dt / (listening ? 0.45 : 0.10))); if (this.ear < 0.004) this.ear = 0;
     const hush = below ? st.hushK : 1, still = this.still = below && (stage.quiet > 0 || st.hushK < 0.5), zone = z > 0 || z < UP + 30 ? sm(-48.5, -50.5, z) || (below ? 1 : 0) : sm(-48.5, -50.5, z);
     // how much is at stake: the company on a working day, the count, and the minutes when it all comes down
-    const tense = g.ductUp.want > 0.1 && !below ? 1 : z < 0 ? (st.rev ? 0.35 : 0) : st.cp === 'lower' ? (next?.n === 18 || stage.quiet ? 1 : 0.6) : st.cp === 'walk' ? 0.5 : 1; S.tripod = K.burst > 0; S.update(dt, { L, zone, ear: this.ear, tense });
-    this.gap = Math.max(0, this.gap - dt, S.lulled || 0); S.lulled = 0; this.events(dt, { z, st, K, stage, C, L }); const quiet = still || this.gap > 0 || listening;
+    const tense = g.ductUp.want > 0.1 && !below ? 1 : z < 0 ? (st.ride ? 0.55 : st.rev ? 0.35 : 0) : st.cp === 'lower' ? (next?.n === 18 || stage.quiet ? 1 : 0.6) : st.cp === 'walk' ? 0.5 : 1, loud = st.prowl && (st.prowl.st === 'hunt' || st.prowl.st === 'seen' || C); S.tripod = K.burst > 0; S.update(dt, { L, zone, ear: this.ear, tense: loud ? 1 : tense });
+    this.gap = Math.max(0, this.gap - dt, S.lulled || 0); S.lulled = 0; this.events(dt, { z, st, K, stage, C, L }); this.grip(C, dt); this.loose(st.prowl, dt, L); const quiet = still || this.gap > 0 || listening || this.hark;
 
     this.walk(dt, { hero, mate, K, Q, stage, mask, sp, z }); this.breathe(dt, { hero, mate, mask, still, listening, C, L });
     this.ducts(dt, { below, hush, K, L, z }); this.rooms(dt, { z, st, next, listening, still, C, L, below }); this.others(dt, { quiet, still, Q, L, z, below, stage, mate }); this.ground(dt, { quiet, st, L, z, below, stage });
@@ -48,7 +48,7 @@ export class Around {
     this.was.cp = st.cp; this.was.tries = st.tries; void T;
   }
   // a new beginning: nothing that was going on goes on
-  again() { this.T = {}; this.gap = 0; this.dead.clear(); this.feet.clear(); this.air = 1; this.eff = this.meff = 0.12; this.was = { }; this.rad = null; this.first = new Set(); this.S.line(false); this.S.torn = null; }
+  again() { this.T = {}; this.gap = 0; this.dead.clear(); this.feet.clear(); this.air = 1; this.eff = this.meff = 0.12; this.was = { }; this.rad = null; this.pr = null; this.hark = false; this.first = new Set(); this.S.line(false); this.S.torn = null; }
 
   // ---- things that happen once, seen from here
   events(dt, { z, st, K, stage, C, L }) {
@@ -61,6 +61,8 @@ export class Around {
     if (S.torn && S.torn !== was.torn && z > 0) this.gap = 4.5; was.torn = S.torn; if (C && !was.C) { this.gap = 0; this.stir = 2.4; for (let i = 0; i < 3; i++) S.put('rattle', -19, this.bars(CELLS[5]), { delay: i * 0.16, wet: -2 }); } was.C = !!C;
     // the turn into the first open room: they were loud, and now they have all seen you
     if (st.cp === 'lower' && st.next?.n === 16 && z > 17.9 && !first.has(16)) { first.add(16); this.gap = 2.3; } if (was.gap > 0 && !this.gap && first.has(16) && !first.has('16b') && z < 25) { first.add('16b'); this.stir = 2.6; const r = CELLS[2]; S.press(-4, 0.3, 0.6); S.put('snarl', -19, this.bars(r), { wet: -3, rate: 0.9 }); for (let i = 0; i < 4; i++) S.put('rattle', -20, this.bars(r), { delay: 0.12 + i * 0.21, wet: -2 }); } was.gap = this.gap;
+    // the running starts: everything that held its breath lets go at the same moment
+    if (st.cp === 'run' && was.cp === 'fall') { this.gap = 0; this.stir = 3; S.lulled = 0; S.press(-3, 0.2, 0.4); const r = CELLS[5]; for (let i = 0; i < 5; i++) S.put('rattle', -17, this.bars(r), { delay: 0.03 + i * 0.15, wet: -1 }); for (const q of K.z) if (q.alive) S.put('snarl', -15, P(q.pos.x, 1.3, q.pos.z), { delay: U(0, 0.25), wet: 0, rate: U(0.9, 1.1) }); S.put('blow', -16, null, { to: 'big', wet: -6 }); }
     // all the red lamps, and the horn that belongs to them
     if (stage.alarm > 0.8 && S.c.currentTime > (S.horned ?? 0) + 2.9) S.klaxon(1);
     // the radio lets go of the line
@@ -68,6 +70,23 @@ export class Around {
     for (const q of K.z) { const o = this.dead.get(q) || { st: 'off', t: 0 }; this.dead.set(q, o); o.t += dt; if (o.st !== q.st) { const head = P(q.pos.x, 1.4, q.pos.z); if (q.st === 'rise') { S.put('rasp', -25, P(q.pos.x, 0.6, q.pos.z), { rate: 0.78, wet: -4, vary: 0 }); o.next = 0.95; } else if (q.st === 'rush') { S.put('snarl', -16, head, { wet: -3, vary: 1, rate: 1.05 }); o.next = U(0.6, 0.9); } else if (q.st === 'chase' && o.st !== 'rush') { S.put('snarl', -18, head, { wet: -3 }); o.next = U(0.5, 0.9); } else if (q.st === 'reel') { S.put('rasp', -20, head, { rate: 1.1 }); o.next = 0.9; } else if (q.st === 'dead') { o.fell = false; S.put('bite', -27, head, { rate: 1.25, wet: -4 }); } o.st = q.st; o.t = 0; }
       if (q.st === 'dead' && !o.fell && o.t > 0.15) { const y = q.b.b.head ? q.b.b.head.matrixWorld.elements[13] : 0; if (y < 0.55 || o.t > 1.3) { o.fell = true; S.body(P(q.pos.x, 0.2, q.pos.z)); } } }
     void L;
+  }
+  // two bodies locked together: every time its weight comes in, every time he throws it back, and the rock behind him
+  grip(C, dt) {
+    const { S } = this, G = C?.z.lock; if (!G) { this.lu = null; this.hv = 0; return; } const q = G.lu, m = P((G.H.pos.x + G.Z.pos.x) / 2, 1.25, (G.H.pos.z + G.Z.pos.z) / 2);
+    if (q?.hit && this.lu !== q) { this.lu = q; S.put('bangS', -27 + q.a * 4, m, { rate: 1.25, lp: 900, wet: -8 }); S.put('suit', -25, null, { to: 'foley', wet: -12, rate: 0.9 }); S.put('bite', -31 + q.a * 3, m, { rate: 1.35, wet: -8, lp: 5000 }); if (!this.lungs.out) this.lungs.t = Math.min(this.lungs.t, 0.05); }
+    if (G.hv > this.hv + 5) { S.put('suit', -26, null, { to: 'foley', wet: -12, rate: U(1.05, 1.25) }); S.put('scuff', -28, P(G.H.pos.x, 0.05, G.H.pos.z), { wet: -4 }); this.lungs.out = true; this.lungs.t = Math.min(this.lungs.t, 0.04); } this.hv = G.hv;
+    if (G.hit && !this.back) { S.put('bangS', -20, P(G.H.pos.x, 1.3, G.H.pos.z), { rate: 0.72, wet: -4 }); S.put('crumbs', -32, P(G.H.pos.x, 1.0, G.H.pos.z), { delay: 0.07 }); } this.back = G.hit; void dt;
+  }
+  // the one among the shelves. While it pulls its box it hears nothing but the box; then it stops, and so does everything else
+  loose(p, dt, L) {
+    const { S } = this, on = p && p.st !== 'off', o = this.pr ||= { st: 'off', t: 0, next: 0 }; this.hark = !!on && p.st === 'hark' && L.z < 0; if (!on) { o.st = 'off'; return; } const q = p.z.b, h = q.boneWorld('head', this.v3 ||= q.pos.clone()), head = P(h.x, h.y, h.z); o.t += dt;
+    if (o.st !== p.st) { if (p.st === 'hark') { S.press(-9, 0.4, 0.6); S.put('cloth', -33, head, { rate: 0.8 }); o.next = U(1.1, 1.7); } else if (p.st === 'seen') { S.press(-9, 0.5, 0.5, true); S.put('snarl', -14, head, { wet: -1, rate: 0.94, vary: 1 }); } else if (p.st === 'hunt') o.next = 0.3; else if (p.st === 'drag' && o.st === 'hark') S.put('haul', -19, p.T, { rate: 0.8, wet: -1, ear3d: true }); o.st = p.st; o.t = 0; }
+    o.next -= dt; if (o.next > 0) return;
+    if (p.st === 'hunt') { S.put(Math.random() < 0.24 ? 'snarl' : 'rasp', p.dist < 2 ? -19 : -21, head, { wet: -3, rate: U(0.9, 1.12), ear3d: true }); o.next = U(0.62, 1.05); }
+    // listening, it breathes through a throat that is not used any more: near it, that is all there is
+    else if (p.st === 'hark') { S.put('rasp', -36, head, { wet: -6, rate: U(0.62, 0.70), vary: 1, ear3d: true }); o.next = U(1.5, 2.2); }
+    else if (p.st === 'drag') { S.put('groan', -33, head, { wet: -4, rate: U(0.78, 0.9), vary: 2, ear3d: true }); o.next = U(3, 7); }
   }
   // how a steel leaf goes: the bars drawn, the pins, and the stop or the frame at the moment the picture shows it
   leaf(d) { const { S } = this, p = P(d.o.position.x, 1.2, d.o.position.z), T = 3 / (d.rate ?? 2.6), k = U(0.92, 1.05); if (d.t) { S.put('bolt', -23, p, { rate: 0.9 * k }); S.put('bolt', -26, p, { rate: 1.05 * k, delay: 0.13 }); S.put('hinge', -30, p, { delay: 0.22, rate: clamp(1.9 / T) * k, wet: -2 }); S.put('bangS', -24, p, { delay: T * 0.93, rate: 0.72, wet: -2 }); } else { S.put('hinge', -32, p, { rate: clamp(2.1 / T) * k, wet: -2 }); S.put('slam', -19, p, { delay: T * 0.80, rate: 0.95 * k, wet: -1, vary: 1 }); S.put('bolt', -25, p, { delay: T * 0.80 + 0.42, rate: 0.9 }); } }
@@ -78,6 +97,8 @@ export class Around {
     foot(hero.b, true, null, mask); foot(mate.b, false, null, mate.fit === 1); for (const q of K.z) if (q.alive) foot(q.b, false, 'dead'); if (z < 0.5) for (const k in Q) if (Q[k].b.group.visible) foot(Q[k].b, false, 'shoe');
     // soldiers have no skeleton of their own here; they have a place, and it moves
     const A = stage.troops.A; for (const i in stage.going || {}) { const g = stage.going[i], k = i * 4, x = A[k], zz = A[k + 2], o = this.feet.get(i) || { x, z: zz, d: 0 }; this.feet.set(i, o); const d = Math.hypot(x - o.x, zz - o.z); o.x = x; o.z = zz; if (d > 1) continue; o.d += d; const run = g.v > 2, L = run ? 1.15 : 0.70; if (o.d > L) { o.d -= L; S.step(P(x, A[k + 1] + 0.05, zz), this.still ? Math.min(g.v, 0.9) : g.v, false, false, zz < 0 && zz > -31.5, 'boot'); } }
+    // the ground is not where the foot thought it was
+    const tr = hero.dread?.trip; if (tr && tr !== this.trip) { S.put('scuff', -24, null, { to: 'foley', wet: -4, rate: 0.9 }); S.put('saltRun', -24, null, { to: 'foley', wet: -4, delay: 0.24, rate: 0.85 }); S.put('suit', -28, null, { to: 'foley', wet: -12, delay: 0.1 }); this.lungs.out = false; this.lungs.t = 0.06; } this.trip = tr;
     // shoulder to the armour
     if (hero.sq > 0.4 && sp > 0.15 && due(this.T, 'scrape', dt, () => U(0.28, 0.55))) { S.put('suit', -36, null, { to: 'foley', wet: -10, rate: 0.8 }); S.put(Math.random() < 0.5 ? 'gear' : 'scuff', -38, null, { to: 'foley', wet: -8 }); }
     if (mate.sq > 0.4 && Math.hypot(mate.b.vel.x, mate.b.vel.z) > 0.15 && due(this.T, 'scrape2', dt, () => U(0.35, 0.7))) S.put('suit', -36, P(mate.pos.x, 1.2, mate.pos.z), { wet: -5, rate: 0.85 });
@@ -87,18 +108,18 @@ export class Around {
   breathe(dt, { hero, mate, mask, still, listening, C, L }) {
     const { S } = this, e = C ? 1 : hero.b.effort; this.eff += (e - this.eff) * (1 - Math.exp(-dt / (e > this.eff ? 1.5 : 9))); this.meff += (mate.b.effort - this.meff) * (1 - Math.exp(-dt / (mate.b.effort > this.meff ? 2 : 10)));
     // with his ear on a door, and under the thing in the duct, he holds it for as long as he can
-    const hold = (listening || still) && this.eff < 0.6 && this.sub <= 0; this.held = hold ? this.held + dt : Math.max(0, this.held - dt * 0.7); const o = this.lungs; o.t -= dt; if (hold && this.held < 5.2 && !o.out) { o.t = Math.max(o.t, 0.25); o.pent = true; }
+    const hold = (listening || still || this.hark) && this.eff < 0.6 && this.sub <= 0; this.held = hold ? this.held + dt : Math.max(0, this.held - dt * 0.7); const o = this.lungs; o.t -= dt; if (hold && this.held < 5.2 && !o.out) { o.t = Math.max(o.t, 0.25); o.pent = true; }
     if (o.t <= 0) { const soft = hold ? 7 : 0, k = this.eff; if (o.pent && !o.out) { o.pent = false; o.out = true; } const inh = !o.out; S.breath(inh, Math.max(0.05, k) - soft / 15, mask); o.out = inh; const a = mask ? (inh ? 1.25 - k * 0.62 : 1.5 - k * 0.8) : inh ? 1.2 - k * 0.5 : 1.45 - k * 0.6; o.t = (a + (inh ? 0.10 : 0.45 * (1 - k) + 0.08)) * U(0.9, 1.14); }
-    const M = this.mlungs, vis = mate.b.group.visible && Math.abs(mate.pos.z - L.z) < 9; M.t -= dt; if (vis && M.t <= 0) { M.out = !M.out; const k = this.meff, h = mate.b.boneWorld('head', this.v ||= mate.b.pos.clone()); S.breath(M.out, k * (still ? 0.5 : 1), mate.fit === 1, P(h.x, h.y - 0.05, h.z), 0.9); M.t = ((M.out ? 1.35 : 1.6) * (1 - k * 0.5) + (M.out ? 0.06 : 0.35 * (1 - k))) * U(0.9, 1.15); }
+    const M = this.mlungs, vis = mate.b.group.visible && Math.abs(mate.pos.z - L.z) < 9; M.t -= dt; if (vis && M.t <= 0) { M.out = !M.out; const k = this.meff, h = mate.b.boneWorld('head', this.v ||= mate.b.pos.clone()); S.breath(M.out, k * (still || this.hark ? 0.5 : 1), mate.fit === 1, P(h.x, h.y - 0.05, h.z), 0.9); M.t = ((M.out ? 1.35 : 1.6) * (1 - k * 0.5) + (M.out ? 0.06 : 0.35 * (1 - k))) * U(0.9, 1.15); }
   }
 
   // ---- the yellow duct. It breathes over everybody's head from the first room to the last; when something fills it, it stops
   ducts(dt, { below, hush, K, L, z }) {
-    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : 0, torn = below && K.duct.torn !== null; this.air += ((1 - full) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
+    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : this.hark ? 0.55 : 0, D = below ? K.duct : up, torn = typeof D.torn === 'number', zt = torn ? D.torn : 0; this.air += ((1 - full) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
     const zz = below ? Math.max(3, L.z) : Math.min(-1.6, L.z), y = below ? low(zz) : z < -50 ? low(zz + 60) : Math.min(2.7, ductUp(zz)), seam = Math.abs((((below ? zz : -zz - 0.3) + 1.2) % 2.4) - 1.2), a = this.air, l = -45 + 4 * Math.exp(-((seam / 0.45) ** 2)) + 20 * Math.log10(Math.max(0.003, a)) - (torn ? 9 : 0) - (this.ear * 4);
     S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(a > 0.02 ? l : -99, P(cx(zz) + 0.75, y, zz), { f: 900 + 500 * a + 300 * (1 - a) * (full ? 1 : 0), tau: 0.1 });
-    // where it is torn the whole mine blows out of it
-    S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(torn && hush > 0.5 ? -31 + 2.5 * Math.sin(g.time * 7.3) * Math.sin(g.time * 3.1) : -99, P(cx(45.5) + 0.75, 2.6, 45.5), { tau: 0.08 });
+    // where it is torn the whole mine blows out of it; upstairs there is less of it left
+    S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(torn && hush > 0.5 ? (below ? -31 : -37) + 2.5 * Math.sin(g.time * 7.3) * Math.sin(g.time * 3.1) - (this.hark ? 9 : 0) : -99, P(cx(zt) + 0.75, below ? 2.6 : 2.3, zt), { tau: 0.08 });
     S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set(-49 + 7 * Math.log10(0.05 + a), null, { tau: 0.5 });
   }
 
@@ -125,7 +146,7 @@ export class Around {
   // ---- everybody else: nobody in armour stands without a sound, and nobody at a desk does either
   others(dt, { quiet, Q, L, z, below, stage, mate }) {
     const { S, T } = this; if (!quiet && due(T, 'gear', dt, () => U(1.6, 6))) { const p = this.nearest(13, true); if (p) { S.put('gear', -36, p, { wet: -2, rate: U(0.85, 1.05) }); if (Math.random() < 0.35) S.step(P(p.x, p.y - 1.1, p.z), 1.0, false, false, p.z < 0 && p.z > -31.5, 'boot'); } }
-    if (!below) { const at = (k, n, l, next) => { const q = Q[k]; if (!q?.b.group.visible || q.still || Math.abs(q.pos.z - L.z) > 12 || !due(T, k, dt, next)) return; S.put(n[(Math.random() * n.length) | 0], l, P(q.pos.x, 1.0, q.pos.z), { wet: -3 }); }; at('woman1', ['lid', 'paper', 'cloth', 'shoe'], -37, () => U(3, 9)); at('man2', ['lid', 'paper', 'cloth'], -37, () => U(3.5, 10)); at('man1', ['table', 'table', 'cloth'], -37, () => U(1.8, 7)); at('holt', ['paper', 'cloth'], -41, () => U(5, 12)); if (z > -9) at('irena', ['cloth', 'paper'], -44, () => U(4, 9)); }
+    const s = this.g.story.supper, sup = this.sup = !!s && this.g.story.cp === 'mess'; if (!below) { if (sup && !(s.talk || s.cover || this.gap)) for (const k of ['man1', 'man2', 'woman1']) { const q = Q[k]; if (q?.act && q.b.group.visible && Math.abs(q.pos.z - L.z) < 14 && due(T, 'sp' + k, dt, () => U(1.6, 4.5))) { const h = q.b.boneWorld('handR', this.v ||= q.b.pos.clone()); S.put('spoon', -35, P(h.x, h.y, h.z), { wet: -2 }); } } const at = (k, n, l, next) => { const q = Q[k]; if (!q?.b.group.visible || q.still || Math.abs(q.pos.z - L.z) > 12 || !due(T, k, dt, next)) return; S.put(n[(Math.random() * n.length) | 0], l, P(q.pos.x, 1.0, q.pos.z), { wet: -3 }); }; at('woman1', ['lid', 'paper', 'cloth', 'shoe'], -37, () => U(3, 9)); at('man2', ['lid', 'paper', 'cloth'], -37, () => U(3.5, 10)); at('man1', this.sup ? ['spoon', 'lid', 'cloth'] : ['table', 'table', 'cloth'], -37, () => U(1.8, 7)); at('holt', ['paper', 'cloth'], -41, () => U(5, 12)); if (z > -9) at('irena', ['cloth', 'paper'], -44, () => U(4, 9)); }
     // he writes the number down
     if (mate.writeT > 0.15 && mate.write > 0.6 && due(T, 'pen', dt, () => U(0.10, 0.30))) { const h = mate.b.boneWorld('handR', this.v ||= mate.b.pos.clone()); S.put('pen', -38, P(h.x, h.y, h.z), { wet: -6 }); }
     void stage;

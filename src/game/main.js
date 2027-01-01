@@ -10,7 +10,7 @@ import { lampU } from './render/lamps.js';
 import { skinMaterial, TABLES } from './render/skin.js';
 import { Stage } from './world/stage.js';
 import { Geo, MAT } from './world/geo.js';
-import { cx, CELLS } from './mine/drift.js';
+import { cx } from './mine/drift.js';
 import { loadGeometry } from './assets.js';
 import { loadCloth } from './render/fold.js';
 import { addHair, layers } from './render/hair.js';
