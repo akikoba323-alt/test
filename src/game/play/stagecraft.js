@@ -9,7 +9,7 @@ export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) /
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const K = Math.PI, at = (z, off = 0, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 // a hand on a thing that is somewhere in the world. X, Y: see people.js, in the body's own left, up and forward
-export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); };
+export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); b.hand[s].free = 0; };
 // somebody who comes along behind the player, along the way he went
 export function tail(st, p, gap = 1.1) {
   const T = [], h = st.g.hero; let wait = 0; const o = { on: true, gap }; return Object.assign(o, { step(dt) {
