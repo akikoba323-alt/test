@@ -24,16 +24,21 @@ export const TABLES = {
 
 const EYE_W = { c: lin(205, 196, 186), r: 0.08, k: 8 };
 Object.assign(TABLES, {
-  nagi: [{ c: lin(196, 152, 126), r: 0.5, k: 7 }, { c: lin(196, 202, 206), r: 0.82, k: 1 }, { c: lin(44, 48, 56), r: 0.88, k: 1 }, { c: lin(28, 25, 23), r: 0.42, k: 2 }, { c: lin(26, 22, 20), r: 0.5, k: 4 }, { c: lin(40, 78, 96), r: 0.7, k: 1 }, { c: lin(150, 152, 150), r: 0.3, k: 0 }, EYE_W],
-  rou: [{ c: lin(184, 138, 110), r: 0.52, k: 7 }, { c: lin(150, 164, 178), r: 0.84, k: 1 }, { c: lin(74, 66, 54), r: 0.9, k: 1 }, { c: lin(40, 30, 24), r: 0.45, k: 2 }, { c: lin(74, 71, 68), r: 0.55, k: 4 }, { c: lin(66, 58, 48), r: 0.95, k: 1 }, { c: lin(150, 146, 136), r: 0.32, k: 0 }, EYE_W],
-  mina: [{ c: lin(214, 170, 146), r: 0.48, k: 7 }, { c: lin(214, 208, 196), r: 0.8, k: 1 }, { c: lin(52, 50, 58), r: 0.88, k: 1 }, { c: lin(30, 26, 26), r: 0.4, k: 2 }, { c: lin(44, 30, 24), r: 0.45, k: 4 }, { c: lin(120, 92, 74), r: 0.95, k: 1 }, { c: lin(160, 158, 150), r: 0.3, k: 0 }, EYE_W],
-  boss: [{ c: lin(190, 146, 120), r: 0.5, k: 7 }, { c: lin(204, 206, 208), r: 0.8, k: 1 }, { c: lin(46, 48, 52), r: 0.86, k: 1 }, { c: lin(60, 26, 28), r: 0.5, k: 1 }, { c: lin(54, 52, 50), r: 0.55, k: 4 }, { c: lin(50, 52, 57), r: 0.88, k: 1 }, { c: lin(206, 208, 210), r: 0.6, k: 1 }, EYE_W],
+  nagi: [{ c: lin(198, 156, 130), r: 0.5, k: 7 }, { c: lin(96, 116, 128), r: 0.86, k: 9 }, { c: lin(58, 64, 72), r: 0.88, k: 1 }, { c: lin(34, 32, 31), r: 0.45, k: 2 }, { c: lin(26, 23, 21), r: 0.5, k: 4 }, { c: lin(38, 52, 70), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
+  rou: [{ c: lin(186, 142, 115), r: 0.5, k: 7 }, { c: lin(92, 110, 120), r: 0.86, k: 9 }, { c: lin(56, 61, 68), r: 0.88, k: 1 }, { c: lin(40, 34, 29), r: 0.45, k: 2 }, { c: lin(92, 90, 87), r: 0.5, k: 4 }, { c: lin(36, 49, 65), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
+  mina: [{ c: lin(214, 172, 148), r: 0.5, k: 7 }, { c: lin(102, 122, 134), r: 0.86, k: 9 }, { c: lin(54, 58, 68), r: 0.88, k: 1 }, { c: lin(36, 33, 33), r: 0.45, k: 2 }, { c: lin(44, 31, 25), r: 0.5, k: 4 }, { c: lin(40, 55, 73), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
+  boss: [{ c: lin(192, 148, 122), r: 0.5, k: 7 }, { c: lin(94, 113, 124), r: 0.86, k: 9 }, { c: lin(50, 53, 58), r: 0.88, k: 1 }, { c: lin(30, 28, 27), r: 0.45, k: 2 }, { c: lin(66, 64, 62), r: 0.5, k: 4 }, { c: lin(74, 34, 38), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
 });
 export const COLOR_FN = /* glsl */ `
 float n3v(vec3 p) { return texture(tNoise, p).r; }
 vec4 n4v(vec3 p) { return texture(tNoise, p); }
 `;
 
+const prints = {};
+export function print(text) { // lettering sewn or sprayed on a back
+  if (prints[text]) return prints[text]; const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'); g.clearRect(0, 0, 1024, 256); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 218px "Noto Sans JP","Hiragino Sans","Yu Gothic","Noto Sans CJK JP","IPAGothic",sans-serif'; g.fillText(text, 512, 136, 1000);
+  const t = prints[text] = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
 export function skinMaterial(table, noise, opts = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0 });
   const u = {
@@ -42,7 +47,7 @@ export function skinMaterial(table, noise, opts = {}) {
     tNoise: { value: noise },
     uEmit: { value: new THREE.Color(...(opts.emit || [0, 0, 0])) },
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
-    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
+    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, tPrint: { value: print(opts.print || '東和倉庫') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
   m.userData.u = u;
   m.customProgramCacheKey = () => 'game-skin' + (opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
@@ -56,7 +61,7 @@ vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
-uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat; uniform vec4 uTear; uniform float uCivil; uniform vec3 uGaze;   // gaze x, y, eyelid opening
+uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat; uniform vec4 uTear; uniform float uCivil; uniform sampler2D tPrint; uniform vec3 uGaze;   // gaze x, y, eyelid opening
 float gRgh, gSSS, gAO;
 ${COLOR_FN}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
@@ -72,12 +77,12 @@ float gH;
 {
   vec3 bp = vBind.xyz;
   float w[8] = float[8](vMA.x, vMA.y, vMA.z, vMA.w, vMB.x, vMB.y, vMB.z, vMB.w);
-  vec3 alb = vec3(0.0); float rg = 0.0, woven = 0.0, rubber = 0.0, skin = 0.0, hair = 0.0, flesh = 0.0, film = 0.0, live = 0.0, eye = 0.0;
+  vec3 alb = vec3(0.0); float rg = 0.0, woven = 0.0, rubber = 0.0, skin = 0.0, hair = 0.0, flesh = 0.0, film = 0.0, live = 0.0, eye = 0.0, coat = 0.0;
   for (int i = 0; i < 8; i++) {
     float a = w[i]; if (a < 0.004) continue;
     alb += a * uTabA[i].rgb; rg += a * uTabA[i].a;
     float k = uTabK[i];
-    woven += a * float(k == 1.0); rubber += a * float(k == 2.0); skin += a * float(k == 3.0); hair += a * float(k == 4.0); flesh += a * float(k == 5.0); film += a * float(k == 6.0); live += a * float(k == 7.0); eye += a * float(k == 8.0);
+    woven += a * float(k == 1.0); rubber += a * float(k == 2.0); skin += a * float(k == 3.0); hair += a * float(k == 4.0); flesh += a * float(k == 5.0); film += a * float(k == 6.0); live += a * float(k == 7.0); eye += a * float(k == 8.0); coat += a * float(k == 9.0);
   }
   vec4 nA = n4v(bp * 2.3), nB = n4v(bp * 9.0 + 0.31), nC = n4v(bp * 31.0 + 0.7);
   float px = length(fwidth(bp));                 // detail fades out before it can shimmer
@@ -104,6 +109,13 @@ float gH;
       float ir = 1.0 - smoothstep(0.43, 0.47, r), pu = 1.0 - smoothstep(0.17, 0.20, r), an = atan(g.y, g.x); vec3 iris = mix(vec3(0.035, 0.018, 0.010), vec3(0.11, 0.055, 0.028), smoothstep(0.18, 0.4, r) * (0.55 + 0.45 * sin(an * 31.0 + nC.r * 6.0))); iris *= 1.0 - smoothstep(0.38, 0.46, r) * 0.7;
       alb = mix(vec3(0.62, 0.57, 0.53) * (1.0 - 0.35 * smoothstep(0.5, 1.0, abs(e.x))), iris, ir); alb = mix(alb, vec3(0.004), pu); alb *= 0.55 + 0.45 * smoothstep(0.46, 0.05, e.y); rg = 0.07; live = 0.0;
     }
+  }
+  if (coat > 0.01) { // work coat: twill, seams with their stitching, company print
+    gH += coat * fine * (sin((bp.x + bp.y) * 2100.0 + bp.z * 900.0) * 0.00020 + nC.g * 0.0006); float ax = abs(bp.x), back = step(bp.z, -0.02);
+    float s1 = abs(bp.y - (1.405 + ax * ax * 1.2)), s2 = abs(ax - (0.118 + (bp.y - 1.1) * 0.05)); float sd = min(mix(1.0, s1, back * step(ax, 0.19)), mix(1.0, s2, back * step(1.0, bp.y) * step(bp.y, 1.405))); sd = min(sd, abs(bp.y - 0.979)); float w1 = max(px, 0.0006);
+    gH -= coat * (1.0 - smoothstep(0.0009, 0.0026, sd)) * 0.0016 * mid; float st = (1.0 - smoothstep(0.0, w1, abs(sd - 0.0045) - 0.0004)) * step(0.35, fract((ax * 1.0 + bp.y) * 260.0)) * fine; alb = mix(alb, alb * 1.5, coat * st * 0.7); alb *= 1.0 - coat * (1.0 - smoothstep(0.0, 0.0022 + px, sd)) * 0.35;
+    alb = mix(alb, alb * 1.18, coat * smoothstep(0.55, 0.9, vBind.w) * smoothstep(0.5, 0.75, nB.r) * 0.5);
+    vec2 pu = vec2(0.5 - bp.x / 0.27, (bp.y - 1.318) / 0.0675); if (back > 0.5 && pu.x > 0.0 && pu.x < 1.0 && pu.y > 0.0 && pu.y < 1.0) { float ink = texture2D(tPrint, pu).a * smoothstep(0.25, 0.5, nC.r + 0.25); alb = mix(alb, vec3(0.66, 0.66, 0.62), ink * coat * 0.9); }
   }
   // grime settles low, in cavities and where noise says so
   float cav = 1.0 - clamp(vBind.w, 0.0, 1.0);

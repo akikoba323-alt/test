@@ -2,7 +2,7 @@
 // the heap at the breach rising. level 0 = held fire, 1 = everything.
 import * as THREE from 'three';
 import { lampU, PIT } from '../render/lamps.js';
-import { TER, UP, POOL } from '../world/hall.js';
+import { LOW as TER, HIGH as UP, PITW as POOL } from '../mine/salt.js';
 import { smooth, damp, sat } from '../actor/ik.js';
 
 const R = Math.random, a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), s1 = new THREE.Vector3();

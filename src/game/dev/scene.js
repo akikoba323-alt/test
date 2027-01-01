@@ -15,7 +15,7 @@ export async function scene(canvas, q) {
   const post = new Post(r, Q); post.size(W, H); const cam = new THREE.PerspectiveCamera(50, W / H, 0.08, 320);
   window.__st = st; const bt = new Battle(sc, st, { blood() {} });
   window.__view = (a, b, c, d, e, f, fov = 50, open = 1, ct = -1, haze = 0.17, war = 0) => { bt.want = war; bt.flameT = war; bt.surgeT = war; if (war) lampU.uAlarm.value = 1;
-    st.lv.door.position.x = -3.3 * open; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(a, b, c); cam.lookAt(d, e, f); cam.updateMatrixWorld();
+    if (st.lv.door) st.lv.door.position.x = -3.3 * open; lampU.uDeckI.value = 0; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(a, b, c); cam.lookAt(d, e, f); cam.updateMatrixWorld();
     if (ct >= 0) { st.startCrane(); while (st.craneT < ct) st.update(1 / 30, cam); }
     for (let i = 0; i < (war ? 90 : 50); i++) { st.sounds.push({ x: a, z: c, r: 14, k: 1 }); st.update(1 / 30, cam); bt.update(1 / 30, cam, H); lampU.uTime.value += 1 / 30; }
     st.dead.cull(cam, true); st.troops.cull(cam, true); r.info.reset();

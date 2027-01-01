@@ -1,7 +1,7 @@
 // Everything that lives in the hall besides the main characters: the stored thousands, the garrison
 // on the road and gallery, searchlights, the truck column, the crane and tonight's delivery.
 import * as THREE from 'three';
-import { buildLevel, pile, LEN } from './level.js';
+import { buildLevel, pile, LEN } from '../mine/level.js';
 import { Horde, bakeClips } from './horde.js';
 import { DEAD_CLIPS, TROOP_CLIPS, rifleForHorde, withRifle } from '../actor/moves.js';
 import { loadGeometry } from '../assets.js';
