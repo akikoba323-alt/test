@@ -7,13 +7,21 @@ const COLS = 4, ROWS = 2, N = COLS * ROWS, FOV = 140;
 export class KeyLights {
   constructor(renderer, lamps, size = 1024) {
     this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
-    this.rt = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rt.scissorTest = true; lampU.tKey.value = d; lampU.uKTex.value = 1 / size;
+    this.rt = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rt.scissorTest = true; { const e = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); this.rs = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: e, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rs.scissorTest = true; } lampU.tKey.value = d; lampU.uKTex.value = 1 / size;
     this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.actors = []; this.extra = []; this.skin = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
-    this.lamps = lamps.map((l) => { const c = new THREE.PerspectiveCamera(FOV, 1, 0.16, l.range), p = new THREE.Vector3(...l.p), a = new THREE.Vector3(...l.d); p.y -= 0.03; c.position.copy(p); c.up.set(Math.abs(a.y) > 0.95 ? 1 : 0, Math.abs(a.y) > 0.95 ? 0 : 1, 0); c.lookAt(p.clone().add(a)); c.updateMatrixWorld(); return { l, p, c, slot: -1, lum: l.c[0] * 0.3 + l.c[1] * 0.6 + l.c[2] * 0.1, m: new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse) }; });
+    this.lamps = lamps.map((l) => { const c = new THREE.PerspectiveCamera(FOV, 1, 0.16, l.range), p = new THREE.Vector3(...l.p), a = new THREE.Vector3(...l.d); p.y -= 0.03; c.position.copy(p); c.up.set(Math.abs(a.y) > 0.95 ? 1 : 0, Math.abs(a.y) > 0.95 ? 0 : 1, 0); c.lookAt(p.clone().add(a)); c.updateMatrixWorld(); return { l, p, c, slot: -1, kept: -1, lum: l.c[0] * 0.3 + l.c[1] * 0.6 + l.c[2] * 0.1, m: new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse) }; });
     this.slots = new Array(N).fill(null);
   }
   // root: set pieces drawn with the set material; crowds: Horde instances
-  cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat) this.solid.push(o); }); this.crowd = crowds; }
+  cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat) this.solid.push(o); }); this.crowd = crowds; this.still = this.solid.map((o) => ({ o, s: this.sign(o) })); this.moving = []; }
+  // where a piece stands and whether it is there at all; a piece that ever changes stops being part of the still set
+  sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14]]; }
+  sift() { let hit = false; for (let i = this.still.length - 1; i >= 0; i--) { const q = this.still[i], n = this.sign(q.o); if (n.some((v, k) => Math.abs(v - q.s[k]) > 1e-5)) { this.moving.push(q.o); this.still.splice(i, 1); hit = true; } } if (hit) for (const k of this.lamps) k.kept = -1; }
+  put(rt, x, y) { rt.viewport.set(x, y, this.size, this.size); rt.scissor.set(x, y, this.size, this.size); this.r.setRenderTarget(rt); }
+  proxy(a) { // the coarse caster that wears the same skeleton
+    let p = a.userData.shade; if (p === undefined) { const t = a.geometry.userData.shade; p = null; if (t) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(k, a.geometry.attributes[k]); g.setIndex(new THREE.BufferAttribute(t, 1)); p = new THREE.SkinnedMesh(g, this.skin); p.skeleton = a.skeleton; p.bindMatrix.copy(a.bindMatrix); p.bindMatrixInverse.copy(a.bindMatrixInverse); p.frustumCulled = false; p.matrixAutoUpdate = false; } a.userData.shade = p; }
+    if (p) { p.matrixWorld.copy(a.matrixWorld); return p; } return a;
+  }
   pick(cam) {
     const e = cam.matrixWorld.elements, P = cam.position, all = this.lamps.map((k) => { const dx = k.p.x - P.x, dy = k.p.y - P.y, dz = k.p.z - P.z, d = Math.hypot(dx, dy, dz), f = -(dx * e[8] + dy * e[9] + dz * e[10]); return [d + ((k.p.z > 0) !== (P.z > 0.2) ? 400 : 0) + (f < -k.l.range * 0.8 ? 40 : 0) - Math.min(4, k.lum), k, d]; }).sort((a, b) => a[0] - b[0]).slice(0, N), want = new Set(all.map((a) => a[1]));
     const fresh = []; this.slots.forEach((k, i) => { if (k && !want.has(k)) { k.slot = -1; this.slots[i] = null; } }); for (const [, k] of all) if (k.slot < 0) { const i = this.slots.indexOf(null); this.slots[i] = k; k.slot = i; fresh.push(k); }
@@ -21,13 +29,17 @@ export class KeyLights {
     return [fresh, all.map((a) => a[1])];
   }
   draw(k) {
-    const { r, rt, size } = this, x = (k.slot % COLS) * size, y = Math.floor(k.slot / COLS) * size; rt.viewport.set(x, y, size, size); rt.scissor.set(x, y, size, size); r.setRenderTarget(rt); r.clear(true, true, false);
-    const S = this.scene, keep = this.solid.map((o) => o.parent); S.children.length = 0; for (const o of this.solid) S.children.push(o); for (const o of this.extra) S.children.push(o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; S.children.length = 0; void keep;
-    { S.children.length = 0; for (const a of this.actors) { let v = a.visible || a.userData.ghost; for (let o = a.parent; o; o = o.parent) if (!o.visible) v = false; if (v && a.skeleton.bones[0].position.distanceTo(k.p) < k.l.range) S.children.push(a); } if (S.children.length) { S.overrideMaterial = this.skin; r.render(S, k.c); S.overrideMaterial = null; } S.children.length = 0; }
+    const { r, rt, rs, size } = this, x = (k.slot % COLS) * size, y = Math.floor(k.slot / COLS) * size, S = this.scene, gl = r.getContext();
+    // the set does not move, so its depth is drawn once per lamp and copied
+    if (k.kept !== k.slot) { this.put(rs, x, y); r.clear(true, true, false); S.children.length = 0; for (const q of this.still) if (q.s[0]) S.children.push(q.o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; for (const q of this.lamps) if (q !== k && q.kept === k.slot) q.kept = -1; k.kept = k.slot; }
+    this.put(rt, x, y); const F = (t) => r.properties.get(t).__webglFramebuffer; r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, F(rs)); r.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F(rt)); gl.blitFramebuffer(x, y, x + size, y + size, x, y, x + size, y + size, gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.FRAMEBUFFER, F(rt));
+    S.children.length = 0; for (const o of this.moving) if (this.sign(o)[0]) S.children.push(o); for (const o of this.extra) S.children.push(o); if (S.children.length) { S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; }
+    { S.children.length = 0; for (const a of this.actors) { let v = a.visible || a.userData.ghost; for (let o = a.parent; o; o = o.parent) if (!o.visible) v = false; if (v && a.skeleton.bones[0].position.distanceTo(k.p) < k.l.range) S.children.push(this.proxy(a)); } if (S.children.length) { S.overrideMaterial = this.skin; r.render(S, k.c); S.overrideMaterial = null; } S.children.length = 0; }
     for (const h of this.crowd) { h.depth(true); S.children.push(h.group); } if (this.crowd.length) r.render(S, k.c); for (const h of this.crowd) h.depth(false); S.children.length = 0;
   }
   update(cam, every = false) {
-    const [fresh, near] = this.pick(cam), r = this.r, t = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; const todo = new Set(every ? near : fresh); if (!every) { todo.add(near[0]); todo.add(near[1 + (this.turn++ % Math.min(3, near.length - 1))]); }
+    this.sift();
+    const [fresh, near] = this.pick(cam), r = this.r, t = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; const todo = new Set(every ? near : fresh); if (!every) { const n = near.length, t = this.turn++; todo.add(near[0]); todo.add(near[1 + t % Math.min(3, n - 1)]); if (n > 4) todo.add(near[4 + t % (n - 4)]); }
     for (const k of todo) if (k) this.draw(k); r.autoClear = ac; r.setRenderTarget(t);
   }
 }

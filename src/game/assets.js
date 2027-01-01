@@ -30,8 +30,8 @@ export async function loadGeometry(name) {
   g.setAttribute('aMatA', new THREE.InterleavedBufferAttribute(u8, 4, 20, true));
   g.setAttribute('aMatB', new THREE.InterleavedBufferAttribute(u8, 4, 24, true));
   g.setAttribute('aEx', new THREE.InterleavedBufferAttribute(u8, 4, 28, true));
-  const ib = buf.slice(base + n * S);
-  g.setIndex(new THREE.BufferAttribute(is === 4 ? new Uint32Array(ib) : new Uint16Array(ib), 1));
+  const e0 = base + n * S, e1 = e0 + ni * is, T = is === 4 ? Uint32Array : Uint16Array, e2 = e1 + (4 - (ni * is) % 4) % 4;
+  g.setIndex(new THREE.BufferAttribute(new T(buf.slice(e0, e1)), 1)); if (e2 + 4 <= buf.byteLength) g.userData.shade = new T(buf.slice(e2 + 4, e2 + 4 + dv.getUint32(e2, true) * is));
   g.computeBoundingSphere();
   return g;
 }

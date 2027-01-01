@@ -107,11 +107,12 @@ export class Horde {
     this.lods = lods.map((l) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = l.geo.index; for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatA', 'aMatB', 'aEx', 'aAO']) g.setAttribute(k, l.geo.attributes[k]);
       const at = ['iA', 'iB', 'iC'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(l.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; });
-      g.instanceCount = 0; const m = new THREE.Mesh(g, material(tex, table, l.frag, o)); m.frustumCulled = false; this.group.add(m); m.userData.lit = m.material; const dm = m.userData.dark = material(tex, table, true, o); dm.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }'; dm.colorWrite = false; dm.side = THREE.DoubleSide; dm.polygonOffset = true; dm.polygonOffsetFactor = 1.6; dm.polygonOffsetUnits = 3;
-      return { ...l, g, at, m, c: 0 };
+      g.instanceCount = 0; const m = new THREE.Mesh(g, material(tex, table, l.frag, o)); m.frustumCulled = false; this.group.add(m); const dm = material(tex, table, true, o); dm.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }'; dm.colorWrite = false; dm.side = THREE.DoubleSide; dm.polygonOffset = true; dm.polygonOffsetFactor = 1.6; dm.polygonOffsetUnits = 3;
+      const gs = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) gs.setAttribute(k, g.attributes[k]); gs.index = l.geo.userData.shade ? new THREE.BufferAttribute(l.geo.userData.shade, 1) : l.geo.index; gs.instanceCount = 0; const sm = new THREE.Mesh(gs, dm); sm.frustumCulled = false; sm.visible = false; this.group.add(sm); m.userData.shade = false; sm.userData.shade = true;
+      return { ...l, g, gs, at, m, c: 0 };
     });
   }
-  depth(on) { for (const m of this.group.children) m.material = on ? m.userData.dark : m.userData.lit; }
+  depth(on) { for (const m of this.group.children) m.visible = m.userData.shade === on; }
   set(i, x, y, z, yaw, clip, phase, scale, seed) { this.A.set([x, y, z, yaw], i * 4); this.B.set([clip, phase, scale, seed], i * 4); this.C.set([o2(this.o.react, seed), 0, 0, 0], i * 4); this.yawT[i] = this.home[i] = yaw; }
   // sounds: [{x, z, r, k}] loudness sources this moment
   hear(sounds, dt) {
@@ -143,7 +144,7 @@ export class Horde {
       for (let j = 0; j < 4; j++) { l.at[0].array[l.c * 4 + j] = A[o + j]; l.at[1].array[l.c * 4 + j] = this.B[o + j]; l.at[2].array[l.c * 4 + j] = this.C[o + j]; }
       l.c++;
     }
-    for (const l of L) { l.g.instanceCount = l.c; for (const a of l.at) { a.clearUpdateRanges(); a.addUpdateRange(0, l.c * 4); a.needsUpdate = true; } }
+    for (const l of L) { l.g.instanceCount = l.gs.instanceCount = l.c; for (const a of l.at) { a.clearUpdateRanges(); a.addUpdateRange(0, l.c * 4); a.needsUpdate = true; } }
   }
 }
 const CAMO = `float vh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }

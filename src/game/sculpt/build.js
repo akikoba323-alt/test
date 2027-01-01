@@ -141,11 +141,11 @@ export function buildMesh(def, rig, lod = 0) {
 }
 
 // Pack a mesh: int16 positions, int8 normals, uint8 skin/material data, 16/32-bit indices.
-export function packMesh(m) {
+export function packMesh(m, sidx) {
   const n = m.nV, S = 32;
   const big = n > 65535;
   const ib = m.idx.length * (big ? 4 : 2);
-  const buf = new ArrayBuffer(16 + n * S + ib);
+  const pad = (4 - ib % 4) % 4, buf = new ArrayBuffer(16 + n * S + ib + (sidx ? pad + 4 + sidx.length * (big ? 4 : 2) : 0));
   const dv = new DataView(buf);
   dv.setUint32(0, n, true); dv.setUint32(4, m.idx.length, true); dv.setUint32(8, big ? 4 : 2, true); dv.setFloat32(12, 2.4 / 32767, true);
   const c8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127))), u8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -159,5 +159,6 @@ export function packMesh(m) {
     o += S;
   }
   for (const i of m.idx) { if (big) dv.setUint32(o, i, true); else dv.setUint16(o, i, true); o += big ? 4 : 2; }
+  if (sidx) { o += pad; dv.setUint32(o, sidx.length, true); o += 4; for (const i of sidx) { if (big) dv.setUint32(o, i, true); else dv.setUint16(o, i, true); o += big ? 4 : 2; } }   // the same vertices, far fewer triangles: what casts the shadow
   return new Uint8Array(buf);
 }

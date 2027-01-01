@@ -120,5 +120,5 @@ export function withRifle(geo, r) {
   const mk = (name, s, fill) => { const o = new Float32Array((n0 + k) * s), at = geo.attributes[name]; for (let i = 0; i < n0; i++) for (let c2 = 0; c2 < s; c2++) o[i * s + c2] = get(at, i, c2); for (let i = 0; i < k; i++) fill(o, (n0 + i) * s, i); g.setAttribute(name, new THREE.BufferAttribute(o, s)); };
   mk('position', 3, (o, j, i) => o.set(r.p.slice(i * 3, i * 3 + 3), j)); mk('normal', 3, (o, j, i) => o.set(r.nn.slice(i * 3, i * 3 + 3), j)); mk('skinIndex', 4, (o, j) => o.set([r.bone, r.bone, 0, 0], j)); mk('skinWeight', 4, (o, j) => o.set([1, 0, 0, 0], j));
   mk('aMatA', 4, () => {}); mk('aMatB', 4, (o, j) => o.set([0, 0, 1, 0], j)); mk('aEx', 4, () => {}); mk('aAO', 1, (o, j) => { o[j] = 0.9; });
-  g.setIndex([...geo.index.array, ...r.id.map((i) => i + n0)]); return g;
+  const far = r.id.map((i) => i + n0); g.setIndex([...geo.index.array, ...far]); if (geo.userData.shade) g.userData.shade = new Uint32Array([...geo.userData.shade, ...far]); return g;
 }
