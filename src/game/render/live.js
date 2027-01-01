@@ -10,7 +10,7 @@ ${FOLD_GLSL}
 ${HAND_GLSL}
 ${CUT_GLSL}
 struct Live { vec3 c; float r; float h; float sss; float eye; vec2 g; };
-float gOcc = 1.0, gFine = 0.0;   // light kept out by what lies over a point: lids, lips; 1: teeth and eyes, which know their own shade
+float gOcc = 1.0, gFine = 0.0, gFuzz = 0.0;   // light kept out by what lies over a point: lids, lips; 1: teeth and eyes, which know their own shade
 float l1(float x, float c, float w) { return 1.0 - smoothstep(0.0, w, abs(x - c)); }
 // w0 skin, suit, rubber, tape | w1 hair, helmet, gear, eye ; ex: lamp, dirt, blood, filter
 Live live(vec3 bp, vec4 w0, vec4 w1, vec4 ex, float ao, vec3 bn, float px, vec3 dx, vec3 dy) {
@@ -46,7 +46,8 @@ Live live(vec3 bp, vec4 w0, vec4 w1, vec4 ex, float ao, vec3 bn, float px, vec3 
     float zip = l1(bp.x, 0.018, 0.0012 + px) * step(0.04, bp.z) * step(0.86, bp.y) * step(bp.y, 1.47); s *= 1.0 - zip * 0.5; o.h -= w0.y * zip * 0.0009; float sn = length(vec2(bp.x - 0.030, (fract(bp.y * 8.2) - 0.5) / 8.2)); float snp = (1.0 - smoothstep(0.0055, 0.0055 + px, sn)) * step(0.04, bp.z) * step(0.88, bp.y) * step(bp.y, 1.45); s = mix(s, vec3(0.19, 0.19, 0.18), snp); rr = mix(rr, 0.32, snp); o.h += w0.y * snp * 0.0012;
     // reflecting bands: chest and back, upper arms, below the knees
     float bt = l1(bp.y, 1.235 + bn.z * 0.004, 0.0255) * side, ba = l1(ta, 0.56, 0.085) * step(0.24, ax) * step(1.0, bp.y), bl = l1(bp.y, 0.405, 0.0250) * step(bp.y, 0.6), b = smoothstep(0.0, 0.08, max(bt, max(ba, bl))); float ed = smoothstep(0.0, 0.10, max(bt, max(ba, bl))) * (1.0 - smoothstep(0.10, 0.22, max(bt, max(ba, bl))));
-    float gone = smoothstep(0.58, 0.72, n34 * 0.55 + n90 * 0.25 + n13 * 0.3 + old * 0.05); vec3 rf = vec3(0.36, 0.37, 0.36) * (0.8 + 0.3 * fl); float hx = near * 0.06 * step(0.5, fract(bp.y * 330.0 + floor(bp.x * 330.0) * 0.5)); s = mix(s, mix(rf + hx, s * 1.2, gone), b * 0.94); rr = mix(rr, 0.36, b * (1.0 - gone)); o.h += w0.y * (b * 0.0009 - ed * 0.0006) * near;
+    // worn: rubbed along the edges, cracked across where the cloth bends, never gone in clouds, or the band would no longer be one
+    float crk = smoothstep(0.60, 0.72, vn3(bp * vec3(150.0, 620.0, 150.0) + sd) * 0.55 + n34 * 0.55), gone = clamp(smoothstep(0.70, 0.82, n34 * 0.50 + n90 * 0.35 + n13 * 0.25 + ed * 0.05) + crk * 0.38 * near, 0.0, 1.0); vec3 rf = vec3(0.195, 0.202, 0.196) * (0.72 + 0.28 * fl) * (0.80 + 0.36 * n13); float hx = near * 0.06 * step(0.5, fract(bp.y * 330.0 + floor(bp.x * 330.0) * 0.5)); s = mix(s, mix(rf + hx, s * 1.2, gone), b * 0.94); rr = mix(rr, 0.58, b * (1.0 - gone)); o.h += w0.y * (b * 0.0009 - ed * 0.0006) * near; s *= 1.0 - 0.45 * ed;   /* sewn down on both sides */
     // salt: white where he has knelt, leaned and sweated
     float salt = smoothstep(0.52, 0.82, n13 * 0.45 + n34 * 0.25 + n5 * 0.2 + bell(bp.y, 0.52, 0.10) * smoothstep(0.02, 0.09, bp.z) * 0.42 + smoothstep(0.75, 0.05, bp.y) * 0.34 + step(0.30, ax) * smoothstep(-0.01, -0.05, bp.z) * 0.10 + bell(bp.y, 0.93, 0.07) * smoothstep(-0.03, -0.11, bp.z) * 0.20); s = mix(s, vec3(0.34, 0.325, 0.29), salt * 0.55); rr = mix(rr, 0.92, salt); s = mix(s, vec3(0.040, 0.034, 0.026), clamp((1.0 - ao) * 0.9 + ex.y * 0.3 * n34, 0.0, 0.7));
     // his number, sprayed on with a stencil
@@ -59,7 +60,7 @@ ${SLEEVE_GLSL}    c += s * w0.y; r += rr * w0.y; o.h += w0.y * ((1.0 - crack) * 
   if (w1.y * SUITW > 0.004) { float sc = smoothstep(0.93, 0.985, vn3(bp * vec3(36.0, 190.0, 36.0) + sd)) + smoothstep(0.94, 0.99, vn3(bp * vec3(190.0, 40.0, 60.0) + sd)), di = smoothstep(0.48, 0.80, n13 * 0.5 + n34 * 0.3 + (1.0 - ao) * 0.8); vec3 s = uHat * (0.88 + 0.2 * n13); s = mix(s, uHat * 0.45 + 0.10, clamp(sc, 0.0, 1.0) * near * 0.7); s = mix(s, vec3(0.11, 0.098, 0.078), di * 0.62); o.h -= w1.y * clamp(sc, 0.0, 1.0) * 0.00016 * near; c += s * w1.y; r += mix(0.34, 0.74, max(di, clamp(sc, 0.0, 1.0))) * w1.y; }
   if (w1.z > 0.004) { vec3 s = vec3(0.052, 0.054, 0.056) * (0.7 + 0.6 * kl); float wear = smoothstep(0.90, 1.0, ao) * smoothstep(0.40, 0.65, n34); s = mix(s, vec3(0.22, 0.215, 0.20), wear * 0.6); c += s * w1.z; r += mix(0.42, 0.55, wear) * w1.z; }
   // ---- what the cloth does by itself
-  { float cw = CLOTHW; if (cw > 0.02) { vec3 fo = folds(bp, COATW); o.g = fo.xy * cw * 1.15; c *= mix(1.0, clamp(1.0 + min(fo.z, 0.0) * 150.0 + max(fo.z, 0.0) * 35.0, 0.45, 1.15), cw); r -= max(fo.z, 0.0) * 24.0 * cw * SUITW; } }
+  { float cw = CLOTHW; if (cw > 0.02) { vec3 fo = folds(bp, COATW); o.g = fo.xy * cw * 1.15; c *= mix(1.0, clamp(1.0 + min(fo.z, 0.0) * 150.0 + max(fo.z, 0.0) * 35.0, 0.45, 1.15) * (1.0 - clamp(gCrease * 1.5, -0.20, 0.55)), cw); gFuzz = cw * mix(0.45, 1.0, 1.0 - SUITW);   /* dirt and shade gather at the bottom of a crease, its ridge is rubbed */ r -= max(fo.z, 0.0) * 24.0 * cw * SUITW; } }
   // ---- skin
   float sk = w0.x + w1.x; if (sk > 0.004) {
     vec3 e = vec3(abs(q.x) - 0.0312, q.y - 0.0835, q.z - 0.0618); float fr = step(0.02, q.z), ds = length(e * vec3(1.0, 1.25, 0.7)), le = length(e);
