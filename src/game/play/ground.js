@@ -33,7 +33,7 @@ export class Ground {
     for (let it = 0; it < 3; it++) {
       for (const [x, z, hx, hz, yaw] of this.solids(p.z)) if (hx > 0 && Math.abs(p.z - z) < 7) this.box(p, r, x, z, hx, hz, yaw, put);
       if (p.z < 0) { const a = yawAt(p.z), d = p.x - cx(p.z), lim = halfW(p.z) - 0.34 - r; if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -lim) put(Math.cos(a), -Math.sin(a), -lim - d); if (p.z > -1.8) put(0, -1, p.z + 1.8); if (this.shut && p.z > AIR) { const q = UP + 2.86; if (p.z < q && p.z > UP + 2.5 - r) put(0, -1, p.z - UP - 2.5 + r); else if (p.z >= q && p.z < q + 0.16 + r) put(0, 1, q + 0.16 + r - p.z); } if (mine && this.zMin !== undefined && p.z < this.zMin) put(0, 1, this.zMin - p.z); if (mine && this.zTop !== undefined && p.z > this.zTop) put(0, -1, p.z - this.zTop); continue; }
-      for (const o of this.extra) this.box(p, r, ...o, put);
+      for (const o of this.extra) this.box(p, r, ...o, put); if (p.z < 8 && this.lv.cell.room(p, r, mine, put)) continue;
       const c = cx(p.z), a = yawAt(p.z), d = p.x - c; let lim = 2.33 - r, l2 = lim; for (const o of OPEN) { const k = 1 - smooth(1.75, 2.25, Math.abs(p.z - o.z)); if (k > 0) { if (o.s > 0) lim = Math.min(lim, 2.33 - r - k * 0.62); else l2 = Math.min(l2, 2.33 - r - k * 0.62); } }
       if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -l2) put(Math.cos(a), -Math.sin(a), -l2 - d);
       if (this.shut && p.z > 2.5 - r) put(0, -1, p.z - 2.5 + r); if (mine && p.z > this.zMax) put(0, -1, p.z - this.zMax); if (mine && this.zLow !== undefined && p.z < this.zLow) put(0, 1, this.zLow - p.z);
@@ -70,9 +70,9 @@ export class Ground {
       for (const [X, Z, hx, hz, , y0, y1] of A.over) if (y > y0 - r && y < y1 + r && Math.abs(x - X) < hx + r && Math.abs(z - Z) < hz + r) return true; return false;
     }
     if (z < 0) { if (z < UP + 2.7) { y -= this.lift; if (z < UP + 0.5 + r) return true; } if (y < 0.06 + r || y > roof(z) - 0.34 - r || z > -1.6 - r) return true; const u = Math.abs(x - cx(z)); if (u > halfW(z) - 0.20 - Math.max(0, y - roof(z) + 0.9) * 0.35 - r) return true; if (x - cx(z) > 0.46 - r && x - cx(z) < 1.04 + r && y > roof(z) - 0.66 - r) return true; for (const [X, Z, hx, hz, yaw, h] of this.near(this.up.solid, z, r)) { if (h < 1.0 || y > h + r || Math.abs(z - Z) > 6.5) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (h === 2.4) continue; return true; } } return false; }
-    if (z < 2.75) y -= this.lift;
+    if (this.staged && z < 8 && this.lv.cell.within(x, y, z, r)) return false; if (z < 2.75) y -= this.lift;
     if (y < 0.06 + r || y > 2.95 - r || z < 0.5 + r || z > 69.5) return true; const d = Math.abs(x - cx(z)), lim = Math.min(2.44, y > 0.9 && y < 2.3 ? this.face(z, x - cx(z), y < 1.3 ? 0 : 1) : 2.44) - Math.max(0, y - 2.3) * 0.4; if (d > lim - r) return true;
-    if (y > 2.32 - r && x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - r) return true;                           // the air duct
+    if (x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - 0.24 * (z < 31 ? this.lv.stale.k : 0) - r) return true;                           // the air duct
     for (const [X, Z, hx, hz, yaw, h] of this.near(this.lv.solid, z, r)) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (hx > 0.15 && hz > 0.15) return true; } }
     return false;
   }
