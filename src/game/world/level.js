@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { Geo, MAT } from './geo.js';
 import { setMaterial, openMaterial, signMaterial } from './mats.js';
 import { makeSigns, SignSet } from './signs.js';
-import { PIT } from '../render/lamps.js';
+import { PIT, lampU } from '../render/lamps.js';
+import { buildRooms, roomWalk, roomSolid, roomView, CAR, SHIFT, M as RM, SEATS } from './rooms.js';
+import { makeOfficeSigns, glowMaterial, GLOW } from './officesigns.js';
 import { buildHall, LEN, carrier, turret, sentry, searchlight, posts } from './hall.js';
 export { LEN };
 import { noise3 } from '../../core/rng.js';
@@ -17,7 +19,8 @@ export function buildLevel(noise) {
   const root = new THREE.Group(), mat = setMaterial(noise), M = MAT, g = new Geo(24), gc = new Geo(24); // gc casts shadows
   const atlas = makeSigns(), signs = new SignSet(atlas);
 
-  const S = (...a) => signs.add(...a); buildHall({ root, mat, g, gc, S });
+  const off = makeOfficeSigns(), offS = new SignSet(off), glowS = new SignSet(off), S = (n, ...a) => { if (!off.R[n] || (n === 'draw' && a[2] > -60)) return signs.add(n, ...a); if (GLOW[n]) { const o = a[7] || {}; return glowS.add(n, ...a.slice(0, 7), { ...o, e: GLOW[n] }); } return offS.add(n, ...a); };
+  buildHall({ root, mat, g, gc, S }); buildRooms({ g, gc, S });
 
   // ---- walkway: channels, cross beams, rails, toe boards, hangers
   const D = DECK;
@@ -60,7 +63,7 @@ export function buildLevel(noise) {
   const wall = (x, z0, z1, h = 3.2) => { const s = Math.sign(x), cz = (z0 + z1) / 2, L = z1 - z0; g.box(x + s * 0.15, 0.62, cz, 0.3, 1.24, L, M.wallpaint, { r: 0.004 }); g.box(x + s * 0.155, 1.24 + (h - 1.24) / 2, cz, 0.3, h - 1.24, L, M.wallTop, { r: 0.004 }); g.box(x - s * 0.004, 1.245, cz, 0.012, 0.05, L, M.red, { r: 0.002 }); g.box(x - s * 0.02, 0.06, cz, 0.05, 0.12, L, M.concreteD, { r: 0.005 }); };
   wall(1.8, -20, -10); wall(1.8, -10, -0.55); wall(-1.8, -20, -10); wall(-1.8, -10, -0.55); wall(2.9, -27, -20); wall(-2.9, -27, -20);
   for (const s of [-1, 1]) g.box(s * 2.45, 1.6, -19.9, 1.3, 3.2, 0.25, M.wallTop, { r: 0.01 });
-  g.box(0, 1.6, -27.15, 6.2, 3.2, 0.3, M.wallTop); gc.box(0, 1.1, -26.97, 1.05, 2.2, 0.07, M.grey, { r: 0.015 }); gc.box(0.4, 1.05, -26.9, 0.12, 0.03, 0.06, M.steel);
+  for (const s of [-1, 1]) { g.box(s * 2.02, 1.6, -27.15, 2.1, 3.2, 0.3, M.wallTop); gc.box(s * 0.99, 1.12, -27.13, 0.08, 2.24, 0.42, M.grey, { r: 0.01 }); } g.box(0, 2.72, -27.15, 2.0, 0.96, 0.3, M.wallTop); gc.box(0, 2.26, -27.13, 2.06, 0.08, 0.42, M.grey, { r: 0.01 });
   g.box(0, -0.1, -13.5, 6.4, 0.2, 27.4, M.concreteD, { r: 0.004, bz: -10 }); g.box(0, 3.3, -13.5, 6.4, 0.2, 27.4, M.concrete, { r: 0.004, bz: -10 });
   for (const [x, y, r, m] of [[1.45, 3.0, 0.075, M.grey], [1.22, 3.03, 0.05, M.red], [1.62, 2.8, 0.035, M.steel], [-1.5, 2.98, 0.11, M.duct], [-1.2, 3.05, 0.03, M.steel]]) { for (let z = -19.6; z < -1; z += 4.7) g.tube([x, y, z], [x, y, Math.min(-0.6, z + 4.7)], r, m, 10, { caps: false }); for (let z = -19; z < -1; z += 2.35) g.tube([x, y, z], [x, y, z + 0.05], r * 1.22, M.steelD, 10); }
   for (let z = -22.5; z < 0; z += 5) { gc.box(0, 3.12, z, 0.16, 0.08, 1.3, M.grey, { r: 0.01 }); g.box(0, 3.06, z, 0.075, 0.05, 1.18, M.lampW, { r: 0.01 }); for (let k = 0; k < 5; k++) g.tube([-0.07, 3.08, z - 0.5 + k * 0.25], [0.07, 3.08, z - 0.5 + k * 0.25], 0.004, M.steelD, 4); }
@@ -80,7 +83,7 @@ export function buildLevel(noise) {
   S('quiet', 1.79, 1.95, -6.5, -1, 0, 0, 0.8); S('keep', -1.79, 1.9, -4.4, 1, 0, 0, 0.95); S('door', 0, 3.0, 0.07, 0, 0, 1, 2.2); S('exit', 0, 2.62, 106.2, 0, 0, -1, 0.9);
   for (const z of [9, 27, 45.2, 63, 90]) S('keep', -D - 0.09, 0.82, z, 1, 0, 0, 0.62); for (const z of [18, 36, 54, 85.5]) S('quiet', D + 0.09, 0.82, z, -1, 0, 0, 0.55);
   S('stripe', 0, 0.022, -1.25, 0, 1, 0, 3.4, { up: [0, 0, 1] }); S('stripe', 0, 0.03, 98.3, 0, 1, 0, 2.4, { up: [0, 0, 1] });
-  const sm = new THREE.Mesh(signs.geometry(), signMaterial(atlas.tex)); sm.renderOrder = 2; root.add(sm);
+  const sm = new THREE.Mesh(signs.geometry(), signMaterial(atlas.tex)); sm.renderOrder = 2; root.add(sm); const om = new THREE.Mesh(offS.geometry(), signMaterial(off.tex)), gm = new THREE.Mesh(glowS.geometry(), glowMaterial(off.tex, lampU)); om.renderOrder = 2; gm.userData.noBake = true; om.userData.noBake = true; root.add(om, gm);
 
   root.add(g.build(mat), gc.build(mat, { cast: true }));
 
@@ -151,9 +154,14 @@ export function buildLevel(noise) {
   const carriers = posts.carriers.map(([x, y, z, yaw]) => { const o = mkBody(), t = mkTur(); o.position.set(x, y, z); o.rotation.y = yaw; o.add(new THREE.Mesh(csg, sm.material)); t.position.set(x + Math.sin(yaw) * -0.35, y + 2.24, z + Math.cos(yaw) * -0.35); return { o, t, x, z, yaw: Math.atan2(-x, 0.001) }; });
   const sentries = posts.sentry.map(([x, y, z]) => { const o = mkSen(); o.position.set(x, y, z); o.rotation.order = 'YXZ'; return { o, x, y, z }; }), lampsHeads = posts.search.map(([x, y, z]) => { const o = mkSea(); o.position.set(x, y, z); o.rotation.order = 'YXZ'; return { o, x, y, z }; });
 
+  // ---- the lift: two cars share one pair of door leaves each, landings have their own; z faces: [landing up, far up, near low, out low]
+  const leaf = () => dyn((k) => { k.box(0, 1.07, 0, 0.99, 2.13, 0.034, RM.steelP, { r: 0.004, bz: 0 }); k.box(0, 1.25, 0.018, 0.16, 0.5, 0.004, RM.glass, { r: 0.002, bz: 0 }); }, true);
+  const lift = [[CAR.z0 - 0.06, 'upIn'], [CAR.z0 - 0.16, 'upL'], [CAR.z1 + SHIFT + 0.06, 'dnOut'], [CAR.z1 + SHIFT + 0.16, 'dnL'], [CAR.z1 + 0.06, 'shut'], [CAR.z0 + SHIFT - 0.06, 'shut']].map(([z, n]) => ({ z, n, k: 0, a: leaf(), b: leaf() })); for (const d of lift) { d.a.position.set(-0.5, 0, d.z); d.b.position.set(0.5, 0, d.z); }
+  const chairN = dyn((k) => buildRooms.chair(k, 0, 0, 0)); { const s = SEATS.find((q) => q.who === 'nagi'); chairN.position.set(s.x, 0, s.z); chairN.rotation.y = s.yaw; }
+
   // ---- collision: walkable rectangles and view blockers
-  const walk = [[-2.35, 2.05, -26.8, -20.0], [-1.72, 1.72, -20.8, 0.6], [-DECK + 0.02, DECK - 0.02, -0.2, END + 0.7], [-4.9, 4.9, END, 106.0]];
-  const solid = [[0.95, 1.75, -25.6, -23.0], [-1.72, -0.98, -15.0, -13.75], [-4.6, -1.9, 97.5, 100.6], [1.9, 4.6, 97.5, 100.6]];
-  const view = [[-9, -1.8, -1, 4, -19.8, -0.05], [1.8, 9, -1, 4, -19.8, -0.05], [-9, -2.9, -1, 4, -28, -19.8], [2.36, 9, -1, 4, -27, -19.8], [-9, 9, -1, 4, -30, -27], [-9, 9, 3.15, 9, -28, -0.05], [-9, 9, -3, 0.02, -28, 0], [1.8, 2.9, -1, 4, -20.05, -19.75], [-2.9, -1.8, -1, 4, -20.05, -19.75], [-28, -1.6, -14, 26, -0.75, 0.06], [1.6, 28, -14, 26, -0.75, 0.06], [-28, 28, 2.7, 26, -0.75, 0.06], [-3.4, -1.6, -0.2, 2.1, 103.4, 105.8], [-4, 4, -1, 3.2, 107, 108]];
-  return { carriers, sentries, lampsHeads, posts, gate,  root, mat, noise, door, wheel, beacons, crane, trucks, walk, solid, view, doorBlock: true };
+  const walk = [...roomWalk, [-2.35, 2.05, -26.8, -20.0], [-1.72, 1.72, -20.8, 0.6], [-DECK + 0.02, DECK - 0.02, -0.2, END + 0.7], [-4.9, 4.9, END, 106.0]];
+  const solid = [...roomSolid, [0.95, 1.75, -25.6, -23.0], [-1.72, -0.98, -15.0, -13.75], [-4.6, -1.9, 97.5, 100.6], [1.9, 4.6, 97.5, 100.6]];
+  const view = [...roomView, [-9, -1.8, -1, 4, -19.8, -0.05], [1.8, 9, -1, 4, -19.8, -0.05], [-9, -2.9, -1, 4, -28, -19.8], [2.36, 9, -1, 4, -27, -19.8], [-9, 9, 3.15, 9, -28, -0.05], [-9, 9, -3, 0.02, -28, 0], [1.8, 2.9, -1, 4, -20.05, -19.75], [-2.9, -1.8, -1, 4, -20.05, -19.75], [-28, -1.6, -14, 26, -0.75, 0.06], [1.6, 28, -14, 26, -0.75, 0.06], [-28, 28, 2.7, 26, -0.75, 0.06], [-3.4, -1.6, -0.2, 2.1, 103.4, 105.8], [-4, 4, -1, 3.2, 107, 108]];
+  return { lift, chairN, signMat: sm.material, carriers, sentries, lampsHeads, posts, gate,  root, mat, noise, door, wheel, beacons, crane, trucks, walk, solid, view, doorBlock: true };
 }

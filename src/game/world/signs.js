@@ -20,7 +20,7 @@ export function makeSigns() {
     plate('#d9d6cb', '#7a766a')(q, w, h);
     T('第7貯蔵槽　保管状況', 56, w / 2, 66, '#2a2c2c', 800);
     q.fillStyle = '#2a2c2c'; q.fillRect(40, 112, w - 80, 4);
-    [['本日 搬入', '46'], ['本日 搬出', '0'], ['保管数', '2,142'], ['上限', '2,200']].forEach(([a, b], i) => { T(a, 50, 70, 170 + i * 74, '#3a3c3b', 600, 'left'); T(b, 60, w - 70, 170 + i * 74, i === 2 ? '#a3291d' : '#23262a', 800, 'right'); });
+    [['本日 搬入', '322'], ['本日 搬出', '0'], ['保管数', '12,142'], ['上限', '12,500']].forEach(([a, b], i) => { T(a, 50, 70, 170 + i * 74, '#3a3c3b', 600, 'left'); T(b, 60, w - 70, 170 + i * 74, i === 2 ? '#a3291d' : '#23262a', 800, 'right'); });
     T('97%', 92, w / 2 + 20, 486, '#a3291d', 900); T('無事故 3日', 40, 70, 492, '#3a3c3b', 600, 'left');
   });
   cell('rule', 720, 460, (q, w, h) => {
@@ -31,7 +31,7 @@ export function makeSigns() {
   cell('quiet', 560, 240, (q, w, h) => { plate('#a92a1c', '#e8e2d2')(q, w, h); T('静粛', 128, w / 2, 100, '#efe9da', 900); T('大声・金属音 厳禁', 38, w / 2, 194, '#efe9da', 700); });
   cell('stripe', 1024, 96, (q, w, h) => { q.fillStyle = '#171716'; q.fillRect(0, 0, w, h); q.fillStyle = '#c4971d'; for (let i = -1; i < 14; i++) { q.beginPath(); q.moveTo(i * 96, h); q.lineTo(i * 96 + 48, h); q.lineTo(i * 96 + 48 + 96, 0); q.lineTo(i * 96 + 96, 0); q.fill(); } });
   cell('door', 900, 300, (q, w, h) => { T('B7F', 190, 200, 160, 'rgba(210,202,182,0.85)', 900); T('貯蔵槽 連絡口', 66, 610, 116, 'rgba(210,202,182,0.85)', 800); T('開放時 60秒', 48, 610, 212, 'rgba(196,60,40,0.9)', 700); });
-  cell('note', 420, 520, (q, w, h) => { q.fillStyle = '#ded9c8'; q.fillRect(0, 0, w, h); T('計数表 7槽', 44, w / 2, 48, '#333', 700); for (let i = 0; i < 9; i++) { q.fillStyle = '#9a9587'; q.fillRect(30, 92 + i * 46, w - 60, 2); T(['2138', '2140', '2140', '2141', '2143', '2142', '', '', ''][i], 34, 300, 116 + i * 46, '#1e2f6b', 500); T(['20時', '21時', '22時', '23時', '0時', '1時', '2時', '3時', '4時'][i], 30, 90, 116 + i * 46, '#555', 500); } });
+  cell('note', 420, 520, (q, w, h) => { q.fillStyle = '#ded9c8'; q.fillRect(0, 0, w, h); T('計数表 7槽', 44, w / 2, 48, '#333', 700); for (let i = 0; i < 9; i++) { q.fillStyle = '#9a9587'; q.fillRect(30, 92 + i * 46, w - 60, 2); T(['11958', '12004', '12050', '12096', '12143', '12142', '', '', ''][i], 34, 300, 116 + i * 46, '#1e2f6b', 500); T(['20時', '21時', '22時', '23時', '0時', '1時', '2時', '3時', '4時'][i], 30, 90, 116 + i * 46, '#555', 500); } });
   cell('draw', 420, 420, (q, w, h) => {
     q.fillStyle = '#e4ddc6'; q.fillRect(0, 0, w, h); q.lineCap = 'round'; q.lineWidth = 9;
     q.strokeStyle = '#3a6ea8'; q.strokeRect(150, 150, 170, 150); q.beginPath(); q.moveTo(130, 155); q.lineTo(235, 70); q.lineTo(340, 155); q.stroke();
@@ -50,16 +50,16 @@ export function makeSigns() {
   return { tex: t, R };
 }
 export class SignSet {
-  constructor(atlas) { this.R = atlas.R; this.p = []; this.n = []; this.u = []; this.i = []; }
+  constructor(atlas) { this.R = atlas.R; this.p = []; this.n = []; this.u = []; this.i = []; this.c = []; }
   // centre, facing direction (unit, horizontal or vertical), up vector, width in metres
   add(name, x, y, z, fx, fy, fz, w, o = {}) {
-    const r = this.R[name], h = o.h ?? w / r.a, F1 = new THREE.Vector3(fx, fy, fz), U = new THREE.Vector3(...(o.up || [0, 1, 0]));
+    const r = this.R[name], h = o.h ?? w / r.a, F1 = new THREE.Vector3(fx, fy, fz).normalize(), U = new THREE.Vector3(...(o.up || [0, 1, 0]));
     const X = new THREE.Vector3().crossVectors(U, F1).normalize(); U.crossVectors(F1, X); const b = this.p.length / 3;
     for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      this.p.push(x + X.x * sx * w / 2 + U.x * sy * h / 2, y + X.y * sx * w / 2 + U.y * sy * h / 2, z + X.z * sx * w / 2 + U.z * sy * h / 2); this.n.push(fx, fy, fz);
+      this.p.push(x + X.x * sx * w / 2 + U.x * sy * h / 2, y + X.y * sx * w / 2 + U.y * sy * h / 2, z + X.z * sx * w / 2 + U.z * sy * h / 2); this.n.push(F1.x, F1.y, F1.z); this.c.push(o.e ?? 1, o.e ?? 1, o.e ?? 1);
       this.u.push(sx < 0 ? r.u0 : r.u1, sy < 0 ? r.v0 : r.v1);
     }
     this.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
-  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
+  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.c[0] !== undefined) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
 }
