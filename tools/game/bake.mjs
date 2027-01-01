@@ -14,6 +14,7 @@ import { buildMesh, packMesh, occlusion } from '../../src/game/sculpt/build.js';
 import { shade } from './shade.mjs';
 import { SOLDIER } from '../../src/game/sculpt/soldier.js';
 import { ZOMBIE } from '../../src/game/sculpt/zombie.js';
+import { DEADARM } from '../../src/game/sculpt/deadarm.js';
 import { JONAH, MARCUS, JONAH0, MARCUS0, MAN, WOMAN, MAN1, MAN2, WOMAN1, FACES } from '../../src/game/sculpt/staff.js';
 
 const out = process.env.OUT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/game/assets');
@@ -54,7 +55,7 @@ function thin(m, tris) { const at = new Float32Array(m.nV * 7); for (let v = 0; 
 function scalp(m, tris) { const to = grouped(m), I = []; for (let t = 0; t < m.idx.length; t += 3) { const q = [m.idx[t], m.idx[t + 1], m.idx[t + 2]]; if (Math.max(...q.map((v) => m.mat[v * 8 + 4])) > 0.05 && Math.max(...q.map((v) => m.ex[v * 4])) < 0.5 && Math.max(...q.map((v) => m.ex[v * 4 + 3])) < 0.5 && m.pos[q[0] * 3 + 1] > 1.55) I.push(...q.map((v) => to[v])); } if (!I.length) return []; return Array.from(MeshoptSimplifier.simplify(new Uint32Array(I), new Float32Array(m.pos), 3, Math.min(I.length, tris * 3), 0.02, [])[0]); }
 // the lids are a piece of their own: towards their outer edge they take the shade of the skin they lie on
 function evenLids(m, n) {
-  if (/soldier|zombie/.test(n)) return; const near = [], k = new Set(); for (let v = 0; v < m.nV; v++) { const x = Math.abs(m.pos[v * 3]) - 0.0312, y = m.pos[v * 3 + 1] - 1.605 - 0.0835, z = m.pos[v * 3 + 2]; if (Math.hypot(x, y) < 0.034 && z > 0.03 && m.mat[v * 8] > 0.5) { const h = hole(x, y); (h > 0.0025 ? near : null)?.push(v); if (h > -0.006 && h < 0.0062) k.add(v); } }
+  if (/soldier|zombie|dead/.test(n)) return; const near = [], k = new Set(); for (let v = 0; v < m.nV; v++) { const x = Math.abs(m.pos[v * 3]) - 0.0312, y = m.pos[v * 3 + 1] - 1.605 - 0.0835, z = m.pos[v * 3 + 2]; if (Math.hypot(x, y) < 0.034 && z > 0.03 && m.mat[v * 8] > 0.5) { const h = hole(x, y); (h > 0.0025 ? near : null)?.push(v); if (h > -0.006 && h < 0.0062) k.add(v); } }
   const out = new Map(); for (const v of k) { let s = 0, W = 0; for (const u of near) { const d = Math.hypot(m.pos[u * 3] - m.pos[v * 3], m.pos[u * 3 + 1] - m.pos[v * 3 + 1], m.pos[u * 3 + 2] - m.pos[v * 3 + 2]); if (d > 0.008) continue; const w = 1 / (0.0008 + d) ** 2; s += m.ao[u] * w; W += w; } if (!W) continue; const h = hole(Math.abs(m.pos[v * 3]) - 0.0312, m.pos[v * 3 + 1] - 1.605 - 0.0835), t = Math.max(0, Math.min(1, (h + 0.006) / 0.006)); out.set(v, m.ao[v] + (s / W - m.ao[v]) * t * t * (3 - 2 * t)); } for (const [v, a] of out) m.ao[v] = a;
 }
 // Somebody else's head on the same triangles: every point of the head is carried to where it belongs on the other face
@@ -81,13 +82,13 @@ function reface(m, defA, oA, defB, oB, rig, file) {
   for (let v = 0; v < n; v++) { const Q = QS[v], M = MS[v]; if (!Q) continue; moved++; for (let k = 0; k < 3; k++) { const i = Math.round(Q[k] / U) - Math.round(m.pos[v * 3 + k] / U), N = m.nrm[v * 3 + k]; worst = Math.max(worst, Math.abs(i * U)); dP[v * 3 + k] = i; dN[v * 3 + k] = (Math.round(Math.max(-1, Math.min(1, M[k])) * 127) - Math.round(Math.max(-1, Math.min(1, N)) * 127)) << 24 >> 24; } }
   const raw = Buffer.alloc(4 + n * 9); raw.writeUInt32LE(n, 0); for (let k = 0; k < 3; k++) for (let v = 0; v < n; v++) { const q = dP[v * 3 + k]; raw[4 + k * n + v] = q & 255; raw[4 + (3 + k) * n + v] = (q >> 8) & 255; raw[4 + (6 + k) * n + v] = dN[v * 3 + k] & 255; } const z = zlib.gzipSync(raw, { level: 9 }); fs.writeFileSync(path.join(out, file + '.bin'), z); console.log(`  ${file}: ${moved} points moved, at most ${(worst * 1000).toFixed(1)} mm, ${(z.length / 1024) | 0} KB`);
 }
-const TARGET = { soldier: 78000, zombie: 40000, jonah: 74000, marcus: 74000, jonah0: 66000, marcus0: 66000, man: 57000, woman: 62000 }, MID = { soldier: 15000, zombie: 9500 };   // triangles up close, and across the drift
-const DEFS = { soldier: [SOLDIER, [0, 1]], zombie: [ZOMBIE, [0, 1]], jonah: [JONAH, [0]], marcus: [MARCUS, [0]], jonah0: [JONAH0, [0]], marcus0: [MARCUS0, [0]], man: [MAN, [0]], woman: [WOMAN, [0]] };
+const TARGET = { soldier: 78000, zombie: 40000, jonah: 74000, marcus: 74000, jonah0: 66000, marcus0: 66000, man: 57000, woman: 62000, deadarm: 18000 }, MID = { soldier: 15000, zombie: 9500 };   // triangles up close, and across the drift
+const DEFS = { soldier: [SOLDIER, [0, 1]], zombie: [ZOMBIE, [0, 1]], jonah: [JONAH, [0]], marcus: [MARCUS, [0]], jonah0: [JONAH0, [0]], marcus0: [MARCUS0, [0]], man: [MAN, [0]], woman: [WOMAN, [0]], deadarm: [DEADARM, [0]] };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(DEFS);
 for (const n of names) {
   let [def, lods] = DEFS[n]; const HEAD = process.env.HEAD; if (HEAD) { const d = def; def = { ...d, parts: (r, l) => d.parts(r, l).filter((p) => p.name === 'head') }; TARGET[n] -= 24000; } const PART = process.env.PART; if (PART) { const d = def; def = { ...d, parts: (r, l) => d.parts(r, l).filter((p) => PART.includes(p.name)) }; }   // HEAD=1: only the head, for trying things out
   const t = Date.now(), rig = makeRig(), say = (m, file, shade, more = []) => { const raw = packMesh(m, [shade, ...more]), z = zlib.gzipSync(raw, { level: 9 }); fs.writeFileSync(path.join(out, file + '.bin'), z); console.log(`${file}: ${m.nV} verts ${m.idx.length / 3} tris (shadow ${shade.length / 3}), ${(raw.length / 1024) | 0} KB -> ${(z.length / 1024) | 0} KB, ${((Date.now() - t) / 1000).toFixed(1)}s`); };
-  const m = reduce(buildMesh(def, rig, 0), TARGET[n], 0.02, /0$|man$/.test(n) ? 1.1 : 0.4, ['LockBorder'], 0.35, !/soldier|zombie/.test(n)); occlusion(m); evenLids(m, n); say(m, n, /soldier|zombie/.test(n) ? coarse(m, 2400) : /0$|man$/.test(n) ? await shade(m, 4000) : coarse(m, 4000), /soldier|zombie/.test(n) ? [] : [thin(m, 12000), scalp(m, 2600)]);
+  const m = reduce(buildMesh(def, rig, 0), TARGET[n], 0.02, /0$|man$/.test(n) ? 1.1 : 0.4, ['LockBorder'], /dead/.test(n) ? 0.8 : 0.35, !/soldier|zombie|dead/.test(n)); occlusion(m); evenLids(m, n); say(m, n, /dead/.test(n) ? coarse(m, 1200) : /soldier|zombie/.test(n) ? coarse(m, 2400) : /0$|man$/.test(n) ? await shade(m, 4000) : coarse(m, 4000), /soldier|zombie|dead/.test(n) ? [] : [thin(m, 12000), scalp(m, 2600)]);
   for (const [k, base, first, other, to] of [['man1', 'man', 'holt', MAN1, 'man1'], ['man2', 'man', 'holt', MAN2, 'man2'], ['woman1', 'woman', 'irena', WOMAN1, 'woman1']]) if (base === n) reface(m, def, FACES[first], other, FACES[to], rig, k);
   if (lods.length > 1) { const f = reduce(weld(m), MID[n], 0.3, 0.2, ['Prune'], 0.12); say(f, n + '_lod1', coarse(f, 1500)); }   // what stands further away is the same model with fewer triangles
 }
