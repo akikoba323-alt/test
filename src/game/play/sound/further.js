@@ -66,8 +66,8 @@ export class Further {
       if (i === 0 || i === 2) { const f = d.k * (0.45 + 1.4 * (1 - Math.min(1, d.k))) * sm(0.02, 0.25, V) * (1 - sm(0.97, 1.0, d.k) * 0.6); S.hum('flutter', { id: i, wet: -4 })?.set(f > 0.03 ? (L.z > -77.9 ? -40 : -35) + 20 * Math.log10(f) - loss : -99, p, { rate: 0.75 + 0.4 * V, tau: 0.1, loss: 0 }); }
     });
     // in the crawlway it runs at his shoulder, all the way
-    const zz = Math.max(-97, Math.min(-91.3, L.z)); S.hum('pink', { id: 'crawl', bp: 620, q: 0.5, wet: -8 })?.set(crawl && V > 0.05 ? -40 + 32 * Math.log10(V) + (Math.abs(((L.z * 0.83) % 1) - 0.5) < 0.1 ? 2 : 0) : -99, P(cx(zz) - 0.44, 1.27, zz), { f: 260 + 420 * V, tau: 0.12, loss: 0 });
-    S.hum('fantone', { id: 'duct', lp: 240, wet: -6 })?.set(crawl && V > 0.05 ? -33 + 38 * Math.log10(V) : -99, P(cx(zz) - 0.44, 1.27, zz), { rate: Math.max(0.1, V), tau: 0.1, loss: 0 });
+    const zz = Math.max(-97, Math.min(-91.3, L.z)); S.hum('pink', { id: 'crawl', bp: 620, q: 0.5, wet: -8 })?.set(crawl && V > 0.05 ? -44 + 32 * Math.log10(V) + (Math.abs(((L.z * 0.83) % 1) - 0.5) < 0.1 ? 2 : 0) : -99, P(cx(zz) - 0.44, 1.27, zz), { f: 260 + 420 * V, tau: 0.12, loss: 0 });
+    S.hum('fantone', { id: 'duct', lp: 240, wet: -6 })?.set(crawl && V > 0.05 ? -39 + 38 * Math.log10(V) : -99, P(cx(zz) - 0.44, 1.27, zz), { rate: Math.max(0.1, V), tau: 0.1, loss: 0 });
     // a dry thread: it is heard in hand's breadths, and it groans the lower the harder it goes
     A.fan.wheels.forEach((W, i) => { const a = W.k * 7 * Math.PI, q = this.w[i] ||= { a, n: 0, g: 0, h: 0 }, d = Math.abs(a - q.a), v = d / Math.max(dt, 1e-3); q.a = a; if (d > 1 || this.age < 1.5) return;      // at a new beginning things are only being put where they belong
       q.n += d; q.g += d; q.v = (q.v || 0) + (v - (q.v || 0)) * (1 - Math.exp(-dt * 8)); const hard = W.turn < 0.28 ? 1 : 0; if (q.n > Math.max(0.34 - hard * 0.12, q.v * 0.30)) { q.n = 0; S.put('thread', -27 + 7 * Math.log10(Math.max(0.05, Math.min(1, q.v / 2.5))) + hard * 5, W.centre, { rate: U(0.90, 1.08) * (hard ? 0.80 : 1), wet: -2 }); } if (q.g > Math.PI / 2) { q.g = 0; S.put('suit', -36, W.centre, { rate: 1.2, wet: -5 }); S.put('nailtap', -42, W.centre, { rate: 0.6, wet: -5 }); } });
@@ -79,11 +79,11 @@ export class Further {
   people(dt, { hero, mate, L }, A) {
     const { S, T } = this, Q = this.g.people.irena, all = [[hero.b, 'a', hero.stoop, true], [mate.b, 'b', mate.b.crouchT], [Q?.b, 'c', Q?.stoop]]; for (const [b, k, st, own] of all) {
       if (!b?.group.visible || b.pos.z > -90.9) continue; const v = Math.hypot(b.vel.x, b.vel.z); if (v < 0.2) continue; const at = (x, y) => own ? null : P(b.pos.x + x, y, b.pos.z), to = own ? 'foley' : 'world', l = own ? -1 : 0, low = (st || 0) > 0.15 ? 1 : 0.45;
-      if (due(T, k + 1, dt, () => U(0.45, 1.1) / low / (0.5 + v))) S.put('cloth', -37 + l, at(0, 1.4), { to, wet: -6, rate: U(0.95, 1.2), pan: U(-0.3, 0.3) });
+      if (due(T, k + 1, dt, () => U(0.45, 1.1) / low / (0.5 + v))) S.put('cloth', -35 + l, at(0, 1.4), { to, wet: -6, rate: U(0.95, 1.2), pan: U(-0.3, 0.3) });
       // the top of the back along the timber, and what it brings down
-      if (low === 1 && due(T, k + 2, dt, () => U(0.9, 2.2))) { S.put('haul', -39 + l, at(0, 1.6), { to, wet: -6, rate: U(1.2, 1.45) }); S.put('crumbs', -45, P(b.pos.x, 0.1, b.pos.z), { delay: 0.3, wet: -6 }); }
+      if (low === 1 && due(T, k + 2, dt, () => U(0.9, 2.2))) { S.put('haul', -37 + l, at(0, 1.6), { to, wet: -6, rate: U(1.2, 1.45) }); S.put('crumbs', -45, P(b.pos.x, 0.1, b.pos.z), { delay: 0.3, wet: -6 }); }
       // the left shoulder on the cloth of the pipe: it gives, and comes back
-      if (due(T, k + 3, dt, () => U(0.8, 2.4))) S.put('sag', -38 + l, at(-0.35, 1.3) || P(L.x - 0.35, 1.25, L.z), { to, wet: -8, rate: U(1.3, 1.6), off: 0.05 });
+      if (due(T, k + 3, dt, () => U(0.8, 2.4))) S.put('sag', -36 + l, at(-0.35, 1.3) || P(L.x - 0.35, 1.25, L.z), { to, wet: -8, rate: U(1.3, 1.6), off: 0.05 });
     } void A;
   }
   // tubes, and the tap
@@ -93,9 +93,14 @@ export class Further {
     if (L.z < WALL && L.z > -91 && V < 0.3 && due(T, 'raise', dt, () => U(1.9, 4.6))) S.put('drop', -37, P(RAISE.x + U(-0.2, 0.2), 0.1, RAISE.z + U(-0.2, 0.2)), { wet: 0, vary: 2 });
   }
 
+  // what he had in his pockets: whoever takes it out is told here what it is
+  what(p) { for (const [n, o] of Object.entries(this.own || {})) if (o?.position && Math.hypot(o.position.x - p.x, o.position.z - p.z) < 0.02) return n; return null; }
   // ---- his sleeve. What is wound round it comes off turn by turn: uCut.y says how much of it is left
   sleeve(dt) {
-    const { S, g } = this, u = g.uCut, y = u.y, from = this.b0 ?? y; this.b0 = y; if (!(y < from && from - y < 0.2 && u.x > 1.5)) { this.un = 0; return; } this.un += from - y; if (this.un < 0.02) return; if (!this.peeled || S.c.currentTime > this.peeled) { const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), e = S.peel(P(p.x, p.y, p.z), 0.8 + 0.5 * (1 - y)); this.peeled = S.c.currentTime + (e ? e.s.buffer.duration * 0.72 : 0.6) + U(0.10, 0.34); if (Math.random() < 0.5) S.put('cloth', -40, P(p.x, p.y, p.z), { delay: U(0.3, 0.6), wet: -6, rate: 1.2 }); }
+    const { S, g } = this, u = g.uCut, y = u.y, from = this.b0 ?? y; this.b0 = y; const A = g.stage.air; if (A.pocket && !A.pocket.told) { const f = A.pocket; (A.pocket = (...a) => this.own = f(...a)).told = true; }
+    // and round it again
+    if (y > from && y - from < 0.1 && u.x > 1.5) { this.up = (this.up ?? 0) + y - from; if (this.up > 0.01 && !(S.c.currentTime < this.wound)) { this.wound = S.c.currentTime + 2; const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), q = P(p.x, p.y, p.z); S.put('tape', -31, q, { wet: -4, vary: 1 }); S.put('cloth', -42, q, { delay: 0.9, wet: -6, rate: 1.2 }); } return; } this.up = 0;
+    if (!(y < from && from - y < 0.2 && u.x > 1.5)) { this.un = 0; return; } this.un += from - y; if (this.un < 0.02) return; if (!this.peeled || S.c.currentTime > this.peeled) { const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), e = S.peel(P(p.x, p.y, p.z), 0.8 + 0.5 * (1 - y)); this.peeled = S.c.currentTime + (e ? e.s.buffer.duration * 0.72 : 0.6) + U(0.10, 0.34); if (Math.random() < 0.5) S.put('cloth', -40, P(p.x, p.y, p.z), { delay: U(0.3, 0.6), wet: -6, rate: 1.2 }); }
   }
   // paper on a couch, when somebody sits down on it or cannot sit still
   couch(dt) { const { S, T, g } = this, s = g.mate.sat; if (!s || s.x === undefined || !s.k) { this.seat = 0; return; } const p = P(s.x, 0.66, s.z); if (!this.seat && s.k > 0.55) { this.seat = 1; S.paper(1.9, p); S.put('cloth', -32, p, { wet: -4, rate: 0.9 }); S.put('chain', -44, P(s.x, 0.3, s.z), { delay: 0.12, rate: 0.6 }); S.put('crinkle', -40, p, { delay: 0.55, wet: -5, rate: 0.9 }); } else if (this.seat && due(T, 'fidget', dt, () => U(5, 13))) S.paper(0.5, p); }

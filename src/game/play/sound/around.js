@@ -31,7 +31,7 @@ export class Around {
     return { db, lp };
   }
   // which of the small things on the table this is
-  what(p) { for (const [n, o] of Object.entries(this.g.stage.up.items)) if (o.position === p || (Math.abs(o.position.x - p.x) < 0.02 && Math.abs(o.position.z - p.z) < 0.02)) return n === 'pouch' ? 'paper' : n; return null; }
+  what(p) { for (const [n, o] of Object.entries(this.g.stage.up.items)) if (o.position === p || (Math.abs(o.position.x - p.x) < 0.02 && Math.abs(o.position.z - p.z) < 0.02)) return n === 'pouch' ? 'paper' : n; return this.more.what(p); }
   // the soldier nearest to you
   nearest(r, pick) { const T = this.g.stage.troops, L = this.S.L, N = this.g.stage.ps.length, near = []; let q = null, m = r; for (let i = 0; i < N; i++) { const k = i * 4, x = T.A[k], y = T.A[k + 1], z = T.A[k + 2], d = Math.hypot(x - L.x, y + 1.2 - L.y, z - L.z); if (d > r || (z < 0) !== (L.z < 0.2) || Math.abs(y - L.y + 1.6) > 7) continue; near.push(i); if (d < m) { m = d; q = P(x, y + 1.2, z); } } if (pick && near.length) { const k = near[(Math.random() * near.length) | 0] * 4; return P(T.A[k], T.A[k + 1] + 1.15, T.A[k + 2]); } return q; }
 
