@@ -3,6 +3,7 @@
 // shadowed lights and the hall's own lamps (lamps.js) both apply.
 import * as THREE from 'three';
 import { patchLamps } from './lamps.js';
+import { makeRig } from '../sculpt/rig.js';
 
 const lin = (r, g, b) => [Math.pow(r / 255, 2.2), Math.pow(g / 255, 2.2), Math.pow(b / 255, 2.2)];
 // kind: 0 smooth, 1 woven, 2 rubber/leather, 3 skin, 4 hair, 5 raw flesh, 6 plastic film (Tyvek)
@@ -12,8 +13,8 @@ export const TABLES = {
     { c: lin(42, 40, 35), r: 0.85, k: 1 }, { c: lin(196, 142, 34), r: 0.36, k: 0 }, { c: lin(74, 76, 75), r: 0.48, k: 0 }, { c: lin(150, 58, 32), r: 0.6, k: 0 },
   ],
   soldier: [
-    { c: lin(12, 13, 14), r: 0.06, k: 0 }, { c: lin(62, 64, 54), r: 0.88, k: 1 }, { c: lin(24, 24, 25), r: 0.55, k: 2 }, { c: lin(40, 38, 33), r: 0.7, k: 2 },
-    { c: lin(47, 48, 40), r: 0.9, k: 1 }, { c: lin(54, 56, 47), r: 0.6, k: 0 }, { c: lin(30, 31, 31), r: 0.5, k: 0 }, { c: lin(158, 156, 142), r: 0.7, k: 1 },
+    { c: lin(12, 13, 14), r: 0.06, k: 0 }, { c: lin(76, 80, 76), r: 0.88, k: 1 }, { c: lin(27, 27, 28), r: 0.55, k: 2 }, { c: lin(44, 43, 40), r: 0.7, k: 2 },
+    { c: lin(60, 63, 58), r: 0.86, k: 1 }, { c: lin(74, 77, 72), r: 0.5, k: 0 }, { c: lin(33, 34, 35), r: 0.42, k: 0 }, { c: lin(206, 204, 192), r: 0.6, k: 1 },
   ],
   zombie: [
     { c: lin(142, 136, 116), r: 0.52, k: 3 }, { c: lin(122, 126, 128), r: 0.9, k: 1 }, { c: lin(50, 54, 66), r: 0.92, k: 1 }, { c: lin(38, 34, 31), r: 0.6, k: 2 },
@@ -21,6 +22,13 @@ export const TABLES = {
   ],
 };
 
+const EYE_W = { c: lin(205, 196, 186), r: 0.08, k: 8 };
+Object.assign(TABLES, {
+  nagi: [{ c: lin(196, 152, 126), r: 0.5, k: 7 }, { c: lin(196, 202, 206), r: 0.82, k: 1 }, { c: lin(44, 48, 56), r: 0.88, k: 1 }, { c: lin(28, 25, 23), r: 0.42, k: 2 }, { c: lin(26, 22, 20), r: 0.5, k: 4 }, { c: lin(40, 78, 96), r: 0.7, k: 1 }, { c: lin(150, 152, 150), r: 0.3, k: 0 }, EYE_W],
+  rou: [{ c: lin(184, 138, 110), r: 0.52, k: 7 }, { c: lin(150, 164, 178), r: 0.84, k: 1 }, { c: lin(74, 66, 54), r: 0.9, k: 1 }, { c: lin(40, 30, 24), r: 0.45, k: 2 }, { c: lin(74, 71, 68), r: 0.55, k: 4 }, { c: lin(66, 58, 48), r: 0.95, k: 1 }, { c: lin(150, 146, 136), r: 0.32, k: 0 }, EYE_W],
+  mina: [{ c: lin(214, 170, 146), r: 0.48, k: 7 }, { c: lin(214, 208, 196), r: 0.8, k: 1 }, { c: lin(52, 50, 58), r: 0.88, k: 1 }, { c: lin(30, 26, 26), r: 0.4, k: 2 }, { c: lin(44, 30, 24), r: 0.45, k: 4 }, { c: lin(120, 92, 74), r: 0.95, k: 1 }, { c: lin(160, 158, 150), r: 0.3, k: 0 }, EYE_W],
+  boss: [{ c: lin(190, 146, 120), r: 0.5, k: 7 }, { c: lin(204, 206, 208), r: 0.8, k: 1 }, { c: lin(46, 48, 52), r: 0.86, k: 1 }, { c: lin(60, 26, 28), r: 0.5, k: 1 }, { c: lin(54, 52, 50), r: 0.55, k: 4 }, { c: lin(50, 52, 57), r: 0.88, k: 1 }, { c: lin(206, 208, 210), r: 0.6, k: 1 }, EYE_W],
+});
 export const COLOR_FN = /* glsl */ `
 float n3v(vec3 p) { return texture(tNoise, p).r; }
 vec4 n4v(vec3 p) { return texture(tNoise, p); }
@@ -34,10 +42,10 @@ export function skinMaterial(table, noise, opts = {}) {
     tNoise: { value: noise },
     uEmit: { value: new THREE.Color(...(opts.emit || [0, 0, 0])) },
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
-    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'game-skin' + (opts.key || '');
+  m.customProgramCacheKey = () => 'game-skin' + (opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -48,7 +56,7 @@ vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
-uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat; uniform vec4 uTear;
+uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat; uniform vec4 uTear; uniform float uCivil; uniform vec3 uGaze;   // gaze x, y, eyelid opening
 float gRgh, gSSS, gAO;
 ${COLOR_FN}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
@@ -64,12 +72,12 @@ float gH;
 {
   vec3 bp = vBind.xyz;
   float w[8] = float[8](vMA.x, vMA.y, vMA.z, vMA.w, vMB.x, vMB.y, vMB.z, vMB.w);
-  vec3 alb = vec3(0.0); float rg = 0.0, woven = 0.0, rubber = 0.0, skin = 0.0, hair = 0.0, flesh = 0.0, film = 0.0;
+  vec3 alb = vec3(0.0); float rg = 0.0, woven = 0.0, rubber = 0.0, skin = 0.0, hair = 0.0, flesh = 0.0, film = 0.0, live = 0.0, eye = 0.0;
   for (int i = 0; i < 8; i++) {
     float a = w[i]; if (a < 0.004) continue;
     alb += a * uTabA[i].rgb; rg += a * uTabA[i].a;
     float k = uTabK[i];
-    woven += a * float(k == 1.0); rubber += a * float(k == 2.0); skin += a * float(k == 3.0); hair += a * float(k == 4.0); flesh += a * float(k == 5.0); film += a * float(k == 6.0);
+    woven += a * float(k == 1.0); rubber += a * float(k == 2.0); skin += a * float(k == 3.0); hair += a * float(k == 4.0); flesh += a * float(k == 5.0); film += a * float(k == 6.0); live += a * float(k == 7.0); eye += a * float(k == 8.0);
   }
   vec4 nA = n4v(bp * 2.3), nB = n4v(bp * 9.0 + 0.31), nC = n4v(bp * 31.0 + 0.7);
   float px = length(fwidth(bp));                 // detail fades out before it can shimmer
@@ -88,6 +96,15 @@ float gH;
   float vein = 1.0 - smoothstep(0.0, 0.055, abs(n3v(bp * 4.6 + 0.2) - 0.5));
   alb = mix(alb, vec3(0.05, 0.055, 0.075), skin * vein * 0.4);
   alb = mix(alb, alb * (0.5 + nC.g), flesh * 0.8);
+  if (uCivil > 0.5) { // living skin: blood under it, pores, stubble; eyes drawn from the ball's own centre
+    gH += live * mid * (nC.b * 0.00042 + n3v(bp * 90.0) * 0.00025);
+    alb = mix(alb, alb * vec3(1.04, 0.80, 0.74), live * smoothstep(0.35, 0.7, nA.g) * 0.55); alb = mix(alb, alb * vec3(0.92, 0.42, 0.40), live * vEx.r * 0.85); alb = mix(alb, alb * vec3(0.52, 0.56, 0.60), live * vEx.a * (0.45 + 0.75 * n3v(bp * vec3(150.0, 60.0, 150.0)))); rg = mix(rg, 0.36, live * vEx.r * 0.5);
+    if (eye > 0.35 && bp.y > 1.50) {
+      vec3 ec = vec3(sign(bp.x) * 0.0312, EYEY, EYEZ); vec3 e = normalize(bp - ec); vec2 g = e.xy - uGaze.xy; float r = length(g);
+      float ir = 1.0 - smoothstep(0.43, 0.47, r), pu = 1.0 - smoothstep(0.17, 0.20, r), an = atan(g.y, g.x); vec3 iris = mix(vec3(0.035, 0.018, 0.010), vec3(0.11, 0.055, 0.028), smoothstep(0.18, 0.4, r) * (0.55 + 0.45 * sin(an * 31.0 + nC.r * 6.0))); iris *= 1.0 - smoothstep(0.38, 0.46, r) * 0.7;
+      alb = mix(vec3(0.62, 0.57, 0.53) * (1.0 - 0.35 * smoothstep(0.5, 1.0, abs(e.x))), iris, ir); alb = mix(alb, vec3(0.004), pu); alb *= 0.55 + 0.45 * smoothstep(0.46, 0.05, e.y); rg = 0.07; live = 0.0;
+    }
+  }
   // grime settles low, in cavities and where noise says so
   float cav = 1.0 - clamp(vBind.w, 0.0, 1.0);
   float gr = clamp(vEx.g * uGrime * (0.45 + nB.g * 1.1) + cav * 0.45 * uGrime, 0.0, 1.0);
@@ -106,7 +123,7 @@ float gH;
   rg = mix(rg, rg * 0.5, uWet);
   diffuseColor.rgb = alb;
   gRgh = clamp(rg + (nC.r - 0.5) * 0.12, 0.05, 1.0);
-  gSSS = skin * (1.0 - bk);
+  gSSS = max(skin, live) * (1.0 - bk);
   gAO = clamp(vBind.w, 0.0, 1.0);
 }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRgh;')

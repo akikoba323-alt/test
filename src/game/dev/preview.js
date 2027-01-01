@@ -22,7 +22,7 @@ export async function preview(canvas, q) {
   window.__shot = async (name, ang, cx, cy, zoom) => {
     group.clear();
     const rig = makeRig(), g = await loadGeometry(name), base = name.replace(/\d$/, '');
-    const mesh = new THREE.SkinnedMesh(g, skinMaterial(TABLES[base], noise, { blood: base === 'zombie' ? 1 : 0, emit: base === 'worker' ? [6, 5.4, 4.2] : [0, 0, 0] }));
+    const mesh = new THREE.SkinnedMesh(g, skinMaterial(TABLES[base], noise, { civil: ['nagi', 'rou', 'mina', 'boss'].includes(base), blood: base === 'zombie' ? 1 : 0, emit: base === 'worker' ? [6, 5.4, 4.2] : [0, 0, 0] }));
     mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     group.add(rig.bones[0], mesh); group.position.z = 5; group.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(rig.bones));

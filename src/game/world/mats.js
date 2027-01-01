@@ -1,77 +1,67 @@
 // Set materials: one surface shader for everything built with Geo, plus open grating, chain-link
-// mesh and printed signs. Wear, damp, rust and dust come from world-space noise.
+// mesh and printed signs. Relief, wear and roughness come from the surface library (render/surf.js);
+// where a thing is worn, wet, rusted or dusty is decided in world space.
 import * as THREE from 'three';
 import { patchLamps } from '../render/lamps.js';
+import { surfU, SURF_GLSL } from '../render/surf.js';
 
-const FRAG_HEAD = `#include <common>
+const HEAD = `#include <common>
 precision highp sampler3D;
 varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;
-uniform sampler3D tNoise; uniform float uLampGain;
-float gR, gM, gB; vec3 gE;
-vec4 nz(vec3 p) { return texture(tNoise, p); }
-vec3 bumpW(vec3 sp, vec3 n, float h, float fd) {
-  vec3 sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, n), r2 = cross(n, sx);
-  float det = dot(sx, r1) * fd;
-  vec3 r = abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); float l = dot(r, r); return l > 1e-24 && l < 1e24 ? r * inversesqrt(l) : n;
-}`;
+uniform sampler3D tNoise;
+${SURF_GLSL}
+float gR, gM; vec3 gE, gN;
+vec4 nz(vec3 p) { return texture(tNoise, p); }`;
 
 export function setMaterial(noise) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff });
-  const u = { tNoise: { value: noise }, uLampGain: { value: 1 } };
-  m.userData.u = u;
-  m.customProgramCacheKey = () => 'set';
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, envMapIntensity: 1 });
+  const u = { tNoise: { value: noise }, uLampGain: { value: 1 }, ...surfU }; m.userData.u = u; m.customProgramCacheKey = () => 'set2';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aCol; attribute vec4 aSurf; varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol = aCol; vSurf = aSurf; vWN = mat3(modelMatrix) * normal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', `
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD + '\nuniform float uLampGain;').replace('#include <color_fragment>', `
 {
-  vec3 P = vWPl; vec3 N = normalize(vWN); float k = vSurf.z, wear = vSurf.w;
-  vec3 alb = vCol; gR = vSurf.x; gM = vSurf.y; gB = 0.0; gE = vec3(0.0);
-  float d = length(cameraPosition - P), near = 1.0 - smoothstep(6.0, 22.0, d);
-  vec4 a = nz(P * 0.11), b = nz(P * 0.47 + 0.3), c = nz(P * 2.3 + 0.7);
-  if (k > 3.5 && k < 4.5) { gE = vCol * wear * uLampGain; alb = vec3(0.02); }
+  vec3 P = vWPl, N = normalize(vWN), dx = dFdx(P), dy = dFdy(P); int k = int(vSurf.z + 0.5); float wear = vSurf.w, bend = min(1.0, length(fwidth(N)) / max(length(dx) + length(dy), 1e-5) * 0.012);
+  vec3 alb = vCol; gR = vSurf.x; gM = vSurf.y; gE = vec3(0.0); gN = N;
+  if (k == 4) { gE = vCol * wear * uLampGain; alb = vec3(0.02); }
+  else if (k == 10) { vec4 a = nz(P * 1.7); gR = clamp(gR + (a.g - 0.5) * 0.25 * wear, 0.04, 1.0); alb *= 0.9 + 0.2 * a.r; }
   else {
-    float up = clamp(N.y, 0.0, 1.0), side = 1.0 - abs(N.y);
-    vec4 st = nz(vec3(P.x * 0.9, P.y * 0.045, P.z * 0.9));                   // vertical run-off streaks
-    float streak = smoothstep(0.50, 0.74, st.g) * side;
-    if (k < 0.5 || k > 4.5) {
-      bool rock = k > 4.5;
-      alb *= 0.62 + 0.72 * a.r; alb *= 0.82 + 0.36 * c.g;
-      float damp = smoothstep(0.48, 0.70, a.g * 0.6 + st.g * 0.45);
-      alb = mix(alb, alb * vec3(0.40, 0.40, 0.38), damp * wear);
-      gR = mix(gR, 0.30, damp * wear * 0.85);
-      alb = mix(alb, vec3(0.17, 0.085, 0.036), streak * smoothstep(0.5, 0.75, b.g) * wear * 0.55); // iron stain
-      alb = mix(alb, vec3(0.30, 0.29, 0.26), smoothstep(0.66, 0.80, b.r) * side * 0.35 * wear);      // lime bloom
-      gB = (c.r - 0.5) * 0.012 * near + (rock ? (b.r * 0.10 + b.b * 0.045 + a.r * 0.20 + c.b * 0.008 * near) : (c.b * 0.0045 * near + b.g * 0.004));
-      if (!rock) { float jy = abs(fract(P.y / 1.05 + 0.13) - 0.5) * 1.05; float jl = 1.0 - smoothstep(0.004, 0.012, 0.525 - jy); alb *= 1.0 - 0.45 * jl * side * near; }
-    } else if (k < 1.5) {
-      alb *= 0.84 + 0.3 * b.r;
-      vec4 e2 = nz(P * 5.1 + 0.2);
-      float chip = smoothstep(0.665, 0.70, e2.r * 0.42 + c.r * 0.33 + b.g * 0.25 + wear * 0.085);
-      float rust = smoothstep(0.52, 0.70, b.g * 0.5 + c.g * 0.3 + e2.g * 0.12 + wear * 0.08) * 0.6;
-      alb = mix(alb, vec3(0.105, 0.042, 0.018) * (0.6 + c.g), max(chip, rust * streak));
-      alb = mix(alb, alb * 0.45, smoothstep(0.55, 0.8, a.g) * wear * 0.6);
-      gR = mix(gR, 0.85, max(chip, rust * 0.6)); gM *= 1.0 - chip; gB = -chip * 0.0014 * near + c.g * 0.0006 * near;
-    } else if (k < 2.5) {
-      float rust = smoothstep(0.55, 0.72, b.g * 0.6 + c.r * 0.4 + wear * 0.1);
-      alb *= 0.75 + 0.45 * c.g; alb = mix(alb, vec3(0.10, 0.040, 0.016) * (0.5 + c.g), rust * wear * 1.3);
-      gR = clamp(gR + (c.r - 0.5) * 0.35 + rust * 0.4, 0.1, 1.0); gM *= 1.0 - rust * 0.9; gB = c.g * 0.0009 * near;
-    } else { alb *= 0.7 + 0.5 * b.r; gB = b.g * 0.012 + c.g * 0.002 * near; }
-    alb = mix(alb, vec3(0.085, 0.075, 0.060), up * smoothstep(0.35, 0.8, b.r + 0.12) * 0.55 * wear);   // dust on ledges
+    float up = clamp(N.y, 0.0, 1.0), side = 1.0 - abs(N.y), dist = length(cameraPosition - P);
+    vec4 a = nz(P * 0.055), b = nz(P * 0.31 + 0.3), st = nz(vec3(P.x * 0.55, P.y * 0.03, P.z * 0.55) + 0.17);
+    int l = k == 0 ? 2 : k == 1 ? 3 : k == 2 ? 4 : k == 3 ? 7 : k == 5 ? 0 : k == 6 ? 5 : k == 7 ? 6 : k == 8 ? 8 : k == 9 ? 9 : 1;
+    Surf s = surf(l, P, N, 1.0, dx, dy); float tone = s.a.x * 2.0, cav = s.a.y; vec3 dn = s.dn; float streak = smoothstep(0.52, 0.72, st.g) * side, damp = smoothstep(0.50, 0.68, a.g * 0.55 + st.g * 0.5);
+    if (k == 5) { // rock: close-up relief from the same joints, seepage, mineral stains, lime
+      if (dist < 26.0) { Surf s2 = surf(1, P, N, 0.9, dx, dy); dn += s2.dn * 0.75 * smoothstep(26.0, 12.0, dist); tone *= 0.80 + 0.40 * s2.a.x; cav = min(cav, 0.35 + s2.a.y); }
+      alb *= tone * (0.55 + 0.9 * a.r); alb *= mix(0.32, 1.12, smoothstep(0.25, 0.65, cav)); alb = mix(alb, alb * vec3(1.35, 0.98, 0.66), smoothstep(0.5, 0.7, b.g) * 0.7); float wet = damp * wear; alb *= mix(1.0, 0.42, wet); gR = mix(0.88, 0.22, wet * smoothstep(0.3, 0.6, s.h)); alb = mix(alb, vec3(0.34, 0.32, 0.27), smoothstep(0.70, 0.80, st.g) * side * 0.55);
+    } else if (k == 0 || k == 11) {
+      alb *= tone * (0.70 + 0.6 * a.r) * mix(0.55, 1.06, smoothstep(0.25, 0.6, cav)); float wet = damp * wear; alb *= mix(1.0, 0.45, wet); gR = mix(clamp(0.74 + (s.a.z - 0.5) * 0.7, 0.4, 1.0), 0.20, wet * 0.8);
+      alb = mix(alb, vec3(0.15, 0.066, 0.026), streak * smoothstep(0.48, 0.72, b.g) * wear * 0.62); alb = mix(alb, vec3(0.33, 0.32, 0.28), smoothstep(0.68, 0.8, st.b * 0.5 + b.r * 0.5) * side * 0.35 * wear); alb = mix(alb, vec3(0.030, 0.027, 0.022), smoothstep(0.30, 0.0, fract(P.y * 0.0)) * 0.0 + bend * 0.25);
+    } else if (k == 1) { // paint over steel: chips gather on edges and in patches, rust bleeds down
+      float chip = clamp(s.wear * smoothstep(0.42, 0.60, b.g * 0.6 + b.r * 0.4 + wear * 0.16) + bend * smoothstep(0.35, 0.6, nz(P * 3.1).r + wear * 0.12) * 1.2, 0.0, 1.0); vec3 rust = mix(vec3(0.10, 0.034, 0.012), vec3(0.19, 0.17, 0.155), smoothstep(0.55, 0.75, nz(P * 2.0).g) * 0.8);
+      alb *= tone * (0.80 + 0.35 * b.r); alb = mix(alb, vec3(0.13, 0.055, 0.022), streak * smoothstep(0.45, 0.70, b.g) * wear * 0.75); alb = mix(alb, rust, chip); alb *= mix(1.0, 0.55, smoothstep(0.5, 0.75, a.g) * wear * 0.6) * mix(0.6, 1.03, smoothstep(0.2, 0.55, cav)); gR = clamp(gR + (s.a.z - 0.5) * 0.5 + chip * 0.3, 0.12, 1.0); gM *= 1.0 - chip * 0.6;
+    } else if (k == 2) {
+      float rs = clamp(s.wear * (0.35 + wear) * smoothstep(0.38, 0.62, b.g), 0.0, 1.0); alb *= 0.55 + 0.75 * s.a.x; alb = mix(alb, mix(vec3(0.075, 0.026, 0.010), vec3(0.19, 0.070, 0.022), s.a.w), rs); alb = mix(alb, vec3(0.42, 0.42, 0.41), bend * (1.0 - rs) * 0.4); gR = clamp(gR + (s.a.z - 0.5) * 0.55 + rs * 0.42, 0.14, 1.0); gM *= 1.0 - rs * 0.92;
+    } else if (k == 3) { dn *= 1.0 - smoothstep(2.0, 9.0, dist); alb *= (0.65 + 0.7 * s.a.x) * (0.62 + 0.7 * b.r); alb = mix(alb, vec3(0.055, 0.046, 0.034), smoothstep(0.45, 0.7, b.g) * wear * 0.6); }
+    else if (k == 6) { // floor: dirt in the traffic, oil, standing water where it sags
+      alb *= tone * (0.65 + 0.7 * a.r); float oil = smoothstep(0.62, 0.74, b.g * 0.6 + a.b * 0.3), pud = smoothstep(0.55, 0.62, a.g * 0.65 + b.r * 0.35 - s.h * 0.16 + wear * 0.08) * up; alb *= mix(1.0, 0.42, oil); alb = mix(alb, alb * 0.42, pud); gR = mix(clamp(0.70 + (s.a.z - 0.5) * 0.7 - oil * 0.25, 0.25, 1.0), 0.045, pud); dn *= 1.0 - pud;
+    } else if (k == 7) { alb *= mix(1.0, tone, 0.75) * (0.86 + 0.28 * a.r); alb = mix(alb, alb * vec3(0.55, 0.50, 0.42), streak * 0.55 * wear); alb *= mix(1.0, 0.60, smoothstep(0.35, 0.0, P.y) * side * wear); gR = clamp(gR + (s.a.z - 0.5) * 0.5, 0.2, 1.0); }
+    else if (k == 8) { alb *= tone * (0.6 + 0.8 * a.r); gR = mix(0.75, 0.05, s.wear); alb *= mix(1.0, 0.4, s.wear); alb = mix(alb, vec3(0.040, 0.0055, 0.004), smoothstep(0.52, 0.66, b.g) * 0.65); dn *= 1.0 - s.wear; }
+    else if (k == 9) { float rs = smoothstep(0.50, 0.68, b.g * 0.7 + s.wear * 0.3) * wear; alb *= 0.55 + 0.8 * s.a.x; alb = mix(alb, vec3(0.40, 0.40, 0.39), s.a.w * 0.35 * (1.0 - rs)); alb = mix(alb, vec3(0.10, 0.038, 0.015), rs * (1.0 - s.a.w * 0.5)); gR = clamp(0.42 + rs * 0.45 - s.a.w * 0.12, 0.15, 1.0); gM = 0.75 * (1.0 - rs); }
+    alb = mix(alb, vec3(0.105, 0.092, 0.072), up * smoothstep(0.42, 0.72, b.r + 0.1) * (k == 6 || k == 9 || k == 8 ? 0.12 : 0.55) * wear);
+    gN = normalize(N + dn - N * dot(dn, N)); vec3 fn = fwidth(gN); gR = sqrt(clamp(gR * gR + min(0.20, dot(fn, fn) * 0.5), 0.0, 1.0)); // specular that would sparkle becomes roughness
   }
-  diffuseColor.rgb = alb;
+  diffuseColor.rgb = max(alb, vec3(0.0));
 }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, 0.06, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (gB != 0.0) normal = bumpW(-vViewPosition, normal, gB, faceDirection);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, 0.05, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vSurf.z < 3.5 || vSurf.z > 4.5) normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;');
     patchLamps(sh);
     // metals keep some body under the analytic lamps
-    sh.fragmentShader = sh.fragmentShader.replace('reflectedLight.indirectDiffuse += ld * material.diffuseColor', 'reflectedLight.indirectDiffuse += ld * mix(material.diffuseColor, diffuseColor.rgb * 0.55, metalnessFactor)');
+    sh.fragmentShader = sh.fragmentShader.replace('reflectedLight.indirectDiffuse += ld * material.diffuseColor', 'reflectedLight.indirectDiffuse += ld * mix(material.diffuseColor, diffuseColor.rgb * 0.5, metalnessFactor)').replace('reflectedLight.indirectSpecular += ls', 'reflectedLight.indirectSpecular += ls * mix(vec3(1.0), diffuseColor.rgb * 16.0, metalnessFactor)');
   };
   return m;
 }
-
 // Open steel surfaces drawn as filtered coverage: near = real holes, far = the right average density.
 export function openMaterial(noise, kind) {
   const m = new THREE.MeshStandardMaterial({ color: kind === 'grate' ? 0x6d7173 : 0x7d8284, roughness: 0.5, metalness: 0.55, transparent: true, side: THREE.DoubleSide, depthWrite: kind === 'grate' });

@@ -60,8 +60,7 @@ export const SOLDIER = {
       p.push(ellipsoid(off(J['shin' + s], 0, -0.005, 0.052), 0.05, 0.072, 0.028, null, { k: 0.004, mat: S.GEAR, bones: ['shin' + s] }));
       p.push(torus(off(J['shin' + s], 0, 0.028, 0.0), 0.062, 0.0065, null, { k: 0.002, mat: S.GEAR, bones: ['shin' + s, 'thigh' + s] }));
       p.push(torus(off(J['shin' + s], 0, -0.045, -0.002), 0.06, 0.0065, null, { k: 0.002, mat: S.GEAR, bones: ['shin' + s] }));
-      p.push(roundBox(A.at(0.34, 0.062, 0), 0.0045, 0.036, 0.032, 0.003, A.basis, { k: 0.002, mat: S.PATCH, bones: ['uarm' + s] }));
-      p.push(cyl(F.at(0.8), F.at(0.98), 0.0385, 0.004, { k: 0.003, mat: S.GLOVE, bones: ['ftw' + s, 'hand' + s] }));
+            p.push(cyl(F.at(0.8), F.at(0.98), 0.0385, 0.004, { k: 0.003, mat: S.GLOVE, bones: ['ftw' + s, 'hand' + s] }));
       p.push(torus(Sh.at(0.6), 0.055, 0.007, Sh.basis, { k: 0.005, mat: S.CLOTH, bones: ['shin' + s] }));
       if (s === 'R') {
         p.push(roundBox(T.at(0.38, 0.098, 0.012), 0.019, 0.085, 0.036, 0.01, T.basis, { k: 0.003, mat: S.PLATE, bones: ['thighR'] }));
@@ -70,6 +69,26 @@ export const SOLDIER = {
         p.push(torus(T.at(0.5), 0.089, 0.006, T.basis, { k: 0.002, mat: S.PLATE, bones: ['thighR'] }));
       }
     }
+    // ---- assault armour: collar, layered shoulders, elbow and forearm shells, groin and thigh plates, greaves
+    for (let i = 0; i < 9; i++) { const t = (i / 8 - 0.5) * 4.4, x = Math.sin(t) * 0.102, z = -Math.cos(t) * 0.094 - 0.004, y = -0.035 + (Math.cos(t) > 0 ? 0.022 : -0.008); p.push(roundBox(off(J.neck, x, y, z), 0.034, 0.042, 0.0085, 0.007, basisEuler(-7 * Math.cos(t), 180 - t * 57.3, 0), { k: 0.007, mat: S.PLATE, bones: ['chest', 'neck'] })); }
+    for (const [s, m] of SIDES) {
+      const T = limb(J['thigh' + s], J['shin' + s], m), A = limb(J['uarm' + s], J['farm' + s], m), F = limb(J['farm' + s], J['hand' + s], m), Sh = limb(J['shin' + s], J['foot' + s], m), up = ['uarm' + s, 'clav' + s];
+      for (let i = 0; i < 3; i++) p.push(ellipsoid(A.at(0.02 + i * 0.17, 0.022 - i * 0.003, 0), 0.066 - i * 0.004, 0.062, 0.079 - i * 0.004, A.basis, { k: 0.0035, mat: S.HELMET, bones: i ? ['uarm' + s] : up }));
+      p.push(roundBox(A.at(0.62, 0.060, 0), 0.006, 0.052, 0.040, 0.005, A.basis, { k: 0.003, mat: S.HELMET, bones: ['uarm' + s] })); p.push(roundBox(A.at(0.62, 0.0665, 0), 0.0025, 0.034, 0.029, 0.002, A.basis, { k: 0.001, mat: S.PATCH, bones: ['uarm' + s] }));
+      p.push(ellipsoid(off(J['farm' + s], m * 0.012, 0.0, -0.034), 0.040, 0.050, 0.030, A.basis, { k: 0.003, mat: S.GEAR, bones: ['farm' + s, 'uarm' + s] })); for (const t of [-0.10, 0.10]) p.push(torus(F.at(t + 0.02), 0.052, 0.0055, F.basis, { k: 0.002, mat: S.GEAR, bones: ['farm' + s] }));
+      p.push(roundCone(F.at(0.24, 0.012, 0.0), F.at(0.78, 0.008, 0.0), 0.0545, 0.0435, { k: 0.004, mat: S.HELMET, bones: ['farm' + s, 'ftw' + s] })); p.push(roundBox(F.at(0.5, 0.050, 0.004), 0.007, 0.058, 0.021, 0.005, F.basis, { k: 0.003, mat: S.GEAR, bones: ['farm' + s, 'ftw' + s] }));
+      p.push(roundBox(T.at(0.30, 0.050, 0.062), 0.050, 0.098, 0.0125, 0.012, T.basis, { k: 0.006, mat: S.PLATE, bones: ['thigh' + s] })); p.push(roundBox(T.at(0.52, 0.026, 0.069), 0.046, 0.046, 0.011, 0.010, T.basis, { k: 0.004, mat: S.PLATE, bones: ['thigh' + s] }));
+      p.push(ellipsoid(off(J['shin' + s], 0, 0.004, 0.061), 0.053, 0.070, 0.026, null, { k: 0.003, mat: S.HELMET, bones: ['shin' + s] })); p.push(roundBox(off(J['shin' + s], 0, 0.004, 0.088), 0.026, 0.040, 0.004, 0.004, null, { k: 0.004, mat: S.GEAR, bones: ['shin' + s] }));
+      p.push(roundCone(Sh.at(0.20, 0, 0.026), Sh.at(0.66, 0, 0.024), 0.0535, 0.0465, { k: 0.005, mat: S.HELMET, bones: ['shin' + s] })); p.push(roundBox(Sh.at(0.42, 0, 0.074), 0.007, 0.078, 0.008, 0.006, Sh.basis, { k: 0.006, mat: S.HELMET, bones: ['shin' + s] })); for (const t of [0.26, 0.60]) p.push(torus(Sh.at(t), 0.062 - t * 0.008, 0.006, Sh.basis, { k: 0.002, mat: S.GEAR, bones: ['shin' + s] }));
+      p.push(roundBox(off(J.chest, m * 0.098, 0.165, 0.128), 0.020, 0.013, 0.010, 0.004, basisEuler(-30, 0, 0), { k: 0.002, mat: S.GEAR, bones: ['chest'] }));
+    }
+    p.push(roundBox(off(J.hips, 0, -0.075, 0.112), 0.062, 0.072, 0.014, 0.013, basisEuler(8, 0, 0), { k: 0.006, mat: S.PLATE, bones: ['hips'] }));
+    // pack: frame, radio, bedroll, whip antenna
+    p.push(roundBox(off(J.chest, 0, 0.005, -0.215), 0.118, 0.165, 0.062, 0.024, basisEuler(3, 0, 0), { k: 0.006, mat: S.CLOTH, bones: ['chest', 'sp2'], tag: 'pack' })); p.push(roundBox(off(J.chest, 0, -0.05, -0.283), 0.086, 0.070, 0.026, 0.016, basisEuler(3, 0, 0), { k: 0.004, mat: S.CLOTH, bones: ['chest', 'sp2'] })); p.push(roundBox(off(J.chest, 0, 0.098, -0.281), 0.074, 0.024, 0.004, 0.003, basisEuler(3, 0, 0), { k: 0.001, mat: S.PATCH, bones: ['chest'] }));
+    p.push(roundCone(off(J.sp2, -0.13, -0.045, -0.205), off(J.sp2, 0.13, -0.045, -0.205), 0.050, 0.050, { k: 0.004, mat: S.PLATE, bones: ['sp2', 'sp1'] })); for (const x of [-0.07, 0.07]) p.push(torus(off(J.sp2, x, -0.045, -0.205), 0.0525, 0.006, basisEuler(0, 0, 90), { k: 0.002, mat: S.GEAR, bones: ['sp2', 'sp1'] }));
+    p.push(roundBox(off(J.chest, 0.118, 0.09, -0.21), 0.022, 0.072, 0.040, 0.006, null, { k: 0.002, mat: S.GEAR, bones: ['chest'] })); p.push(roundCone(off(J.chest, 0.118, 0.16, -0.21), off(J.chest, 0.132, 0.60, -0.25), 0.0055, 0.003, { k: 0.002, mat: S.GEAR, bones: ['chest'] }));
+    // four-tube night optic hinged up on the brow
+    p.push(roundBox(off(H, 0, 0.224, 0.140), 0.050, 0.013, 0.020, 0.005, basisEuler(-38, 0, 0), { k: 0.003, mat: S.GEAR, bones: ['head'] })); for (const x of [-0.047, -0.017, 0.017, 0.047]) { p.push(cyl(off(H, x, 0.216, 0.142), off(H, x * 1.18, 0.262, 0.192), 0.0155, 0.003, { k: 0.002, mat: S.GEAR, bones: ['head'] })); p.push(cyl(off(H, x * 1.18, 0.258, 0.188), off(H, x * 1.2, 0.2655, 0.196), 0.0125, 0.001, { k: 0.0005, mat: S.LENS, bones: ['head'] })); }
     hands(p, rig, { mat: S.GLOVE, size: 1.1 });
     boots(p, rig, { mat: S.BOOT, sole: S.BOOT, shaft: 0.42, shaftR: 0.056, w: 1.06 });
     return p;
@@ -87,6 +106,6 @@ export const SOLDIER = {
   },
   parts(rig, lod) {
     if (lod) return lodPart(lod);
-    return stdParts(rig, { neckY: rig.J.neck.y + 0.045, body: 0.0074, head: 0.0044, hand: 0.0046, wrist: 0.86 });
+    return stdParts(rig, { neckY: rig.J.neck.y + 0.045, body: 0.0064, head: 0.0036, hand: 0.0046, wrist: 0.86 });
   },
 };

@@ -47,6 +47,16 @@ export const TROOP_CLIPS = [
   { style: HUMAN_STYLE, seed: 2, pose: (b1, t) => { b1.look.yaw = n(t * 0.4, 1) * 0.7; b1.look.pitch = 0.25; holdRifle(b1, RIFLE.low); } },
   { style: HUMAN_STYLE, seed: 5, pose: (b1, t) => { b1.look.pitch = 0.5; b1.crouchT = 0.12; b1.add.chest = [8, 0, 0]; holdRifle(b1, RIFLE.down, n(t * 0.35, 2) * 0.16, n(t * 0.3, 8) * 0.06); } },
   { style: HUMAN_STYLE, seed: 8, period: 2 * 1.27 * 1, pose: (b1) => { b1.vel.set(0, 0, 1.2); holdRifle(b1, RIFLE.low); } },
+  // down on one knee at a firing slot
+  { style: HUMAN_STYLE, seed: 11, pose: (b1, t) => { b1.crouchT = 1.35; b1.add.chest = [14, 0, 0]; b1.look.pitch = 0.32; holdRifle(b1, RIFLE.aim, n(t * 0.3, 2) * 0.2, 0.34 + n(t * 0.25, 8) * 0.05); } },
+  // both hands on the spade grips of the heavy gun
+  { style: HUMAN_STYLE, seed: 14, pose: (b1, t) => { b1.crouchT = 0.22; b1.add.sp2 = [9, 0, 0]; b1.add.chest = [9, n(t * 0.3, 3) * 6, 0]; b1.look.pitch = 0.3; for (const [s, i] of [['L', 1], ['R', -1]]) { const h = b1.hand[s]; h.w = 1; h.grip = 0.75; h.q = null; h.p.set(i * 0.075, 1.1, 0.52).add(b1.pos); } } },
+  // firing from the shoulder
+  { style: HUMAN_STYLE, seed: 17, pose: (b1, t) => { const k = Math.max(0, Math.sin(t * Math.PI * 9)) ** 6; b1.crouchT = 0.3; b1.add.chest = [10 - k * 5, 0, 0]; b1.look.pitch = 0.4; holdRifle(b1, { o: [RIFLE.aim.o[0], RIFLE.aim.o[1], RIFLE.aim.o[2] - k * 0.022], r: RIFLE.aim.r }, n(t * 1.2, 2) * 0.10, 0.36 + n(t, 8) * 0.05 - k * 0.02); } },
+  // directing: one arm out over the pit, the other at the throat microphone
+  { style: HUMAN_STYLE, seed: 20, pose: (b1, t) => { const p = Math.max(0, n(t * 0.5, 4)) * 1.4; b1.look.yaw = n(t * 0.4, 1) * 0.9; b1.look.pitch = 0.2; b1.add.uarmR = [-70 * p, 0, -12 * p]; b1.add.farmR = [-8 * p, 0, 0]; b1.add.uarmL = [-46, 0, 10]; b1.add.farmL = [-104, -26, 0]; b1.hand.L.grip = 0.6; b1.hand.R.grip = 0.15; } },
+  // double time
+  { style: HUMAN_STYLE, seed: 23, period: 2 * 0.72, pose: (b1) => { b1.vel.set(0, 0, 3.1); holdRifle(b1, RIFLE.ready); } },
 ];
 
 // A plain service rifle, built in its own frame: grip at the origin, barrel +Z, sights +Y.

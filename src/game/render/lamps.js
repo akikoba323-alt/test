@@ -12,18 +12,24 @@ export const lampU = {
   uSpotP: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 1)) },   // position, range
   uSpotD: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, -1, 0, 0.98)) }, // direction, cos(outer)
   uSpotC: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) },
+  uFireP: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFireC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
+  // baked light volumes: A = the hall, B = everything indoors (offices are stored behind the lower level)
+  tGA0: { value: null }, tGA1: { value: null }, tGB0: { value: null }, tGB1: { value: null },
+  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
 };
 export const PIT = -9.5;
 
 export const LAMP_GLSL = /* glsl */ `
 uniform float uTime, uFloodI, uDeckI, uRoadI, uAlarm, uFill;
 uniform vec3 uDark;
-uniform vec4 uSpotP[5]; uniform vec4 uSpotD[5]; uniform vec3 uSpotC[5];
+uniform vec4 uSpotP[5]; uniform vec4 uSpotD[5]; uniform vec3 uSpotC[5]; uniform vec4 uFireP[8]; uniform vec3 uFireC[8];
+precision highp sampler3D;
+uniform sampler3D tGA0, tGA1, tGB0, tGB1; uniform vec3 uGA0, uGA1, uGB0, uGB1; uniform float uGBz, uOffice, uCorr;
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 // one point-like lamp with a downward cone: returns irradiance colour and adds a GGX-ish highlight
 void lampAdd(vec3 P, vec3 N, vec3 Vd, float rough, vec3 lp, vec3 col, float range, float cone, inout vec3 diff, inout vec3 spec) {
   vec3 d = lp - P; float r2 = dot(d, d); float r = sqrt(r2);
-  float win = clamp(1.0 - r / range, 0.0, 1.0); win *= win;
+  if (cone > 1.0) return; float win = clamp(1.0 - r / range, 0.0, 1.0); win *= win;
   if (win <= 0.0) return;
   vec3 L = d / r;
   float dn = smoothstep(cone, cone + 0.35, L.y);
@@ -36,68 +42,35 @@ void lampAdd(vec3 P, vec3 N, vec3 Vd, float rough, vec3 lp, vec3 col, float rang
   float den = nh * nh * (a2 - 1.0) + 1.0;
   spec += E * nl * min(a2 / (3.1416 * den * den), 40.0) * 0.045 * (1.0 + 3.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0));
 }
-float lampOn(float i, float dead) {
-  float h = hash1(i);
-  if (h < dead) return 0.0;
-  if (h > 0.93) return 0.35 + 0.65 * step(0.45, fract(sin(floor(uTime * 11.0) * 12.99 + i) * 43758.5)); // failing tube
-  return 1.0;
+// baked light: average (rgb) and dominant direction (length = how directional) per cell, two volumes
+void giAt(vec3 P, vec3 N, out vec3 R0, out vec3 D) {
+  vec4 g0, g1;
+  if (P.z > 0.35) { vec3 u = (P + N * 0.55 - uGA0) * uGA1; g0 = texture(tGA0, u); g1 = texture(tGA1, u); R0 = g0.rgb * g0.rgb * 24.0 * uFloodI; }
+  else { vec3 q = P + N * 0.20; q.z = q.z < -60.0 ? q.z + uGBz : q.z; vec3 u = (q - uGB0) * uGB1; g0 = texture(tGB0, u); g1 = texture(tGB1, u); R0 = g0.rgb * g0.rgb * 6.0 * (P.z < -60.0 ? uOffice : uCorr); }
+  D = g1.xyz * 2.0 - 1.0;
 }
 void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spec) {
-  diff = vec3(0.0); spec = vec3(0.0);
-  if (P.z > 1.0) {
-    // vault floods, two rows, every 24 m
-    float fi = floor(P.z / 24.0);
-    for (int k = 0; k < 2; k++) {
-      float i = fi + float(k) + (fract(P.z / 24.0) < 0.5 ? -0.5 : 0.5) - 0.5; i = floor(i + 0.5);
-      if (i < 0.0) continue;
-      float z = i * 24.0 + 12.0;
-      vec3 c = vec3(0.74, 0.96, 1.0) * 19.0 * uFloodI;
-      lampAdd(P, N, Vd, rough, vec3(-6.2, 10.6, z), c * lampOn(i * 2.0 + 1.0, 0.16), 34.0, 0.18, diff, spec);
-      lampAdd(P, N, Vd, rough, vec3(6.2, 10.6, z), c * lampOn(i * 2.0 + 2.0, 0.16), 34.0, 0.18, diff, spec);
-    }
+  diff = vec3(0.0); spec = vec3(0.0); vec3 R0, D; giAt(P, N, R0, D);
+  float r = clamp(length(D), 0.0, 0.96); vec3 L = D / max(r, 1e-3); float q = max(0.5 + 0.5 * dot(L, N), 1e-4), p = 1.0 + 2.0 * r, a0 = (1.0 - r) / (1.0 + r);
+  diff += R0 * (a0 + (1.0 - a0) * (p + 1.0) * pow(q, p));
+  { vec3 H = normalize(L + Vd); float a = max(rough * rough, 0.03), nh = max(dot(N, H), 0.0), a2 = a * a, den = nh * nh * (a2 - 1.0) + 1.0; spec += R0 * 4.0 * r * max(dot(N, L), 0.0) * min(a2 / (3.1416 * den * den), 14.0) * 0.045 * (1.0 + 4.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); spec += R0 * (1.0 - rough) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); }
+  if (P.z > 0.35) {
     // sodium lamps along the walkway, every 9 m, on alternating posts
     float di = floor(P.z / 9.0);
     for (int k = -1; k <= 1; k++) {
-      float i = di + float(k);
-      if (i < 0.0) continue;
-      float z = i * 9.0 + 4.5, sx = mod(i, 2.0) < 0.5 ? -1.17 : 1.17;
-      float on = (z > uDark.x && z < uDark.y) ? uDark.z : 1.0;
-      float al = uAlarm * (0.35 + 0.65 * max(0.0, sin(uTime * 5.5 - z * 0.12)));
-      vec3 c = mix(vec3(1.0, 0.50, 0.16) * 8.2 * on, vec3(1.0, 0.05, 0.03) * 11.0 * al, uAlarm) * uDeckI;
-      lampAdd(P, N, Vd, rough, vec3(sx, 2.55, z), c, 13.0, -0.25, diff, spec);
+      float i = di + float(k); if (i < 0.0 || i > 10.0) continue;
+      float z = i * 9.0 + 4.5, sx = mod(i, 2.0) < 0.5 ? -1.17 : 1.17, on = (z > uDark.x && z < uDark.y) ? uDark.z : 1.0, al = uAlarm * (0.35 + 0.65 * max(0.0, sin(uTime * 5.5 - z * 0.12)));
+      vec3 c = mix(vec3(1.0, 0.50, 0.16) * 9.0 * on, vec3(1.0, 0.05, 0.03) * 12.0 * al, uAlarm) * uDeckI;
+      lampAdd(P, N, Vd, rough, vec3(sx, 2.55, z), c, 13.0, P.y < -0.4 ? 1.2 : -0.25, diff, spec);   // the deck itself keeps this light off the pit
     }
-    // truck road under the left wall
-    float ri = floor(P.z / 14.0);
-    for (int k = 0; k < 2; k++) {
-      float i = floor(ri + float(k) + (fract(P.z / 14.0) < 0.5 ? -1.0 : 0.0) + 0.5);
-      if (i < 0.0) continue;
-      lampAdd(P, N, Vd, rough, vec3(10.4, -1.2, i * 14.0 + 7.0), vec3(1.0, 0.72, 0.42) * 12.0 * uRoadI, 15.0, -0.3, diff, spec);
-      // work lights slung under the road edge and the gallery, raking across the heads
-      lampAdd(P, N, Vd, rough, vec3(6.0, -4.75, i * 14.0 + 7.0), vec3(1.0, 0.80, 0.46) * 23.0 * uRoadI * lampOn(i + 31.0, 0.12), 17.0, -0.2, diff, spec);
-      lampAdd(P, N, Vd, rough, vec3(-8.5, -3.1, i * 14.0 + 7.0), vec3(0.62, 0.96, 0.88) * 21.0 * uRoadI * lampOn(i + 67.0, 0.12), 17.0, -0.2, diff, spec);
+    // alarm beacons turning on both terraces
+    if (uAlarm > 0.01) { float ph = uTime * 4.2 + floor(P.z / 24.0 + 0.5) * 1.7; vec3 bp = vec3(sign(P.x) * 20.0, 6.5, floor(P.z / 24.0 + 0.5) * 24.0), v = bp - P; float rr = length(v); vec2 bd = vec2(cos(ph), sin(ph)); float sw = pow(max(0.0, dot(normalize(v.xz), bd)), 5.0) + 0.10; diff += vec3(1.0, 0.045, 0.02) * uAlarm * sw * 5.0 * max(dot(N, v / rr) * 0.7 + 0.3, 0.0) / (1.0 + rr * rr * 0.012); }
+    for (int i = 0; i < SPOTS; i++) { // searchlights (index 4 is the player's lamp, used only by surfaces without real light objects)
+      if (uSpotC[i].x + uSpotC[i].y <= 0.0) continue; vec3 d = uSpotP[i].xyz - P; float rr = length(d); vec3 Ls = d / rr; float c = dot(-Ls, uSpotD[i].xyz), k = smoothstep(uSpotD[i].w, mix(uSpotD[i].w, 1.0, 0.55), c), w = clamp(1.0 - rr / uSpotP[i].w, 0.0, 1.0);
+      diff += uSpotC[i] * k * w * max(dot(N, Ls) * 0.85 + 0.15, 0.0) / (1.0 + rr * rr * 0.004);
     }
-    // bounce: cold from above, warm from the sodium, dying toward the pit floor
-    float h = clamp((P.y + 9.5) / 21.0, 0.0, 1.0);
-    vec3 amb = mix(vec3(0.030, 0.036, 0.034), vec3(0.064, 0.082, 0.092), h) * (0.75 + 0.25 * N.y);
-    // searchlights (index 4 is the player's lamp, used only by surfaces without real light objects)
-    for (int i = 0; i < SPOTS; i++) {
-      if (uSpotC[i].x + uSpotC[i].y <= 0.0) continue;
-      vec3 d = uSpotP[i].xyz - P; float r = length(d); vec3 L = d / r;
-      float c = dot(-L, uSpotD[i].xyz), k = smoothstep(uSpotD[i].w, mix(uSpotD[i].w, 1.0, 0.55), c);
-      float w = clamp(1.0 - r / uSpotP[i].w, 0.0, 1.0);
-      diff += uSpotC[i] * k * w * max(dot(N, L) * 0.85 + 0.15, 0.0) / (1.0 + r * r * 0.004);
-    }
-    diff += (amb * uFloodI + vec3(0.05, 0.004, 0.003) * uAlarm) * uFill;
-  } else {
-    // entry corridor: caged tubes every 5 m
-    float i = floor(P.z / 5.0);
-    for (int k = -1; k <= 1; k++) {
-      float j = i + float(k); float z = j * 5.0 + 2.5;
-      if (z > 0.0) continue;
-      vec3 c = mix(vec3(0.86, 1.0, 0.94) * 5.6 * (j == -2.0 ? lampOn(999.0, 0.0) * (0.55 + 0.45 * step(0.2, fract(uTime * 1.7))) : 1.0), vec3(1.0, 0.05, 0.03) * 5.0 * (0.3 + 0.7 * max(0.0, sin(uTime * 5.5))), uAlarm);
-      lampAdd(P, N, Vd, rough, vec3(0.0, 2.92, z), c, 8.5, -0.2, diff, spec);
-    }
-    diff += vec3(0.052, 0.062, 0.058) * (0.8 + 0.2 * N.y) + vec3(0.16, 0.19, 0.17) * max(0.0, -N.y);
+    // muzzle flashes and fire: up to eight momentary lights
+    for (int i = 0; i < 8; i++) { if (uFireC[i].x <= 0.0) continue; vec3 v = uFireP[i].xyz - P; float rr = length(v), w = clamp(1.0 - rr / uFireP[i].w, 0.0, 1.0); diff += uFireC[i] * w * w * max(dot(N, v / rr) * 0.75 + 0.25, 0.0) / (1.0 + rr * rr * 0.05); }
   }
 }
 `;

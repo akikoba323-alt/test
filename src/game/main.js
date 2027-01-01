@@ -1,6 +1,8 @@
 // 収容率97% — boot, loop and the glue between bodies, stage, camera, light and sound.
 import * as THREE from 'three';
 import { noiseVolume } from './render/noise.js';
+import { buildSurfaces } from './render/surf.js';
+import { loadLight } from './render/gi.js';
 import { Post } from './render/post.js';
 import { frameLights, QUALITY } from './render/frame.js';
 import { lampU, PIT } from './render/lamps.js';
@@ -39,10 +41,10 @@ class Game {
     if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|Mali|Adreno/i.test(n)) return 'medium'; return 'high';
   }
   async init(qname, tick) {
-    this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; await tick('質感', 0.05); const noise = noiseVolume(); await tick('質感', 0.15);
+    this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; await tick('質感', 0.05); const noise = noiseVolume(); await tick('質感', 0.10); buildSurfaces(this.r, q.tex); await loadLight(); await tick('質感', 0.18);
     this.stage = new Stage(); await this.stage.init(sc, noise, q, tick); const lv = this.stage.lv; await tick('人を配置', 0.72);
     const [gw, gz, gs] = await Promise.all(['worker', 'zombie', 'soldier'].map(loadGeometry)), S = (t, o) => skinMaterial(t, noise, o); this.ground = new Ground(lv);
-    const floorAt = (x, y, z) => (z < 0.2 || (Math.abs(x) < DECK + 0.04 && z < END + 0.2 && y > -0.35) || (z > END && Math.abs(x) < 3.6 && y > -0.35) ? 0 : PIT + 1.3);
+    const floorAt = (x, y, z) => (z < 0.2 || (Math.abs(x) < DECK + 0.04 && z < END + 0.2 && y > -0.35) || (z > END && Math.abs(x) < 5.2 && y > -0.35) ? 0 : PIT + 1.3);
     this.hero = new Hero(gw, S(TABLES.worker, { emit: [0, 0, 0], grime: 1 }), this.ground);
     const t2 = TABLES.worker.map((t) => ({ ...t })); t2[5] = { c: [0.46, 0.45, 0.40], r: 0.4, k: 0 }; t2[7] = { c: [0.035, 0.085, 0.13], r: 0.55, k: 0 }; t2[1] = { ...t2[1], c: t2[1].c.map((v, i) => v * [0.86, 0.85, 0.80][i]) }; this.mate = new Mate(gw, S(t2, { emit: [5, 4.6, 3.8], grime: 1.35, blood: 0 }), this.ground);
     this.undead = new Undead(gz, S(TABLES.zombie, { blood: 1 }), floorAt); this.troopers = [0, 1].map((i) => new Trooper(gs, S(TABLES.soldier, {}), lv.mat, 40 + i * 9)); for (const b of [this.hero, this.mate, this.undead, ...this.troopers]) sc.add(b.b.group);
@@ -83,7 +85,7 @@ class Game {
     const al = U.uAlarm.value; let k = 0; if (z < 0.2) { const i = Math.floor(z / 5), lz = i * 5 + 2.5; this.lKey.position.set(0, 2.86, Math.min(-2.5, lz)); this.lKey.color.setRGB(0.88, 1, 0.94); k = smooth(2.5, 1.7, Math.abs(z - this.lKey.position.z)) * 9; } else { const i = Math.max(0, Math.min(10, Math.round((z - 4.5) / 9))), lz = i * 9 + 4.5; this.lKey.position.set(i % 2 ? 1.17 : -1.17, 2.46, lz); this.lKey.color.setRGB(1, al > 0.5 ? 0.04 : 0.52, al > 0.5 ? 0.02 : 0.18); const dead = lz > U.uDark.value.x && lz < U.uDark.value.y; k = smooth(4.5, 3.2, Math.abs(z - lz)) * (dead ? al * 14 : 15); if (al > 0.5) k *= 0.35 + 0.65 * Math.max(0, Math.sin(this.time * 5.5 - lz * 0.12)); } this.lKey.target.position.set(this.lKey.position.x * 0.2, 0, this.lKey.position.z); this.lKey.target.updateMatrixWorld(); this.lKey.intensity = k;
     this.lMuzzle.intensity = this.flash * 260;
     if (this.story.fill > 0.01) { const S = this.story, m = this.camera.matrixWorld.elements, p = S.fillAt; this.lKey.position.set(p.x + m[0] * -0.75 + m[8] * 0.75, p.y + 0.95, p.z + m[2] * -0.75 + m[10] * 0.75); this.lKey.target.position.copy(p); this.lKey.target.updateMatrixWorld(); this.lKey.color.setRGB(1, 0.86, 0.68); this.lKey.intensity = 3.4 * S.fill; }
-    if (this.weapons) this.troopers.forEach((t, i) => { const s = [1, 3][i]; if (!t.b.group.visible) return; U.uSpotP.value[s].set(t.muzzle.x, t.muzzle.y, t.muzzle.z, 34); U.uSpotD.value[s].set(t.dir.x, t.dir.y, t.dir.z, Math.cos(0.15)); U.uSpotC.value[s].set(8, 8.4, 8.8); }); else this.stage.search.forEach((s, i) => { U.uSpotP.value[i].set(...s.p, 62); U.uSpotC.value[i].set(20, 22, 22); });
+    if (this.weapons) this.troopers.forEach((t, i) => { const s = [1, 3][i]; if (!t.b.group.visible) return; U.uSpotP.value[s].set(t.muzzle.x, t.muzzle.y, t.muzzle.z, 34); U.uSpotD.value[s].set(t.dir.x, t.dir.y, t.dir.z, Math.cos(0.15)); U.uSpotC.value[s].set(8, 8.4, 8.8); }); this.stage.beam = this.weapons ? 0 : 1;
   }
   draw() {
     const { story, hero, undead } = this, z = this.camera.position.z, inside = smooth(1.5, -1.5, z); this.r.info.reset(); const act = story?.clinch, near = act ? this.camera.position.distanceTo(undead.b.boneWorld('head', _a)) : story?.stage;

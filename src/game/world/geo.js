@@ -12,17 +12,36 @@ export const MAT = {
   yellow: { c: rgb(196, 148, 30), r: 0.48, m: 0.1, k: 1, w: 0.55 }, red: { c: rgb(150, 34, 24), r: 0.5, m: 0.1, k: 1, w: 0.45 }, grey: { c: rgb(92, 97, 98), r: 0.55, m: 0.15, k: 1, w: 0.5 },
   green: { c: rgb(62, 74, 58), r: 0.62, m: 0.1, k: 1, w: 0.5 }, white: { c: rgb(190, 188, 178), r: 0.55, m: 0, k: 1, w: 0.4 }, black: { c: rgb(24, 24, 25), r: 0.7, m: 0, k: 3, w: 0.3 },
   duct: { c: rgb(172, 128, 40), r: 0.72, m: 0, k: 3, w: 0.6 }, canvas: { c: rgb(76, 80, 62), r: 0.95, m: 0, k: 3, w: 0.6 }, blue: { c: rgb(40, 74, 104), r: 0.5, m: 0.1, k: 1, w: 0.4 },
+  rock: { c: [0.118, 0.110, 0.100], r: 0.9, m: 0, k: 5, w: 1 }, floor: { c: rgb(98, 95, 88), r: 0.7, m: 0, k: 6, w: 0.7 }, plaster: { c: rgb(190, 188, 178), r: 0.8, m: 0, k: 7, w: 0.4 }, mud: { c: [0.050, 0.041, 0.030], r: 0.7, m: 0, k: 8, w: 1 }, tread: { c: rgb(118, 120, 120), r: 0.45, m: 0.75, k: 9, w: 0.7 }, shot: { c: rgb(112, 110, 104), r: 0.9, m: 0, k: 11, w: 0.8 },
+  armour: { c: rgb(58, 62, 52), r: 0.62, m: 0.15, k: 1, w: 0.5 }, gun: { c: rgb(34, 35, 36), r: 0.42, m: 0.6, k: 2, w: 0.15 }, sand: { c: rgb(116, 106, 82), r: 0.95, m: 0, k: 3, w: 0.7 }, tyre: { c: rgb(22, 22, 22), r: 0.85, m: 0, k: 3, w: 0.6 }, optic: { c: [0.012, 0.018, 0.022], r: 0.06, m: 0, k: 10, w: 0.2 }, lampB: { c: [0.55, 0.8, 1], r: 1, m: 0, k: 4, w: 3 }, lampG: { c: [1, 0.78, 0.46], r: 1, m: 0, k: 4, w: 5 },
   lampW: { c: [0.86, 1, 0.95], r: 1, m: 0, k: 4, w: 9 }, lampS: { c: [1, 0.5, 0.15], r: 1, m: 0, k: 4, w: 13 }, lampR: { c: [1, 0.05, 0.03], r: 1, m: 0, k: 4, w: 6 }, lampF: { c: [0.8, 0.96, 1], r: 1, m: 0, k: 4, w: 14 },
 };
 
+const t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
 export class Geo {
   constructor(chunk = 24) { this.chunk = chunk; this.map = new Map(); }
-  bucket(z) {
+  bucket(z) { if (this.bz != null) z = this.bz;
     const k = Math.floor(z / this.chunk);
     if (!this.map.has(k)) this.map.set(k, { p: [], n: [], c: [], s: [], i: [] });
     return this.map.get(k);
   }
-  push(b, x, y, z, nx, ny, nz, m) { b.p.push(x, y, z); b.n.push(nx, ny, nz); b.c.push(m.c[0], m.c[1], m.c[2]); b.s.push(m.r, m.m, m.k, m.w); return b.p.length / 3 - 1; }
+  // everything built until the next call is placed by this transform
+  at(x = 0, y = 0, z = 0, yaw = 0, pitch = 0) { this.T = arguments.length ? new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).setPosition(x, y, z) : null; this.bz = arguments.length ? z : null; return this; }
+  // any eight-cornered block (corner bits x, y, z) with bevelled edges
+  hex(P, m, o = {}) {
+    const b = this.bucket(o.bz ?? P.reduce((a, q) => a + q[2], 0) / 8), r = o.r ?? 0.012, C = P.map((q) => new THREE.Vector3(...q)), mid = C.reduce((a, q) => a.add(q), new THREE.Vector3()).divideScalar(8), id = {};
+    for (let a = 0; a < 3; a++) { const o1 = 1 << ((a + 1) % 3), o2 = 1 << ((a + 2) % 3); for (const sd of [0, 1 << a]) { const A = C[sd], B = C[sd | o1], D = C[sd | o2], E = C[sd | o1 | o2], N = new THREE.Vector3().crossVectors(E.clone().sub(A), D.clone().sub(B)).normalize(), fc = A.clone().add(B).add(D).add(E).multiplyScalar(0.25); if (N.dot(fc.sub(mid)) < 0) N.negate(); for (const c of [sd, sd | o1, sd | o2, sd | o1 | o2]) { const q = C[c].clone(); for (const n2 of [o1, o2]) { const d = C[c ^ n2].clone().sub(C[c]), l = d.length(); if (l > 1e-6) q.addScaledVector(d, Math.min(r / l, 0.45)); } id[a * 8 + c] = this.push(b, q.x, q.y, q.z, N.x, N.y, N.z, m); } } }
+    this.weld(b, id); return this;
+  }
+  weld(b, id) {
+    const quad = (p, q, s, t, f) => { if (f) b.i.push(p, s, q, p, t, s); else b.i.push(p, q, s, p, s, t); }, X = (a, c) => id[a * 8 + c];
+    quad(X(0, 0), X(0, 4), X(0, 6), X(0, 2)); quad(X(0, 1), X(0, 3), X(0, 7), X(0, 5)); quad(X(1, 0), X(1, 1), X(1, 5), X(1, 4)); quad(X(1, 2), X(1, 6), X(1, 7), X(1, 3)); quad(X(2, 0), X(2, 2), X(2, 3), X(2, 1)); quad(X(2, 4), X(2, 5), X(2, 7), X(2, 6));
+    for (const [a1, a2, bit, s1, s2] of [[1, 2, 1, 2, 4], [0, 2, 2, 1, 4], [0, 1, 4, 1, 2]]) for (const i of [0, 1]) for (const j of [0, 1]) { const e = i * s1 + j * s2; quad(X(a1, e), X(a1, e + bit), X(a2, e + bit), X(a2, e), ((i ^ j) === 0) !== (bit === 2)); }
+    for (let c = 0; c < 8; c++) { const f = ((c & 1) ^ ((c >> 1) & 1) ^ ((c >> 2) & 1)) === 0; if (f) b.i.push(X(0, c), X(1, c), X(2, c)); else b.i.push(X(0, c), X(2, c), X(1, c)); }
+  }
+  // loft between two sections across z: [z, yBottom, yTop, halfBottom, halfTop], optional centre x
+  loft(a, b, m, o = {}) { const x = o.x ?? 0, P = []; for (let c = 0; c < 8; c++) { const s = c & 4 ? b : a, sx = c & 1 ? 1 : -1, top = c & 2; P.push([x + sx * (top ? s[4] : s[3]), top ? s[2] : s[1], s[0]]); } return this.hex(P, m, o); }
+  push(b, x, y, z, nx, ny, nz, m) { if (this.T) { t1.set(x, y, z).applyMatrix4(this.T); t2.set(nx, ny, nz).transformDirection(this.T); x = t1.x; y = t1.y; z = t1.z; nx = t2.x; ny = t2.y; nz = t2.z; } b.p.push(x, y, z); b.n.push(nx, ny, nz); b.c.push(m.c[0], m.c[1], m.c[2]); b.s.push(m.r, m.m, m.k, m.w); return b.p.length / 3 - 1; }
   // chamfered box; rot = Euler radians or quaternion
   box(cx, cy, cz, sx, sy, sz, m, o = {}) {
     const b = this.bucket(o.bz ?? cz), hx = sx / 2, hy = sy / 2, hz = sz / 2, r = Math.min(o.r ?? 0.008, hx * 0.8, hy * 0.8, hz * 0.8);
