@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Geo, MAT as M } from '../world/geo.js';
 import { K, hs, n3, sp, ss, mix, clamp, wood, tint, curve, lathe, bolt, holed, skin } from './airkit.js';
 
-const CAST = { c: [0.118, 0.140, 0.122], r: 0.44, m: 0, k: 1, w: 0.75 }, STEEL = { ...M.steel, c: [0.27, 0.265, 0.25], r: 0.34, w: 0.25 }, DARK = { ...M.steelD, w: 0.5 }, HOLE = { c: [0.003, 0.003, 0.003], r: 1, m: 0, k: 0, w: 0 }, BLACK = { c: [0.0145, 0.0140, 0.0138], r: 0.34, m: 0, k: 10, w: 0.5 }, UP = new THREE.Vector3(0, 1, 0);
+const CAST = { c: [0.300, 0.325, 0.280], r: 0.40, m: 0, k: 1, w: 0.75 }, STEEL = { ...M.steel, c: [0.42, 0.41, 0.39], r: 0.34, w: 0.25 }, DARK = { ...M.steelD, w: 0.5 }, HOLE = { c: [0.003, 0.003, 0.003], r: 1, m: 0, k: 0, w: 0 }, BLACK = { c: [0.0145, 0.0140, 0.0138], r: 0.34, m: 0, k: 10, w: 0.5 }, UP = new THREE.Vector3(0, 1, 0);
 const LEN = 0.84, N = 132, SIDES = 6;
 // the receiver. Its own frame is that of the other two in this building: the grip along x, both caps down, the cord at -x
 export function receiver(G) {
@@ -16,7 +16,7 @@ export function receiver(G) {
 }
 // o: at (on the face of the board, the middle of the box), yaw, roof: how high the pipe goes, sign(name, x, y, z, w)
 export function wallPhone(mat, g, gc, o) {
-  const TF = new THREE.Matrix4().makeRotationY(o.yaw).setPosition(o.at), root = new THREE.Group(), QF = new THREE.Quaternion().setFromAxisAngle(UP, o.yaw); for (const q of [g, gc]) q.at(o.at.x, o.at.y, o.at.z, o.yaw); const BRD = { ...wood([0.165, 0.122, 0.078], 0.7), r: 0.85 };
+  const TF = new THREE.Matrix4().makeRotationY(o.yaw).setPosition(o.at), root = new THREE.Group(), QF = new THREE.Quaternion().setFromAxisAngle(UP, o.yaw); for (const q of [g, gc]) q.at(o.at.x, o.at.y, o.at.z, o.yaw); const BRD = { ...wood([0.225, 0.168, 0.110], 0.5), r: 0.85 };
   // two boards, two battens behind them, four bolts that go a long way into the salt
   for (let k = 0; k < 3; k++) gc.box(-0.168 + k * 0.141, 0.0 + (hs(k * 7) - 0.5) * 0.02, -0.017, 0.137, 0.72, 0.034, tint(BRD, 0.88 + hs(k * 3 + 1) * 0.3), { r: 0.005, rot: [0, 0, (hs(k) - 0.5) * 0.010] }); for (const y of [-0.26, 0.27]) { gc.box(-0.027, y, -0.075, 0.46, 0.085, 0.085, tint(BRD, 0.6), { r: 0.006 }); for (const x of [-0.195, 0.140]) { g.box(x, y, 0.003, 0.046, 0.046, 0.006, DARK, { r: 0.002, rot: [0, 0, hs(x + y) * 0.5] }); bolt(g, [x, y, 0.006], [0, 0, 1], 0.010, DARK); } }
   // the box: a back flange with ears, a body that narrows, a face that stands a little proud
@@ -24,7 +24,7 @@ export function wallPhone(mat, g, gc, o) {
   const prof = [[0.008, 0, 0], [0.060, 0.0025, 0.0025], [0.064, 0.0025, 0.0025], [0.0648, 0.0045, 0.0045], [0.0664, 0.0045, 0.0045], [0.0672, 0.0015, 0.0015], [0.088, 0.0045, 0.0045], [0.0950, 0.0085, 0.0085], [0.0978, 0.0150, 0.0150], [0.0984, 0.0300, 0.0300]], ring = (a, w, h, r) => { const c = Math.cos(a), s = Math.sin(a), k = Math.max(Math.abs(c) / 1, Math.abs(s) / 1), L = 1 / k, x = c * L, y = s * L, m = (v, e) => Math.sign(v) * Math.min(Math.abs(v), 1) * e; let X = m(x, w), Y = m(y, h); const dx = Math.abs(X) - (w - r), dy = Math.abs(Y) - (h - r); if (dx > 0 && dy > 0) { const l = Math.hypot(dx, dy); X = Math.sign(X) * (w - r + dx / l * r); Y = Math.sign(Y) * (h - r + dy / l * r); } return [X, Y]; };
   skin(gc, (u, v) => { const k = Math.min(prof.length - 1.0001, v * (prof.length - 1)), i = Math.floor(k), t = k - i, a = prof[i], b = prof[i + 1], ang = u * K * 2, [x, y] = ring(ang, W - mix(a[1], b[1], t), H - mix(a[2], b[2], t), 0.017); return [x, y, mix(a[0], b[0], t)]; }, 48, 9, () => CAST, [0, 0, 9], o.at.z); gc.box(0, 0, 0.0978, (W - 0.030) * 2 + 0.004, (H - 0.030) * 2 + 0.004, 0.0012, CAST, { r: 0.0004 });
   // the plate with the keys, and the holes one listens to while one waits
-  const P = [0.006, -0.032], zf = 0.0986; g.box(P[0], P[1], zf + 0.0006, 0.094, 0.118, 0.0020, { ...STEEL, c: [0.205, 0.20, 0.19], r: 0.38 }, { r: 0.0006 }); for (const x of [-1, 1]) for (const y of [-1, 1]) lathe(g, [P[0] + x * 0.041, P[1] + y * 0.053, zf + 0.0015], [0, 0, 1], [[0, 0.0032], [0.0012, 0.0026], [0.0016, 0]], 10, STEEL);
+  const P = [0.006, -0.032], zf = 0.0986; g.box(P[0], P[1], zf + 0.0006, 0.094, 0.118, 0.0020, { ...STEEL, c: [0.34, 0.335, 0.32], r: 0.36 }, { r: 0.0006 }); for (const x of [-1, 1]) for (const y of [-1, 1]) lathe(g, [P[0] + x * 0.041, P[1] + y * 0.053, zf + 0.0015], [0, 0, 1], [[0, 0.0032], [0.0012, 0.0026], [0.0016, 0]], 10, STEEL);
   for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) { const x = P[0] + (i - 1) * 0.0238, y = P[1] + 0.0345 - j * 0.0230, n = j * 3 + i; lathe(g, [x, y, zf + 0.0014], [0, 0, 1], [[0.0008, 0.0098], [0.0008, 0.0084]], 12, HOLE); lathe(g, [x, y, zf + 0.0006], [0, 0, 1], [[0.0006, 0.0084], [0.0044, 0.0083], [0.0055, 0.0068], [0.0057, 0]], 14, { ...STEEL, r: 0.26 }); if (n < 9 || n === 10) o.sign('k' + (n === 10 ? 0 : n + 1), x, y, zf + 0.0066, 0.0088); }
   for (let j = 0; j < 3; j++) for (let i = 0; i < 8; i++) g.tube([P[0] + (i - 3.5) * 0.0088 + (j % 2 ? 0.0044 : 0) - 0.0022, 0.0530 + j * 0.0082, 0.0975], [P[0] + (i - 3.5) * 0.0088 + (j % 2 ? 0.0044 : 0) - 0.0022, 0.0530 + j * 0.0082, 0.0990], 0.0021, HOLE, 6);
   // where the receiver hangs: two cups held out from the flank, and the tongue that knows whether it is there
