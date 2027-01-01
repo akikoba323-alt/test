@@ -6,6 +6,7 @@ import { CELLS, cx, yawAt } from '../mine/drift.js';
 import { damp, smooth, wrap } from '../actor/ik.js';
 import { noise2 } from '../../core/rng.js';
 import { ductY } from './attack.js';
+import { startle } from '../actor/react.js';
 import { above, stageAbove, shift, ORDER } from './above.js';
 import { UP, CAGE } from '../mine/line.js';
 import { act } from './acting.js';
@@ -31,7 +32,7 @@ const REST = { irena: 'focus', holt: 'stern', woman1: 'tired', man1: 'tired', ma
 export class Story {
   constructor(g) { this.g = g; this.reset(); }
   reset(from = 'start') {
-    this.cp = from; this.rev = false; this.calling = null; this.clinch = null; this.hurt = 0; this.g.attack?.reset(); this.g.stage.reset(); this.blackRate = 1.5; this.g.mate.hurt = this.g.mate.show = 0; this.g.mate.pose = null; this.g.mate.lead = 1.5; this.g.uCut?.set(0, 0); this.g.mate.b.group.visible = true;
+    this.cp = from; this.g.ground.zTop = undefined; this.rev = false; this.calling = null; this.clinch = null; this.hurt = 0; this.g.attack?.reset(); this.g.stage.reset(); this.blackRate = 1.5; this.g.mate.hurt = this.g.mate.show = 0; this.g.mate.pose = null; this.g.mate.lead = 1.5; this.g.uCut?.set(0, 0); this.g.mate.b.group.visible = true;
     const { hero, mate, stage, ground, cam, ui } = this.g; ui.clear(); this.black = 1; this.fade = 1; this.shot = null; this.lookAt = null; this.follow = 0; this.mode = null; this.slow = 0; this.queue = []; this.qT = 0; this.wait = 0; this.pr = null; this.heard = new Set(); this.drone = 0; this.rage = 0; this.quake = 0; this.open = 0.25; this.hushK = 1; this.next = null; this.aimAt = null;
     stage.gateT = stage.gateK = 0; stage.flick = 0; stage.power = 1; stage.quiet = 0; ground.shut = true; hero.locked = false; hero.auto = hero.pose = null; hero.light = false; hero.crouch = false; hero.b.place(cx(1.3) + 0.32, 0, 1.25, -0.1); mate.b.place(cx(1.98) - 0.60, 0, 1.98, 1.5); mate.goal = { z: 1.98, off: -0.60, yaw: 1.5, stay: true }; cam.side = cam.sideS = 1; hero.locked = true; mate.talk = 0; mate.writeT = 0; mate.lookAt = null; cam.first = true; cam.yaw = 0.16; cam.pitch = 0.02; cam.stage = 0; cam.shot = null; cam.idle = 0;
     this.timers = []; this.pen = null; this.turn = 0; hero.b.faceO = null; hero.talk = 0; for (const n of Object.values(this.g.people)) n.b.group.visible = false; const up = ORDER.includes(from), sec = SECOND.includes(from); if (sec) { stageSecond(this, from); this.shot = null; } else if (up) { stageAbove(this, from); this.shot = null; } else { hero.wear(1); mate.wear(1); hero.canLight = true; mate.noBoard = false; this.g.clip.visible = true; this.g.attack.gone = false; stage.home(CAGE, 0); ground.lift = 0; ground.zMin = undefined; ground.zLow = undefined; this.g.uCut.set(0.001, 1); hero.b.group.visible = true; if (from !== 'lower') this.place(from); }
@@ -41,6 +42,7 @@ export class Story {
   react(dt) {
     const g = this.g, C = this.clinch, F = (b) => (b.fa ||= new FaceAct(b.seed)), all = [[g.hero.b, 'tired'], [g.mate.b, 'tired'], ...Object.entries(g.people).filter(([, p]) => p.b.group.visible).map(([n, p]) => [p.b, REST[n] || 'flat'])];
     for (const [b, m] of all) F(b).rest(m); const q = this.quake || 0, hit = q > (this.q0 || 0) + 0.2; this.q0 = q;
+    if (hit) { startle(all.map(([b]) => b), this.shockAt, Math.min(1, 0.25 + q * 0.75)); this.shockAt = null; }   // the body first, the face with it
     if (hit) for (const [b] of all) { const f = F(b); if (!f.talking) { f.feel('shock', 0.55 + (b.seed % 5) * 0.05, Math.min(1, 0.4 + q * 0.6)); f.next = ['worry', 3.2, 0.7]; } }
     for (const [b] of all) { const f = F(b); if (f.next && f.curT <= 0.02 && !f.talking) { f.feel(...f.next); f.next = null; } }
     const h = F(g.hero.b), n = g.attack && !g.attack.gone ? g.attack.near : null; if (C) h.feel(C.k < 0.35 ? 'pain' : 'fear', 0.3, 1); else if (n && n.dist < 3.2 && !h.talking) h.feel('fear', 0.4, 0.85); if (n && Math.abs(n.pos.z - g.mate.pos.z) < 3.5) { const m = F(g.mate.b); if (!m.talking) m.feel('angry', 0.4, 0.6); }
@@ -152,9 +154,9 @@ export class Story {
   *fight(z, o = {}) {
     const g = this.g, { hero, ui, cam } = g, C = this.clinch = { z, k: o.k ?? 0.42, t: 0 }; hero.locked = true; hero.light = true; hero.auto = hero.pose = null; z.st = 'held'; g.sfx?.play(g.sfx.growl[0], 1.1, z.pos, { ref: 4, wet: 0.3 }); cam.shake(0.6); let gr = 0.9;
     for (;;) {
-      const dt = this.dt; C.t += dt; if (g.inp.act) { C.k += o.gain ?? 0.095; ui.pressed(); cam.shake(0.12); } if (g.opt.hold && g.inp.hold) C.k += dt * 0.42; C.k -= dt * ((o.drain ?? 0.19) + Math.min(0.10, C.t * 0.012)); gr -= dt; if (gr < 0) { gr = 0.7 + Math.random() * 0.8; g.sfx?.play(g.sfx.growl[(Math.random() * 3) | 0], 0.9, z.pos, { ref: 4, wet: 0.3, rate: 0.9 + Math.random() * 0.3 }); }
+      const dt = this.dt; C.t += dt; if (g.inp.act) { z.lock?.press(); C.k += o.gain ?? 0.095; ui.pressed(); cam.shake(0.12); } if (g.opt.hold && g.inp.hold) C.k += dt * 0.42; C.k -= dt * ((o.drain ?? 0.19) + Math.min(0.10, C.t * 0.012)); gr -= dt; if (gr < 0) { gr = 0.7 + Math.random() * 0.8; g.sfx?.play(g.sfx.growl[(Math.random() * 3) | 0], 0.9, z.pos, { ref: 4, wet: 0.3, rate: 0.9 + Math.random() * 0.3 }); }
       ui.struggle(C.k); this.hurt = smooth(0.35, 0, C.k) * 0.9; const P = hero.pos, Q = z.pos, mx = (P.x + Q.x) / 2, mz = (P.z + Q.z) / 2, dx = Q.x - P.x, dz = Q.z - P.z, l = Math.hypot(dx, dz) || 1; C.s ??= this.sideOf(mx, mz, dx / l, dz / l); { const e = Math.min(1, C.t * 0.25), a = 0.80 - e * 0.10, b = 0.52 - e * 0.06; this.shot = { pos: V(P.x - dz / l * C.s * a - dx / l * b, 1.60 - e * 0.05, P.z + dx / l * C.s * a - dz / l * b), look: V(mx + dx / l * 0.16, 1.475, mz + dz / l * 0.16), fov: 44, rate: 5 }; }   // over his shoulder, close enough to count its teeth
-      if (C.k >= 1 || (o.until && o.until(C))) { ui.struggle(null); this.clinch = null; this.hurt = 0; hero.b.hand.L.w = hero.b.hand.R.w = 0; z.shove(V(dx / l, 0, dz / l), 3.2); g.sfx?.hit(0.8); hero.b.vel.set(-dx / l * 0.8, 0, -dz / l * 0.8); return true; }
+      if (C.k >= 1 || (o.until && o.until(C))) { ui.struggle(null); this.clinch = null; this.hurt = 0; hero.b.hand.L.w = hero.b.hand.R.w = 0; z.shove(V(dx / l, 0, dz / l)); g.sfx?.hit(0.8); hero.b.vel.set(-dx / l * 0.8, 0, -dz / l * 0.8); return true; }
       if (C.k <= 0) { ui.struggle(null); this.hurt = 1; g.sfx?.play(g.sfx.rip, 1.2, null); g.fx.blood(hero.b.boneWorld('neck', V()), V(dx / l, 0.2, dz / l), 60, 0.8); cam.shake(1); this.fade = 1; this.blackRate = 3.2; yield 1.9; this.clinch = null; this.dead = true; yield 60; }
       yield 0;
     }
@@ -172,7 +174,7 @@ export class Story {
       for (let t = 0, n = 0; t < 7.5; t += this.dt) { const u = Math.min(1, t / 6.6), e = u + Math.sin(u * 31) * 0.012; K.duct.z = 50.2 - e * 4.7; eye.copy(D(K.duct.z)); this.shot.look.lerp(D(K.duct.z - 0.2), 1 - Math.exp(-this.dt * 2)); if (t > n * 0.62) { n++; S()?.drag(D(K.duct.z), 1.5); this.quake = Math.max(this.quake, 0.05); } if (t > 1.3) this.once('k1' + this.tries, () => this.bg([G, '風は、膝で歩かない。'])); if (t > 4.2) this.once('k2' + this.tries, () => this.bg([J, '……ずっと、上にいたのか。'])); yield 0; }
       while (this.queue.length || this.qT > 0) yield 0.05; yield 1.5; S()?.drag(D(45.5), 1.0); yield 0.7;
       // it comes down
-      S()?.tearing(D(45.5)); S()?.sting(1); K.duct.tear(45.5); K.duct.want = 0; cam.shake(0.8); this.quake = 0.9; stage.off.push([40.5, 50, 0.12, 2.5]); stage.off.push([46, 47.2, 0.34, 1]); stage.boost = 2.1; stage.flick = 0.35; A.drop(cx(45.5) + 0.45, 45.5, -1.9, 0.75); stage.quiet = 0; this.hushK = 1; this.rage = 1; this.drone = 1; yield 0.35; this.shot = { pos: V(cx(46.7) - 1.35, 1.12, 46.75), look: V(cx(45.4) + 0.5, 0.62, 45.35), fov: 46, rate: 4 }; yield 0.9; stage.flick = 0.12;
+      S()?.tearing(D(45.5)); S()?.sting(1); K.duct.tear(45.5); K.duct.want = 0; cam.shake(0.8); this.shockAt = D(45.5); this.quake = 0.9; stage.off.push([40.5, 50, 0.12, 2.5]); stage.off.push([46, 47.2, 0.34, 1]); stage.boost = 2.1; stage.flick = 0.35; A.drop(cx(45.5) + 0.45, 45.5, 2.0, 0.75); stage.quiet = 0; this.hushK = 1; this.rage = 1; this.drone = 1; yield 0.35; hero.go(cx(45.2) - 1.2, 45.25, yawAt(45.3) + 1.25); this.shot = { pos: V(cx(46.7) - 1.35, 1.12, 46.75), look: V(cx(45.4) + 0.5, 0.62, 45.35), fov: 46, rate: 4 }; yield 0.9; stage.flick = 0.12;
       for (const i of [6, 7, 8]) stage.man(i, { clip: 1 }); stage.walk(6, cx(43.3) - 1.5, 43.3, 1.6, 1, 0.5); this.lookAt = null; hero.lookAt = null; mate.lookAt = null; this.bg([G, '撃つな！　支柱に当たる！']); while (A.st !== 'rush') yield 0; cam.view(Math.atan2(A.pos.x - hero.pos.x, A.pos.z - hero.pos.z), 0.02); this.shot = null; hero.auto = null; hero.locked = false; B2.drop(cx(48.2) + 0.5, 48.2, 2.6, 1.4); while (A.dist > 0.72) yield 0;
       const ok = yield* this.fight(A, { k: 0.45, gain: 0.1 }); if (!ok) return; this.bg([M, '今だ！']); yield 0.38; K.shoot(V(stage.troops.A[24] + 0.2, 1.45, 43.4), A); this.shot = { pos: V(cx(44.6) + 1.2, 1.5, 44.2), look: V(cx(46.6) - 0.5, 1.0, 46.9), fov: 50, rate: 5 }; yield 0.7;
       // the second one is already on somebody; the burst goes wide, and the prop takes it

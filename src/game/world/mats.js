@@ -106,6 +106,7 @@ diffuseColor.a = cov(vG); if (diffuseColor.a < 0.02) discard;`)
 export function signMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.05, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
   m.customProgramCacheKey = () => 'sign';
-  m.onBeforeCompile = (sh) => patchLamps(sh);
+  // the empty margin of a sign must not leave its own depth behind, or the wall gets a dark frame round nothing
+  m.onBeforeCompile = (sh) => { patchLamps(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'if (diffuseColor.a < 0.05) discard;'); };
   return m;
 }
