@@ -62,7 +62,7 @@ export class Body {
     const B = this.addE ||= {}; for (const n in this.add) { let G = E.add[n]; if (!G) { G = E.add[n] = this.al ? new Ease(3, 80, (o) => clamp(0.36 + 0.0075 * o, 0.36, 1.1) * this.al.o.tempo, LATE[n] || LATE[n.slice(0, -1)] || 0) : new Glide(3, 80 * J, 10.5 * J); if (!this.first) G.step(Z3, dt); } B[n] = G.step(this.add[n] || Z3, dt); }
     const ho = this.hipOff; this.hipE = E.hip.step([ho.x, ho.y, ho.z], dt); const c = Math.cos(this.yaw), n = Math.sin(this.yaw), mo = this.off = E.mass.step(this.pos.x, this.pos.z, dt), ox = this.pos.x + mo[0], oz = this.pos.z + mo[1]; qy.setFromAxisAngle(UP, this.yaw); qi.copy(qy).invert();
     for (const s of ['L', 'R']) {
-      let h = this.hand[s]; const e = E[s], al = this.al; if (al) { (al.held ||= {})[s] = h.w >= 0.02 && !h.rest; const g = al.held[s] ? null : al.want(s); h.lent = g ? 0.5 : Math.max(0, (h.lent || 0) - dt); if (g) h = this.gest(s, g); } const H = (this.handE ||= {})[s] ||= { p: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion(), w: 0, qw: 0, grip: 0, pinch: 0 }, m = s === 'L' ? 1 : -1; if (al) {   // taken or let go: the whole way is planned at once, by its length
+      let h = this.hand[s]; const e = E[s], al = this.al; if (al) { (al.held ||= {})[s] = h.w >= 0.02 && !h.rest || this.nurse[s] > 0.3; const g = al.held[s] ? null : al.want(s); h.lent = g ? 0.5 : Math.max(0, (h.lent || 0) - dt); if (g) h = this.gest(s, g); } const H = (this.handE ||= {})[s] ||= { p: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion(), w: 0, qw: 0, grip: 0, pinch: 0 }, m = s === 'L' ? 1 : -1; if (al) {   // taken or let go: the whole way is planned at once, by its length
         if (h.w < 0.02) e.fast = 1; else if (e.lw < 0.02 && h.plan === undefined && h.w > 0.15 && h.w < 0.6) e.fast = 0.5; const want = h.plan !== undefined ? h.plan : h.w > e.lw + 1e-4 || h.w > 0.985 ? 1 : h.w < e.lw - 1e-4 || h.w < 0.01 ? 0 : e.want; e.lw = h.w; if (this.first) e.r.set(e.want = want); else if (want !== e.want) { e.want = want; if (want) { v1.setFromMatrixPosition(this.b['hand' + s].matrixWorld); e.d = Math.max(0.08, v1.distanceTo(h.p) - (h.q ? 0.06 : 0)); } e.r.go(want, reachTime(e.d, al.o.tempo) * (want ? 1 : 1.1) * (e.fast || 1)); } H.w = sat(e.r.step(dt)); { const t0 = Math.min(0.16, e.r.T * 0.17), k = sat((e.r.t - t0) / Math.max(0.1, e.r.T - t0)), q = want ? k * k * k * (10 - 15 * k + 6 * k * k) : H.w; H.late = this.first ? H.w : want ? damp(H.late ?? 0, q, 40, dt) : Math.min(H.late, q); } H.d = e.ds = H.w < 0.02 ? e.d : damp(e.ds ?? e.d, e.d, 7, dt); h.plan = undefined;   // the wrist turns last, and is done before the hand arrives
         e.dx = (al.n(0.22, 31 + m) * 0.010 + al.n(0.7, 33 + m) * 0.0035) * (h.free || 0); e.dy = (al.n(0.19, 35 + m) * 0.008 + al.n(0.8, 37 + m) * 0.0028) * (h.free || 0);
       } else { H.w = sat(e.w.step([h.w], dt)[0]); H.late = H.w; H.d = 0; } const g = e.g.step([h.grip, h.pinch || 0], dt); H.grip = g[0]; H.pinch = g[1]; if (al && e.want && e.r.u < 1 && h.grip > 0.25) { const o = smooth(0.05, 0.60, e.r.u) * (1 - smooth(0.74, 1, e.r.u)); H.grip = mixf(H.grip, 0.10, o * 0.85); }   // the fingers open on the way and close as the hand slows down
@@ -274,11 +274,11 @@ export class Body {
     this.hipS.f = hy > this.hipS.x ? mixf(5, 1.4, o ? idle : 0) : 7; this.hipY = base + this.hipS.step(hy, dt); this.first = false; B.hips.position.set(0, this.hipY, 0);
     // the heel comes up as the knee gives: as far as it takes for the knee to be bent the way it is at that moment of a step
     for (const s of ['L', 'R']) {
-      const f = this.feet[s]; if (f.air || f.free) continue; const pf = (p + (s === 'R' ? 0.5 : 0)) % 1, q = f.pitch, hj = this.hipY + f.o.y + this.floor, D = () => { this.solveAnkle(f); return Math.hypot(f.ankle.x - f.jx, f.ankle.y - hj, f.ankle.z - f.jz); };
+      const f = this.feet[s], hj = this.hipY + f.o.y + this.floor, D = () => { this.solveAnkle(f); return Math.hypot(f.ankle.x - f.jx, f.ankle.y - hj, f.ankle.z - f.jz); }; if (f.air && cr > 0.4) this.heelUp(f, D, smooth(0.4, 0.9, cr)); if (f.air || f.free) continue; const pf = (p + (s === 'R' ? 0.5 : 0)) % 1, q = f.pitch;
       const w = f.hw = clamp((go ? 1 : 0) * smooth(0.45, 0.9, f.st) * ahead * some * A * f.trail * (1 - S.drag * 0.5), 0, (f.hw || 0) + dt * 7), d0 = D(), M = legAt(3 + 8 * run), m = 0.006; let L1 = mixf(d0, legAt(Math.max(3, G.at('knee', pf) + H['knee' + s])) + Math.min(0, low), w); { const e = L1 - M; if (e > -m) L1 = M - (e > m ? 0 : (m - e) * (m - e) / (4 * m)); }
       if (Math.abs(L1 - d0) > 1e-4 && f.trail > 0) { let a = L1 < d0 ? q : q * 0.6, b = L1 < d0 ? Math.max(q, 80 * f.trail) : q; for (let i = 0; i < 12; i++) { f.pitch = (a + b) * 0.5; if (D() > L1) a = f.pitch; else b = f.pitch; } f.pitch = (a + b) * 0.5; this.solveAnkle(f); }
       // low down the shin leans further than an ankle bends: the heel comes up
-      if (cr > 0.05 || this.hipE[1] < -0.05) { const bent = (x) => { f.pitch = x; const l = clamp(D(), Math.abs(l1 - l2) + 0.01, R0 - 1e-4), h = ((f.jx - f.ankle.x) * Math.sin(f.yaw) + (f.jz - f.ankle.z) * Math.cos(f.yaw)); return (Math.asin(clamp(h / l, -1, 1)) + Math.acos(clamp((l2 * l2 + l * l - l1 * l1) / (2 * l2 * l), -1, 1))) / DEG - x - 40; }; const x0 = f.pitch, e0 = bent(x0); if (e0 > 0) { let a = x0, b = x0 + 45; for (let i = 0; i < 9; i++) { const c = (a + b) * 0.5; if (bent(c) > 0) a = c; else b = c; } f.pitch = (a + b) * 0.5; } else f.pitch = x0; this.solveAnkle(f); }
+      if (cr > 0.05 || this.hipE[1] < -0.05) this.heelUp(f, D, 1);
       f.pv = (f.pitch - (f.lastP ?? f.pitch)) / dt;
     }
     for (const s of ['L', 'R']) this.feet[s].lastP = this.feet[s].pitch;
@@ -322,10 +322,12 @@ export class Body {
 
     if (this.old) this.letGo(dt);
     // ---- legs
+    const fl = this.feet.L.g, fr = this.feet.R.g, split = cr > 0.02 ? smooth(0.25, 0.60, Math.abs((fl.x - fr.x) * sy + (fl.z - fr.z) * cy)) : 0;   // one foot far before the other: the knees point ahead
     for (const s of ['L', 'R']) {
       const f = this.feet[s]; if (!f.air && f.age >= 0.08) f.ease = 0.008;
-      const ky = this.yaw + wrap(f.yaw - this.yaw) * 0.55 + f.m * (0.05 + cr * 0.28);
-      v2.set(Math.sin(ky), 0.12, Math.cos(ky));
+      let low = 0, sp = wrap(f.yaw - this.yaw) * 0.55 + f.m * (0.05 + cr * 0.28 * (1 - 0.85 * split)); v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1).normalize();
+      { const a = v3.x * sy + v3.z * cy, q = smooth(0.15, 0.6, -a); if (q > 0) { sp *= mixf(1, Math.sqrt(Math.max(0, 1 - a * a)), q); low = q * sat(cr) * 0.9; } }   // the leg somebody kneels on points back: its knee goes down to the floor, not out to the side
+      const ky = this.yaw + sp; v2.set(Math.sin(ky), 0.12 - low, Math.cos(ky));
       if (f.air || f.age < 0.08) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = legAt(0.5 + 8 * run * (f.air ? 1 : 1 - f.age / 0.08)), e = f.ease = damp(f.ease || 0.008, 0.008 + 0.034 * (1 - smooth(0.7, 1, f.u)) * smooth(0, 0.3 - 0.2 * run, f.u), 20 + 20 * run, dt); if (l > M - e) f.ankle.copy(v1).addScaledVector(v3, (M - e * Math.exp(-(l - M + e) / e)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, true); v1.set(0, -1, 0).applyQuaternion(B['thigh' + s].quaternion); (this.flex ||= { L: 0, R: 0 })[s] = Math.atan2(v1.z, -v1.y) / DEG;
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
@@ -428,6 +430,11 @@ export class Body {
     f.air = false; f.solo = false; f.late = false; f.free = false; f.st = 0; f.h = 0; f.age = 0; f.fresh = true;
     this.steps.push({ side: s, pos: f.g.clone(), speed });
     this.dip.v -= (0.02 + speed * 0.008) * k;
+  }
+  // the foot is turned down until the ankle is bent no further than it goes, with the shin where a hip at distance D() puts it
+  heelUp(f, D, w) {
+    const l1 = this.P.thigh, l2 = this.P.shin, x0 = f.pitch, bent = (x) => { f.pitch = x; const l = clamp(D(), Math.abs(l1 - l2) + 0.01, l1 + l2 - 1e-4), h = (f.jx - f.ankle.x) * Math.sin(f.yaw) + (f.jz - f.ankle.z) * Math.cos(f.yaw); return (Math.asin(clamp(h / l, -1, 1)) + Math.acos(clamp((l2 * l2 + l * l - l1 * l1) / (2 * l2 * l), -1, 1))) / DEG - x - 40; };
+    let p = x0; if (bent(x0) > 0) { let a = x0, b = x0 + (f.air ? 80 : 45); for (let i = 0; i < 9; i++) { const c = (a + b) * 0.5; if (bent(c) > 0) a = c; else b = c; } p = mixf(x0, (a + b) * 0.5, w); } f.pitch = p; this.solveAnkle(f);
   }
   solveAnkle(f) {
     const a = this.P.ankle, k = f.pitch * DEG;

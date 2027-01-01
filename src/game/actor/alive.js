@@ -134,7 +134,7 @@ export class Alive {
   }
   // what the gesturing hand wants: place from the breastbone, or null. s: 'L' | 'R'
   want(s) {
-    const g = this.g; if (!g || !g.on) return null; const m = s === 'L' ? 1 : -1, [a, b] = g.G.pts;
+    const g = this.g; if (!g || !g.on || g.G.other && (this.held?.L || this.held?.R)) return null; const m = s === 'L' ? 1 : -1, [a, b] = g.G.pts;
     if (g.hand !== s) { if (!g.G.other) return null; const p = g.G.other; return { p: [m * p[0], p[1], p[2]], X: back([0.3, 0.9, 0], m), Y: [m * 0.9, 0, -0.5], grip: 0.3, m }; }
     const z = g.size, h = this.n(0.3, 21) * 0.008; return { p: [m * (a[0] + (b[0] - a[0]) * g.u * z) + h, a[1] + (b[1] - a[1]) * g.u * z + h * 0.7, a[2] + (b[2] - a[2]) * g.u * z], X: back(g.G.X, m), Y: [m * g.G.Y[0], g.G.Y[1], g.G.Y[2]], grip: g.G.grip + 0.05 * this.n(0.4, 22), wrist: g.G.other ? g.u : 0, face: g.G.face, u: g.u, m };
   }
