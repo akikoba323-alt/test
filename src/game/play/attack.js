@@ -64,11 +64,13 @@ export class Ghoul {
     this.hold = hold * (0.75 + 0.5 * R()); this.fast = fast; this.set('fall');
   }
   // on its feet at z, out of sight, whatever it was doing before
-  bring(z) { const B = this.b; if (this.rag || this.up || this.over) { this.hide(); B.group.visible = true; B.place(cx(z) + lane(z), 0, z, Math.PI); } else B.pos.z = z; this.set('chase'); }
+  bring(z) { const B = this.b, S = this.whole, a = B.limpArm; this.whole = null; this.hide(); this.whole = S; B.limpArm = a; B.group.visible = true; B.place(cx(z) + lane(z), 0, z, Math.PI); B.vel.set(0, 0, 0); this.set('chase'); }
   limp(mode, o = {}) { return new Ragdoll(this.b, null, 1 / 60, () => 0, { mode, wall: this.rock, side: R() < 0.5 ? 'L' : 'R', ...o }); }
   set(st) { this.st = st; this.t = 0; }
   // thrown off: it goes as far as its feet can follow, and not always that far
   shove(dir, v = 2.1) { this.lock?.end(); this.lock = null; this.set('reel'); this.push.hit(this.b, dir.x * v, dir.z * v, 0.15 + 0.2 * R()); this.n.knock(dir.x * v * 0.7, dir.z * v * 0.7, 1, R() * 1.2 - 0.6); this.trip = R() < 0.3 ? 0.3 + 0.35 * R() : 9; this.stun = 1.0 + 1.1 * R(); this.wide = [0.5 + 0.6 * R(), 0.4 + 0.7 * R()]; }
+  // somebody it runs past pushes it off: it staggers aside and comes on
+  fend(dir) { if (this.up || this.rag || this.st === 'held') return; this.b.vel.addScaledVector(dir, 1.1); this.n.knock(dir.x * 1.5, dir.z * 1.5, 1, R() * 1.4 - 0.7); this.slow = 0.45 + 0.3 * R(); }
   // a round that does not stop it
   hurt(dir, part) { const [, high] = HIT[part], k = part === 'chest' || part === 'neck' ? 1.4 : 0.7; if (!this.up && !this.rag) { this.n.knock(dir.x * k, dir.z * k, high, R() * 1.6 - 0.8); this.slow = 0.35 + 0.35 * R(); } else if (this.rag) this.rag.kick(HIT[part][2], a.copy(dir).multiplyScalar(6));
     // and what it leaves: a leg that will not carry any more, an arm that only swings

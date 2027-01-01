@@ -13,6 +13,13 @@ export function meshSDF(prims, opts) {
   const N = nx * ny * nz;
   const F = new Float32Array(N).fill(1e3);
   const sxy = nx * ny;
+  // Only blocks the surface can pass through are filled in; the rest just know which side they are on.
+  const index = buildPrimIndex(prims, 0.08), B = 6, bx = Math.ceil(nx / B), by = Math.ceil(ny / B), bz = Math.ceil(nz / B), live = new Uint8Array(bx * by * bz), whole = opts.whole || prims.some((p) => p.op === 'int');
+  for (let k = 0; k < bz; k++) for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
+    const c = B / 2 - 0.5, d = whole ? 0 : evalIndexed(index, ox + (i * B + c) * h, oy + (j * B + c) * h, oz + (k * B + c) * h);
+    if (Math.abs(d) < B * h * 0.866 * 1.7 + 0.004) live[(k * by + j) * bx + i] = 1;
+    else if (d < 0) for (let q = k * B; q < Math.min(nz, k * B + B); q++) for (let w = j * B; w < Math.min(ny, j * B + B); w++) for (let e = i * B; e < Math.min(nx, i * B + B); e++) F[q * sxy + w * nx + e] = -1e3;
+  }
   for (const p of prims) {
     const pad = p.k + 3 * h;
     const b = p.infinite ? bb : p.bbox;
@@ -37,7 +44,9 @@ export function meshSDF(prims, opts) {
       for (let j = j0; j <= j1; j++) {
         const y = oy + j * h;
         const row = k * sxy + j * nx;
+        const lr = (Math.floor(k / B) * by + Math.floor(j / B)) * bx;
         for (let i = i0; i <= i1; i++) {
+          if (!live[lr + ((i / B) | 0)]) { i += B - 1 - i % B; continue; }
           const v = d(ox + i * h, y, z);
           const idx = row + i;
           F[idx] = op === 'add' ? smin(F[idx], v, kk) : smax(F[idx], -v, kk);
@@ -52,8 +61,6 @@ export function meshSDF(prims, opts) {
       F[idx] = Math.max(F[idx], region(ox + i * h, oy + j * h, oz + k * h));
     }
   }
-  const index = buildPrimIndex(prims, 0.08);
-
   // ---- surface nets
   const cellVert = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1);
   const cxy = (nx - 1) * (ny - 1);

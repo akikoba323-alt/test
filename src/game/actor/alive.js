@@ -82,7 +82,7 @@ export class Alive {
   // the eyes rest on one thing, then on another. Round (y0, p0), straying dy and dp; radians
   rove(dt, y0, p0, dy, dp, slow = 1) { const F = this.rv ||= { t: 0, y: 0, p: 0 }; F.t -= dt; if (F.t < 0) { F.t = (0.9 + 1.2 * this.rnd() + 4.5 * this.rnd() ** 2) * slow; F.y = clamp(this.g1(), -2.4, 2.4); F.p = clamp(this.g1(), -1.8, 2.2); } return [y0 + F.y * dy, p0 + F.p * dp]; }
   side() { const k = this.rnd() < 0.5 ? 1 : -1; return [k * (11 + 12 * this.rnd()), this.rnd() < 0.6 ? 6 + 9 * this.rnd() : -3 * this.rnd()]; }
-  tip() { this.tilt = [this.g1() * 3.2, this.g1() * 2.0]; }
+  tip() { this.tilt = [this.g1() * 3.2, Math.max(-1.8, Math.min(1.8, this.g1() * 1.1))]; }
   // now and then the thumb goes over the fingers, or the hand closes and opens once
   rubs(s) { const R = this.rb; return R && R.s === s ? R.a * Math.sin(PI * sat(R.t / R.T)) * (R.n ? 0.6 + 0.4 * Math.sin(2 * PI * R.n * R.t / R.T) : 1) : 0; }
   nod(A = 4, n = 1, at = 0) { this.nods.push({ at, A, f: 1.5, n }); }

@@ -172,12 +172,14 @@ export class Story {
   // three men in a passage two can hardly pass in: one goes back while the others keep their sights on what is coming, and
   // none of them may fire while somebody of their own is in the line
   cover(zs) {
-    const { stage, hero, mate, attack: K } = this.g, T = stage.troops, me = (i) => ({ x: T.A[i * 4], z: T.A[i * 4 + 2] }), now = () => zs.filter((z) => z.alive && z.st !== 'fall').sort((a, b) => a.pos.z - b.pos.z)[0], v = V();
+    const { g } = this, { stage, hero, mate, attack: K } = g, T = stage.troops, me = (i) => ({ x: T.A[i * 4], z: T.A[i * 4 + 2] }), now = () => zs.filter((z) => z.alive && z.st !== 'fall').sort((a, b) => a.pos.z - b.pos.z)[0], v = V();
     const clear = (a, b) => [hero.pos, mate.pos, ...[6, 7, 8].map(me)].every((p) => { const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2; return t < 0.08 || t > 1 || Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z) > 0.55; }), over = () => this.cp !== 'run' || hero.pos.z < 33;
     const aim = (i) => T.mind.track(i, () => { const z = now(); return z ? z.b.boneWorld('chest', v) : null; }), fire = (i) => { if (over()) { T.mind.track(i, null); return; } const z = now(), p = me(i); let t = 0.3 + 0.5 * Math.random(); if (z && z.pos.z > p.z - 0.5 && Math.hypot(z.pos.x - p.x, z.pos.z - p.z) < 7 && !stage.going?.[i]?.gone && clear(p, z.pos)) { const u = Math.random(), m = stage.shot(i); if (u < 0.55) K.round(m, z, ['chest', 'chest', 'arm', 'thigh'][(Math.random() * 4) | 0]); else K.round(m, null, null, V(z.pos.x + (Math.random() - 0.5) * 0.9, 1.1 + Math.random(), z.pos.z + 1.5)); t = 0.35 + 0.55 * Math.random(); } this.later(t, () => fire(i)); };
     const back = (i, o, z) => { if (!over()) stage.walk(i, cx(z) + o, z, 0.95, 5, 0.05, { back: true }); };
     if (me(6).z < 42) stage.man(6, { x: cx(43.9) + 0.5, z: 43.9, yaw: 0 }); if (me(7).z < 42) stage.man(7, { x: cx(44.9) + 1.55, z: 44.9, yaw: 0 }); stage.walk(8, cx(43.2) - 1.55, 43.2, 2.3, 5, 0.1);
     for (const [i, t] of [[7, 0.3], [6, 0.7], [8, 2.6]]) { if (i !== 8) stage.man(i, { clip: 5 }); this.later(t, () => { aim(i); fire(i); }); }
+    // one that gets in among them is pushed off with the rifle, by those who are quick enough
+    const met = new Set(), fend = () => { if (over()) return; for (const z of zs) if (z.alive && z.st !== 'fall' && z.st !== 'heap' && z.st !== 'rise') for (const i of [6, 7, 8]) { const p = me(i), dx = z.pos.x - p.x, dz = z.pos.z - p.z, l = Math.hypot(dx, dz), k = i + z.seed * 10; if (l > 0.95 || met.has(k)) continue; met.add(k); if (Math.random() < 0.3) { T.mind.fright(i, 0.8, { x: z.pos.x, y: 1.5, z: z.pos.z }); continue; } const y = wrap(Math.atan2(dx, dz) - T.A[i * 4 + 3]); T.mind.thrust(i, Math.sign(y)); z.fend(V(dx / l, 0, dz / l)); g.sfx?.hit(0.5); } this.later(0.05, fend); }; fend();
     this.later(1.3, () => back(7, 1.45, 42.6)); this.later(3.6, () => back(6, 0.9, 41.9)); this.later(5.6, () => back(8, -1.5, 41.3));
   }
   sideOf(x, z, dx, dz) { const G = this.g.ground; for (const s of [1, -1]) if (!G.solidAt(x - dz * s * 0.80 - dx * 0.75, 1.58, z + dx * s * 0.80 - dz * 0.75, 0.15)) return s; return 1; }
@@ -203,9 +205,9 @@ export class Story {
       const ok = yield* this.fight(A, { k: 0.45, gain: 0.1, side, help: true }); if (!ok) return; this.bg([M, '今だ！']); stage.man(6, { x: cx(43.95) + 0.35, z: 43.95, clip: 5 }); sight(6, A, 'head'); yield 0.38; K.shoot(stage.shot(6), A); this.later(0.27, () => { K.round(stage.shot(6), A, 'chest'); });
       // the picture stays on it until it has stopped falling
       for (let t = 0, f = this.shot.look.clone(), P = this.shot.pos.clone(), lim = cx(P.z) - 1.8; t < 1.15; t += this.dt) { f.lerp(A.b.boneWorld('chest', V()), 1 - Math.exp(-this.dt * 6)); P.x = damp(P.x, Math.max(P.x, lim), 5, this.dt); this.shot = { pos: P, look: f.clone().setY(Math.max(0.45, f.y)), fov: 48, rate: 4 }; yield 0; }
-      this.shot = { pos: V(cx(43.3) - 0.12, 1.62, 43.3), look: V(cx(46.6) - 0.15, 1.05, 46.9), fov: 52, rate: 3.4 }; yield 0.35;
+      stage.walk(7, cx(45.6) + 1.45, 45.6, 1.3, 5, yawAt(45.6)); this.shot = { pos: V(cx(44.15) - 0.12, 1.62, 44.15), look: V(cx(46.6) + 0.2, 1.05, 46.9), fov: 58, rate: 3.4 }; yield 0.55;
       // the other one loses his head: he empties half a magazine at the second of them, it runs away with him, and the prop takes it
-      const wild = V(cx(47.3) - 0.3, 1.25, 47.3), prop = V(cx(46) - 1.5, 1.2, 46.0); stage.man(7, { x: cx(45) + 1.55, z: 45.0, clip: 5 }); stage.troops.mind.track(7, () => wild); yield 0.25;
+      const wild = V(cx(47.3) - 0.3, 1.25, 47.3), prop = V(cx(46) - 1.5, 1.2, 46.0); stage.man(7, { clip: 5 }); stage.troops.mind.track(7, () => wild); yield 0.25;
       for (let i = 0; i < 9; i++) { const u = Math.min(1, i / 6); wild.lerp(prop, 0.28); const t = wild.clone(); t.x += (Math.random() - 0.5) * 0.35; t.y = 1.0 + u * 0.5 + Math.random() * 0.45; t.z += (Math.random() - 0.5) * 0.5; K.round(stage.shot(7), null, null, t); g.fx.sparks(t, 8); yield 0.075 + Math.random() * 0.035; } stage.troops.mind.track(7, null); S()?.creak(V(cx(46) - 2, 1, 46), 2); this.quake = 1; cam.shake(0.7); this.bg([G, '支柱が抜けた！　下がれ、下がれ！']); C2.drop(cx(47.1) + 0.5, 47.1, 2.9, 0.7, true); yield 0.9;
     }
     // ---- back the way you came

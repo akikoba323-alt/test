@@ -14,7 +14,7 @@ class Pass {
 }
 const V2 = () => new THREE.Vector2(), V3 = () => new THREE.Vector3(), M4 = () => new THREE.Matrix4();
 const LIN = 'float lz(float d, vec2 nf) { return nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }\nfloat ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }\n';
-const NL = 16, NS = 5, WB = 0.72;
+const NL = 16, NS = 5, WB = 0.60;
 
 const HALF = `uniform sampler2D tD; uniform vec2 nf; void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2; float a = texelFetch(tD, p, 0).r, b = texelFetch(tD, p + ivec2(1, 1), 0).r; float d = (int(gl_FragCoord.x + gl_FragCoord.y) & 1) == 0 ? min(a, b) : max(a, b); gl_FragColor = vec4(nf.x * nf.y / (nf.y - d * (nf.y - nf.x))); }`;
 
@@ -143,8 +143,8 @@ void main() {
   vec2 p = uvv * inS; ivec2 kb = ivec2(0), k0 = ivec2(floor(p + jit)), hi = ivec2(inS) - 1; float up = clamp(outS.x / inS.x, 1.0, 2.2), W = 0.0, W2 = 0.0, best = 0.0, dz = 1.0, mark = 0.0; vec3 sum = vec3(0.0), sof = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hh = vec3(-9.0);
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = clamp(k0 + ivec2(i, j), ivec2(0), hi); vec4 s4 = texelFetch(tC, q, 0); vec3 c = yc(fw(s4.rgb)); vec2 d = vec2(k0 + ivec2(i, j)) + 0.5 - jit - p; float w = exp(-dot(d, d) * 2.0 * up * up); sum += c * w; W += w; float w2 = exp(-dot(d, d) * 1.5); sof += c * w2; W2 += w2; best = max(best, w); m1 += c; m2 += c * c; lo = min(lo, c); hh = max(hh, c); float z = texelFetch(tD, q, 0).r; if (z < dz) { dz = z; mark = s4.a; kb = q; } }
   vec3 cur = sum / max(W, 1e-5); sof /= W2; m1 /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
-  vec4 wp = ip * vec4(uvv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); wp /= wp.w; bool own = mark < 0.9, known = false; if (own) { vec4 mv = texelFetch(tV, min(kb / 2, textureSize(tV, 0) - 1), 0); known = mv.w > 0.0 && abs(mv.w - lz(dz, nf)) < 0.22;
-    if (known) wp.xyz -= mv.xyz; else { float bd = 0.8; vec3 mvv = vec3(0.0); for (int i = 0; i < 6; i++) { if (mp[i].w <= 0.0) continue; vec3 e = wp.xyz - mp[i].xyz; float l = length(e.xz); if (l < bd && e.y > -0.2 && e.y < 2.2) { bd = l; mvv = md[i]; } } wp.xyz -= mvv; } } else { vec3 e = wp.xyz - cp; if (abs(e.x) < 1.25 && abs(e.z) < 1.45 && e.y > -0.2 && e.y < 2.75) wp.xyz -= cd; }
+  vec4 wp = ip * vec4(uvv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); wp /= wp.w; bool own = mark < 0.9, known = false; vec4 mv = texelFetch(tV, min(kb / 2, textureSize(tV, 0) - 1), 0); float zz = lz(dz, nf); if (own) { known = mv.w > 0.0 && abs(mv.w - zz) < 0.22;
+    if (known) wp.xyz -= mv.xyz; else { float bd = 0.8; vec3 mvv = vec3(0.0); for (int i = 0; i < 6; i++) { if (mp[i].w <= 0.0) continue; vec3 e = wp.xyz - mp[i].xyz; float l = length(e.xz); if (l < bd && e.y > -0.2 && e.y < 2.2) { bd = l; mvv = md[i]; } } wp.xyz -= mvv; } } else if (mv.w < 0.0 && abs(mv.w + zz) < 0.02 + zz * 0.012) wp.xyz -= mv.xyz; else { vec3 e = wp.xyz - cp; if (abs(e.x) < 1.25 && abs(e.z) < 1.45 && e.y > -0.2 && e.y < 2.75) wp.xyz -= cd; }
   vec4 q = pv * vec4(wp.xyz, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5; float mot = length((uv - uvv) * outS); bool off = fresh > 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
   if (off) { gl_FragColor = vec4(bw(max(cy(sof), 0.0)), 1.0); return; }
   vec3 h = yc(fw(hist(uv))); if (still > 0.0) { gl_FragColor = vec4(bw(max(cy(mix(h, cur, clamp(W * still, 0.0, 1.0))), 0.0)), 1.0); return; }
@@ -192,7 +192,7 @@ export class Post {
   adapt(t, f) {
     const r = this.r, dt = Math.min(0.1, Math.max(0, f.time - this.evTime)); this.evTime = f.time; if (f.cut) { this.evCut = true; this.evN = 0; }
     const set = (B, snap) => { let s = 0, w = 0; const a = [0, 0, 0]; for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) { const o = (y * 24 + x) * 4, k = Math.exp(-(((x - 11.5) / 9) ** 2) - ((y - 6.5) / 5.5) ** 2); s += k * B[o] / 255; w += k; for (let c = 0; c < 3; c++) a[c] += B[o + 1 + c]; }
-      const L = Math.pow(2, s / w * 12 - 9), rg = Math.log(Math.max(1, a[0]) / Math.max(1, a[1])) * 1.2, gb = Math.log(Math.max(1, a[1]) / Math.max(1, a[2])), q = rg > 0 && gb > 0 ? Math.min(rg, gb) : rg < 0 && gb < 0 ? Math.max(rg, gb) : 0, k = Math.max(-0.35, Math.min(0.62, q)) * WB;
+      const L = Math.pow(2, s / w * 12 - 9), rg = Math.log(Math.max(1, a[0]) / Math.max(1, a[1])) * 1.2, gb = Math.log(Math.max(1, a[1]) / Math.max(1, a[2])), q = rg > 0 && gb > 0 ? Math.min(rg, gb) : rg < 0 && gb < 0 ? Math.max(rg, gb) : 0, k = Math.max(-0.35, Math.min(0.55, q)) * WB;
       this.evT = Math.max(0.88, Math.min(1.95, Math.pow(0.085 / L, 0.42))); if (a[0] + a[1] + a[2] > 18 * 336) this.wbT = [Math.exp(-0.55 * k), 1, Math.exp(k)]; if (snap) { this.ev = this.evT; this.wb = [...this.wbT]; } };
     if (this.sync || (!this.evBusy && this.evN++ % 10 === 0)) { const snap = this.evCut; this.evCut = false; this.pLum.go(r, this.lum, { t, px: V2().set(1 / 24, 1 / 14) }); this.evB ||= new Uint8Array(24 * 14 * 4); if (this.sync) { r.readRenderTargetPixels(this.lum, 0, 0, 24, 14, this.evB); set(this.evB, true); } else { this.evBusy = true; r.readRenderTargetPixelsAsync(this.lum, 0, 0, 24, 14, this.evB).then((B) => { set(B, snap); this.evBusy = false; }, () => { this.evBusy = true; }); } }
     this.ev += (this.evT - this.ev) * (1 - Math.exp(-dt * (this.evT > this.ev ? 0.9 : 2.2))); for (let c = 0; c < 3; c++) this.wb[c] += (this.wbT[c] - this.wb[c]) * (1 - Math.exp(-dt * 0.7)); return this.ev;
@@ -207,7 +207,7 @@ export class Post {
     const r = this.r, q = this.q, nf = V2().set(cam.near, cam.far), tan = Math.tan(cam.fov * Math.PI / 360), tanF = V2().set(tan * cam.aspect, tan), hp = V2().set(1 / (this.w >> 1), 1 / (this.h >> 1));
     cam.updateMatrixWorld(); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.ip.copy(this.vp).invert(); const fresh = f.cut || !this.n; if (fresh) this.pv.copy(this.vp);
     const J = HAL[this.n % 32], jx = J[0], jy = J[1], P = cam.projectionMatrix.elements, p8 = P[8], p9 = P[9]; P[8] -= 2 * jx / this.w; P[9] -= 2 * jy / this.h;
-    r.setRenderTarget(this.scene); if (f.first?.length) { const ac = r.autoClear; r.autoClear = false; r.clear(); this.first(f.first, cam); r.render(scene, cam); r.autoClear = ac; } else r.render(scene, cam); const tV = this.motion.draw(f.people || [], cam, this.n, fresh); P[8] = p8; P[9] = p9; const D = this.scene.depthTexture;
+    r.setRenderTarget(this.scene); if (f.first?.length) { const ac = r.autoClear; r.autoClear = false; r.clear(); this.first(f.first, cam); r.render(scene, cam); r.autoClear = ac; } else r.render(scene, cam); const tV = this.motion.draw(f.people || [], f.things || [], cam, this.n, fresh); P[8] = p8; P[9] = p9; const D = this.scene.depthTexture;
     this.pHalf.go(r, this.z, { tD: D, nf });
     if (q.ao) this.pAO.go(r, this.ao, { tZ: this.z.texture, px: hp, tanF, fr: this.n % 8, sn: q.near ?? 8, cw: cam.matrixWorld, co: cam.position });
     const F = this.pFog.u; for (let i = 0; i < NL; i++) { const l = f.lamps[i]; if (l) { F.lp.value[i].set(l.x, l.y, l.z, l.s); F.lc.value[i].set(l.c[0], l.c[1], l.c[2]); } else F.lc.value[i].set(0, 0, 0); }
