@@ -1,9 +1,10 @@
  // Quality presets and the per-frame list of visible lamp glows handed to the haze pass.
 export const QUALITY = {
-  ultra: { name: '最高', scale: 1, msaa: 4, ao: true, lens: true, blur: true, bloom: 6, shadow: 1536, deadNear: 10, troopNear: 2, dpr: 1.5, tex: 1024 },
-  high: { name: '高', scale: 1, msaa: 2, ao: true, lens: true, blur: true, bloom: 6, shadow: 1024, deadNear: 7, troopNear: 1, dpr: 1.25, tex: 1024 },
-  medium: { name: '中', scale: 0.85, msaa: 0, ao: true, lens: true, blur: true, bloom: 5, shadow: 768, deadNear: 4, troopNear: 1, dpr: 1, tex: 512, taps: 6 },
-  low: { name: '低', scale: 0.62, msaa: 0, ao: false, lens: false, blur: false, bloom: 5, shadow: 512, deadNear: 2, troopNear: 0, dpr: 1, tex: 512, taps: 4 },
+  // out: most pixels sent to the screen (millions), scale: how much of that is really drawn each frame
+  ultra: { name: '最高', out: 3.7, dpr: 2, scale: 0.80, ao: true, lens: true, blur: true, bloom: 6, shadow: 1536, deadNear: 10, troopNear: 2, tex: 1024, taps: 7 },
+  high: { name: '高', out: 2.1, dpr: 2, scale: 0.70, ao: true, lens: true, blur: true, bloom: 6, shadow: 1024, deadNear: 7, troopNear: 1, tex: 1024, taps: 6 },
+  medium: { name: '中', out: 1.5, dpr: 2, scale: 0.60, ao: true, lens: true, blur: true, bloom: 6, shadow: 1024, deadNear: 4, troopNear: 1, tex: 1024, taps: 5 },
+  low: { name: '低', out: 1.0, dpr: 2, scale: 0.52, ao: true, lens: false, blur: false, bloom: 5, shadow: 768, deadNear: 3, troopNear: 0, tex: 512, taps: 4 },
 };
 import { LAMPS } from '../mine/drift.js';
 const hash1 = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };

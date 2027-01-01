@@ -161,6 +161,7 @@ totalEmissiveRadiance += uEmit * vEx.r;`)
 reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
 reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.22, 0.05, 0.02);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');   // tells the frame builder that this moves by itself
     patchLamps(sh, { ao: 'gAO', fade: true });
   };
   return m;

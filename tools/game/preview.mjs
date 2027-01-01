@@ -6,10 +6,10 @@ import { serve } from '../serve.mjs';
 const [out, ...shots] = process.argv.slice(2);
 const srv = await serve(0), port = srv.address().port;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const p = await b.newPage({ viewport: { width: 700, height: 900 } });
+const p = await b.newPage({ viewport: { width: +(process.env.W || 480), height: +(process.env.H || 600) } });
 p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.text().slice(0, 1500)); });
 p.on('pageerror', (e) => console.log('pageerror', e.message));
-await p.goto(`http://127.0.0.1:${port}/game-dev.html?preview=1&w=700&h=900`);
+await p.goto(`http://127.0.0.1:${port}/game-dev.html?preview=1&w=${process.env.W || 480}&h=${process.env.H || 600}${process.env.X || ''}`);
 await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 60000 });
 const files = [];
 for (const [i, s] of shots.entries()) {

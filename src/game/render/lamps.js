@@ -18,7 +18,7 @@ export const lampU = {
   tKey: { value: noKey }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) },
   // baked light volumes: A = the hall, B = everything indoors (offices are stored behind the lower level)
   tGA0: { value: null }, tGA1: { value: null }, tGB0: { value: null }, tGB1: { value: null },
-  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uKN: { value: 9 }, uOffice: { value: 1 }, uCorr: { value: 1 },
+  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uKN: { value: 6 }, uFr: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
 };
 export const PIT = -9.5;
 
@@ -28,12 +28,12 @@ uniform vec3 uDark;
 uniform vec4 uSpotP[5]; uniform vec4 uSpotD[5]; uniform vec3 uSpotC[5]; uniform vec4 uFireP[8]; uniform vec3 uFireC[8];
 precision highp sampler3D;
 uniform sampler3D tGA0, tGA1, tGB0, tGB1; uniform vec3 uGA0, uGA1, uGB0, uGB1; uniform float uGBz, uOffice, uCorr;
-precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex; uniform int uKN; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8];
+precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex, uFr; uniform int uKN; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8];
 float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
   vec4 q = uKM[i] * vec4(P + N * (0.010 + 0.010 * r * (1.0 - nl)), 1.0); if (q.w <= 0.0) return 1.0; q.xyz = q.xyz / q.w * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return 1.0;
   vec2 tile = vec2(float(i % 4), float(i / 4)); float s = 0.0;
 #ifdef KEYROT
-  float a = (uKN < 5 ? 0.0 : 6.2832) * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); for (int k = 0; k < 9; k++) { if (k >= uKN) break; float t = a + float(k) * 2.39996, d = sqrt((float(k) + 0.5) / float(uKN)) * 3.4 * uKTex; vec2 u = clamp(q.xy + vec2(cos(t), sin(t)) * d, vec2(uKTex), vec2(1.0 - uKTex)); s += texture(tKey, vec3((u + tile) * vec2(0.25, 0.5), q.z)); } s /= float(uKN);
+  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr); for (int k = 0; k < 9; k++) { if (k >= uKN) break; float t = a + float(k) * 2.39996, d = sqrt((float(k) + 0.5) / float(uKN)) * 3.4 * uKTex; vec2 u = clamp(q.xy + vec2(cos(t), sin(t)) * d, vec2(uKTex), vec2(1.0 - uKTex)); s += texture(tKey, vec3((u + tile) * vec2(0.25, 0.5), q.z)); } s /= float(uKN);
 #else
   s = textureLod(tKey, vec3((clamp(q.xy, vec2(uKTex), vec2(1.0 - uKTex)) + tile) * vec2(0.25, 0.5), q.z), 0.0);
 #endif

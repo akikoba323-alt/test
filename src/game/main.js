@@ -41,7 +41,7 @@ class Game {
   pickQuality(q) {
     if (q && q !== 'auto') return q;
     const gl = this.r.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), n = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '';
-    if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|Mali|Adreno/i.test(n)) return 'medium'; return 'high';
+    if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) return 'medium'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|Mali|Adreno/i.test(n)) return 'medium'; return 'high';
   }
   async init(qname, tick) {
     this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; lampU.uKN.value = q.taps ?? 9; await tick('岩の表面を貼っています', 0.05); const noise = noiseVolume(); buildSurfaces(this.r, q.tex); await loadLight(); await tick('岩の表面を貼っています', 0.14); await loadScans(q.tex);
@@ -62,7 +62,22 @@ class Game {
   titleView() { this.state = 'title'; this.story.black = this.story.fade = 0; const h = this.hero.b, m = this.mate.b; h.group.visible = m.group.visible = false; for (const p of Object.values(this.people)) p.b.group.visible = false; for (const i of Object.values(this.stage.up.items)) i.visible = true; this.stage.up.box.visible = true; this.stage.up.box.position.set(cx(-5) + 0.28, 0.931, -5.10); this.pen.visible = false; }
   play(from = 'start') { this.hero.b.group.visible = this.mate.b.group.visible = true; this.story.tries = 0; this.story.reset(from); this.state = 'play'; }
   save(n) { store.set('cp', n || ''); }
-  resize() { const d = Math.min(devicePixelRatio || 1, this.q.dpr), w = Math.max(320, innerWidth), h = Math.max(180, innerHeight), s = d * this.q.scale * this.scale; this.w = Math.round(w * s); this.h = Math.round(h * s); this.r.setPixelRatio(1); this.r.setSize(this.w, this.h, false); this.post.size(this.w, this.h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  resize() {
+    const q = this.q, w = Math.max(320, innerWidth), h = Math.max(180, innerHeight), k = this.outK ?? 1, d = Math.min(Math.min(devicePixelRatio || 1, q.dpr), Math.sqrt(q.out * 1e6 / (w * h))) * k, ow = Math.round(w * d / 2) * 2, oh = Math.round(h * d / 2) * 2, s = Math.min(1, Math.max(0.34, q.scale * this.scale)); this.ratio = s; this.w = Math.max(160, Math.round(ow * s / 2) * 2); this.h = Math.max(90, Math.round(oh * s / 2) * 2); this.ow = ow; this.oh = oh;
+    this.r.setPixelRatio(1); if (this.cw !== ow || this.ch !== oh) { this.r.setSize(ow, oh, false); this.cw = ow; this.ch = oh; } this.post.size(ow, oh, this.w, this.h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+  // the machine decides how much is drawn; the size of the picture stays as long as it can
+  pace(ms) {
+    const p = this.pc ||= { s: 0, n: 0, good: 0, cap: 9, t: 0 }; if (ms > 250) return; p.s += ms; p.n++; p.t += ms; if (p.t > 25000) { p.t = 0; p.cap = 9; } if (p.n < 24) return; const a = p.s / p.n; p.s = p.n = 0;
+    if (a > 21) { p.good = 0; const k = Math.max(0.78, Math.min(0.96, Math.sqrt(17 / a))); if (this.ratio > 0.345) { p.cap = this.scale * 0.97; p.t = 0; this.scale *= k; this.resize(); } else if (this.q.lens || this.q.blur) { this.q.lens = this.q.blur = false; this.post.setQuality(this.q); } else if (a > 30 && (this.outK ?? 1) > 0.62) { this.outK = (this.outK ?? 1) * 0.88; this.resize(); } }
+    else if (a < 17.6 && ++p.good > 4 && this.ratio < 0.99 && this.scale * 1.07 < p.cap) { p.good = 2; this.scale *= 1.07; this.resize(); }
+  }
+  // who moved since the last picture, and by how much
+  movers() {
+    const L = this.mvs ||= new Map(), out = [], P = this.camera.position, all = [this.hero.b, this.mate.b, ...Object.values(this.people).map((p) => p.b), ...this.attack.z.map((z) => z.b)];
+    for (const b of all) { let m = L.get(b); if (!m) L.set(b, m = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, d: 0 }); const q = b.pos, dx = q.x - m.x, dy = b.floor - m.y, dz = q.z - m.z, far = Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 0.8; m.dx = far ? 0 : dx; m.dy = far ? 0 : dy; m.dz = far ? 0 : dz; m.x = q.x; m.y = b.floor; m.z = q.z; m.d = Math.hypot(q.x - P.x, q.z - P.z); if (b.group.visible) out.push(m); }
+    return out.sort((a, b) => a.d - b.d).slice(0, 6);
+  }
 
   step(dt, inp) {
     const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }
@@ -82,10 +97,12 @@ class Game {
     this.lFlash.visible = L.on > 0.01; this.lFlash.position.copy(L.p); this.lFlash.target.position.copy(L.p).addScaledVector(L.d, 5); this.lFlash.target.updateMatrixWorld(); this.lFlash.intensity = 46 * L.on; hero.b.mesh.material.userData.u.uEmit.value.setRGB(0.25 + 9 * L.on, 0.24 + 8 * L.on, 0.2 + 6.2 * L.on); this.mate.b.mesh.material.userData.u.uEmit.value.setRGB(5, 4.6, 3.8);
     U.uSpotP.value[4].set(L.p.x, L.p.y, L.p.z, 26); U.uSpotD.value[4].set(L.d.x, L.d.y, L.d.z, Math.cos(0.40)); U.uSpotC.value[4].set(3.4 * L.on, 3.1 * L.on, 2.6 * L.on);
   }
+  cageStep() { const c = this.stage.cage.root.position, m = this.cm ||= { x: c.x, y: c.y, z: c.z, dx: 0, dy: 0, dz: 0 }, far = Math.abs(c.y - m.y) + Math.abs(c.z - m.z) > 0.8; m.dx = far ? 0 : c.x - m.x; m.dy = far ? 0 : c.y - m.y; m.dz = far ? 0 : c.z - m.z; m.x = c.x; m.y = c.y; m.z = c.z; return m; }
   draw() {
+    lampU.uFr.value = (lampU.uFr.value + 0.61803399) % 1;
     const { story, hero } = this; this.r.info.reset(); this.stage.shadows(this.camera);
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
-    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
+    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }
   finish() { this.state = 'end'; document.body.classList.remove('playing'); this.input.on = false; this.input.unlock(); $('ttl').textContent = '収容率97%'; $('lead').textContent = 'プロローグ　終わり'; $('go').textContent = 'もう一度'; $('cont').hidden = true; $('go').disabled = false; $('menu').classList.remove('off'); }
 }
@@ -110,7 +127,7 @@ async function boot() {
     requestAnimationFrame(loop); const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
     if (g.state === 'play') { const inp = g.input.read(dt); if (inp.pause) pause(); const n = Math.max(1, Math.ceil(dt / 0.024)); for (let i = 0; i < n; i++) g.step(dt / n, i ? { ...inp, yaw: 0, pitch: 0, act: false, light: false, crouch: false, swap: false } : inp); } else if (g.state === 'title') { tt += dt; lampU.uTime.value += dt; const c = g.camera; c.position.set(cx(-4) + 0.95 + Math.sin(tt * 0.12) * 0.05, 1.42 + Math.sin(tt * 0.17) * 0.02, -3.35 + Math.sin(tt * 0.07) * 0.1); c.lookAt(cx(-5) - 0.35, 1.18, -5.6); if (c.fov !== 42) { c.fov = 42; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); g.stage.update(dt, c); g.ductUp.update(dt); g.fx.update(dt, c, g.h, g.lamp, []); } else if (g.state !== 'end' && g.state !== 'pause') return; if (g.state === 'pause') return; g.draw();
     // keep the frame rate by trading resolution
-    if (g.auto && g.state === 'play') { if (ms > 24) { slowN++; fastN = 0; } else if (ms < 17.5) { fastN++; slowN = Math.max(0, slowN - 1); } if (slowN > 40) { slowN = 0; if (g.scale < 0.76 && g.q.ao) { g.q.ao = g.q.lens = g.q.blur = false; g.q.msaa = 0; lampU.uKN.value = 4; g.post.setQuality(g.q); } else if (g.scale > 0.5) { g.scale = Math.max(0.5, g.scale * 0.86); g.resize(); } } if (fastN > 900 && g.scale < 1) { g.scale = Math.min(1, g.scale * 1.08); fastN = 0; g.resize(); } }
+    if (g.auto) g.pace(ms);
   };
   requestAnimationFrame(loop); window.__ready = true;
 }

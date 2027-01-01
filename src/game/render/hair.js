@@ -1,0 +1,60 @@
+// Hair made of strands. The scalp is drawn again a few millimetres further out, several times over, and every
+// layer keeps only the places where a strand still reaches that high. Strands lean, curl and gather into locks,
+// so the outline of a head is never a clean line. Same bones and same buffers as the body underneath.
+import * as THREE from 'three';
+import { patchLamps, lampU } from './lamps.js';
+
+// len: metres at the crown, side: how much of it is left above the ears, cell: spacing of strands, lean: how far
+// they lie over, flow: where they lie to, curl, lock: how strongly tips gather, long: drawn back into a knot
+export const CUTS = {
+  jonah: { len: 0.0085, side: 0.40, cell: 0.00095, lean: 0.35, flow: [0, 0.1, 0.5], curl: 1.0, lock: 0.75 },
+  marcus: { len: 0.0030, side: 0.6, cell: 0.00095, lean: 0.9, flow: [0, -0.3, 0.6], curl: 0.15, lock: 0.25, thin: 0.45 },
+  holt: { len: 0.0120, side: 0.38, cell: 0.00095, lean: 1.15, flow: [0.35, 0.0, -1.0], curl: 0.25, lock: 0.7 },
+  man1: { len: 0.0060, side: 0.45, cell: 0.00100, lean: 0.25, flow: [0, 0, 0.3], curl: 1.4, lock: 0.9 },
+  man2: { len: 0.0150, side: 0.55, cell: 0.00100, lean: 0.95, flow: [0.5, -0.1, 0.8], curl: 0.7, lock: 0.85 },
+  irena: { len: 0.0034, side: 1, cell: 0.00070, lean: 2.2, flow: [0, 0, -1], curl: 0.1, lock: 0.4, long: 1 },
+  woman1: { len: 0.0038, side: 1, cell: 0.00075, lean: 2.0, flow: [0, 0, -1], curl: 0.35, lock: 0.5, long: 1 },
+};
+CUTS.jonah0 = CUTS.jonah; CUTS.marcus0 = CUTS.marcus;
+
+// how far above the edge of the hair a point is, 0 at the edge: short cuts are shaved down towards it
+export const TAPER = `float taper(vec3 q) { float y = q.z < -0.03 ? mix(0.046, 0.030, smoothstep(-0.03, -0.095, q.z)) : 0.072 - 0.10 * max(0.0, q.z - 0.012); return smoothstep(0.0, 1.0, clamp((q.y - y) / 0.050, 0.0, 1.0)); }`;
+const cache = new WeakMap();
+function scalp(g) { // only the triangles hair grows on
+  let s = cache.get(g); if (s) return s; const B = g.attributes.aMatB, P = g.attributes.position, I = g.index.array, out = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (Math.max(B.getX(a), B.getX(b), B.getX(c)) > 0.05 && P.getY(a) > 1.55) out.push(a, b, c); }
+  s = new THREE.BufferAttribute(new (I.constructor)(out), 1); cache.set(g, s); return s;
+}
+export function addHair(mesh, name, who, seed = 1) {
+  const cut = CUTS[name]; if (!cut) return null; const src = mesh.geometry, g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatB', 'aAO']) g.setAttribute(k, src.attributes[k]); g.setIndex(scalp(src)); if (!g.index.count) return null; g.boundingSphere = src.boundingSphere;
+  const u = { uN: { value: 12 }, uLen: { value: new THREE.Vector4(cut.len, cut.side, cut.lean, cut.cell) }, uFlow: { value: new THREE.Vector3(...cut.flow) }, uCurl: { value: new THREE.Vector4(cut.curl, cut.lock, cut.long || 0, seed * 7.13) }, uHair: { value: new THREE.Color(...who.hair) }, uOld: { value: who.old }, uThin: { value: cut.thin || 0 } };
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'hair'; m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+attribute vec4 aMatB; attribute float aAO; uniform float uN; uniform vec4 uLen, uCurl; uniform vec3 uFlow; varying vec3 vRoot, vGrow; varying vec3 vK; varying vec3 vSn;
+${TAPER}`)
+      .replace('#include <begin_vertex>', `float ht = 1.0 - float(gl_InstanceID) / uN; vec3 qh = position - vec3(0.0, 1.605, 0.0); float crown = smoothstep(0.085, 0.165, qh.y); float ln = uLen.x * mix(uLen.y, 1.0, crown) * smoothstep(0.0, 0.85, aMatB.x); if (uCurl.z < 0.5) ln *= mix(0.16, 1.0, taper(qh));
+vec3 fl = uFlow; if (uCurl.z > 0.5) fl = normalize(vec3(0.0, 0.102, -0.135) - qh); else { fl = mix(vec3(0.0, -1.0, -0.25), fl, crown); } fl -= normal * dot(fl, normal); vec3 gr = normal * ht + fl * uLen.z * pow(ht, 1.6) * 0.8;
+vec3 transformed = position + gr * ln; vRoot = qh; vK = vec3(ht, aMatB.x, aAO); vGrow = normalize(normal + fl * uLen.z * 1.3 * pow(ht, 0.6)); vSn = normal;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vRoot, vGrow; varying vec3 vK; varying vec3 vSn; uniform vec4 uLen, uCurl; uniform vec3 uHair; uniform float uOld, uThin; float hT, hRnd, hAO; vec2 hTilt;
+vec3 h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+${TAPER}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+{ hT = vK.x; vec3 d = vRoot - vec3(0.0, 0.110, -0.018); float px = length(fwidth(vRoot)) * 0.62, cell = uLen.w, face; vec2 uv; 
+  if (uCurl.z > 0.5) { // combed back: long thin lanes running to the knot
+    vec3 ax = normalize(vec3(0.0, 0.05, -1.0)), q = vRoot - vec3(0.0, 0.102, -0.02); float al = dot(q, ax); vec2 r = vec2(q.x, q.y); float R = max(length(r), 0.012); uv = vec2(atan(r.x, r.y) * 0.075, al * 0.045); uv.x += sin(al * 60.0 + uv.x * 90.0) * 0.0006 * uCurl.x; px *= 0.075 / max(R, 0.02); face = 7.0; }
+  else { vec3 a = abs(d); if (a.y > a.x && a.y > a.z) { uv = d.xz / a.y; face = d.y > 0.0 ? 1.0 : 2.0; } else if (a.x > a.z) { uv = d.zy / a.x; face = d.x > 0.0 ? 3.0 : 4.0; } else { uv = d.xy / a.z; face = d.z > 0.0 ? 5.0 : 6.0; } uv = atan(uv) * 0.0900; }
+  face += uCurl.w; vec2 lu = uv / 0.0042 + 31.0; vec2 li = floor(lu); vec3 lr = h3(vec3(li, face)); vec2 lc = (li + 0.25 + lr.xy * 0.5 - 31.0) * 0.0042; uv += (uv - lc) * uCurl.y * hT * hT * 0.55; float an = lr.z * 6.283 + hT * 5.0; uv += vec2(cos(an), sin(an)) * uCurl.x * 0.0011 * hT;
+  vec2 cu = uv / cell + 97.0, ci = floor(cu), cf = fract(cu) - 0.5; vec3 r1 = h3(vec3(ci, face + 3.0)); hRnd = r1.z; hTilt = vec2(r1.x + lr.x - 1.0, r1.y + lr.y - 1.0); vec2 off = (r1.xy - 0.5) * 0.45; float top = mix(0.45, 1.0, r1.z) * mix(0.75, 1.0, lr.y), k = clamp(1.0 - hT / top, 0.0, 1.0), rad = 0.46 * sqrt(k) * step(0.001, k), dd = length(cf - off), wd = max(px / cell, 0.02); float cv = smoothstep(rad + wd * 0.6, rad - wd * 0.6, dd); cv = mix(cv, min(1.0, 3.1 * rad * rad), smoothstep(0.7, 1.8, wd)); cv *= step(0.001, k); float tp = uCurl.z > 0.5 ? 1.0 : taper(vRoot); cv *= smoothstep(0.02, 0.5, vK.y * 1.2 - r1.x * 0.45); cv *= step(r1.y * 0.9 + lr.x * 0.1, 1.02 - uThin) * smoothstep(0.0, 0.25, tp + 0.30 - lr.y * 0.28 - r1.x * 0.22);
+  float nz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr + hT * 7.3); if (cv <= nz * 0.98 + 0.01) discard; hAO = mix(0.28, 1.0, smoothstep(0.0, 0.8, hT)); }`)
+      .replace('#include <color_fragment>', `{ float gy = step(1.0 - uOld * 0.34, hRnd); vec3 hc = uHair * (0.55 + 0.9 * fract(hRnd * 7.7)) * mix(0.7, 1.25, hT); hc = mix(hc, hc * 1.9 + 0.035, gy * uOld); diffuseColor.rgb = hc; }`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+{ vec3 gv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); normal = normalize(vNormal); vec3 tx = normalize(cross(normal, gv) + 1e-4), ty = cross(tx, normal); normal = normalize(normal + tx * hTilt.x * 0.95 + ty * hTilt.y * 0.55); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.36, 0.56, hRnd);')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hAO; reflectedLight.directDiffuse *= mix(0.45, 1.0, hAO); reflectedLight.directSpecular *= hAO * 1.5; reflectedLight.indirectSpecular *= hAO * 0.6;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');
+    patchLamps(sh, { ao: 'hAO', fade: true });
+  };
+  const h = new THREE.SkinnedMesh(g, m); h.frustumCulled = false; h.castShadow = false; h.receiveShadow = mesh.receiveShadow; h.renderOrder = 1; mesh.add(h); h.updateMatrixWorld(true); h.bind(mesh.skeleton, mesh.bindMatrix); h.userData.full = 12; h.userData.u = u; mesh.userData.hair = h; layers(h, 12); return h;
+}
+export function layers(h, n) { h.visible = n > 0; h.geometry.instanceCount = n; h.userData.u.uN.value = Math.max(1, n); }

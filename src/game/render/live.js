@@ -1,6 +1,8 @@
 // The living, up close: skin with blood under it, eyes that are wet and follow something, hair, and a
 // coated work suit that has been worn, washed, taped and dragged along salt. Bind-pose space.
+import { TAPER } from './hair.js';
 export const LIVE_GLSL = /* glsl */ `
+${TAPER}
 struct Live { vec3 c; float r; float h; float sss; float eye; };
 float l1(float x, float c, float w) { return 1.0 - smoothstep(0.0, w, abs(x - c)); }
 // w0 skin, suit, rubber, tape | w1 hair, helmet, gear, eye ; ex: lamp, dirt, blood, filter
@@ -59,7 +61,7 @@ Live live(vec3 bp, vec4 w0, vec4 w1, vec4 ex, float ao, vec3 bn, float px, vec3 
     float sb = smoothstep(0.066, 0.040, q.y + max(0.0, 0.03 - q.z) * 0.9) * smoothstep(-0.075, -0.045, q.y) * smoothstep(0.0, 0.02, q.z + 0.012); sb *= 1.0 - uFem; float dots = mix(0.5, smoothstep(0.52, 0.72, vn3(bp * 820.0)), fine); s = mix(s, mix(s * 0.72, uHair, 0.45), sb * (0.35 + 0.55 * dots) * (0.55 + 0.35 * old)); float rr = mix(0.50, 0.40, red) - 0.06 * n34;
     s = mix(s, s * vec3(0.66, 0.60, 0.54), smoothstep(0.62, 0.86, n13 * 0.6 + n34 * 0.4) * 0.6);                                                                            // dust and sweat
     if (w1.x > 0.004) { float h1 = w1.x / sk, top = smoothstep(0.10, 0.16, q.y) * (1.0 - smoothstep(0.045, 0.072, abs(q.x))); vec3 fa = vec3(q.x * 420.0, q.z * 22.0 + q.y * 22.0, sd), fs = vec3(q.z * 400.0 + q.y * mix(60.0, 330.0, uFem), q.y * 26.0 - q.z * 20.0 * uFem, sd + 3.0); float wob = (n13 - 0.5) * 26.0; fa.x += wob; fs.x += wob; float a1 = mix(vn3(fs * vec3(0.30, 1.0, 1.0)), vn3(fa * vec3(0.30, 1.0, 1.0)), top), a2 = mix(vn3(fs), vn3(fa), top), cl = a1 * 0.6 + a2 * 0.4; vec3 hc = uHair * (0.45 + 1.15 * cl); hc = mix(hc, hc * 1.5 + 0.03, old * smoothstep(0.55, 0.8, a2) * 0.6);
-      float cov = smoothstep(0.02, 0.55, h1 * 1.25 - (1.0 - a2) * 0.55 * (1.0 - smoothstep(0.75, 1.0, h1))); s = mix(s, mix(s * 0.55, hc, cov), smoothstep(0.0, 0.25, h1)); rr = mix(rr, 0.50, cov); o.h += cov * near * (a1 * 0.0007 + a2 * 0.0004); o.sss -= cov; }
+      float cov = smoothstep(0.02, 0.55, h1 * 1.25 - (1.0 - a2) * 0.55 * (1.0 - smoothstep(0.75, 1.0, h1))); float tpr = mix(taper(q), 1.0, uFem), thn = step(0.95, old); cov *= mix(0.30, 1.0, smoothstep(0.0, 0.7, tpr)) * (1.0 - 0.55 * thn); s = mix(s, mix(s * mix(0.80, 0.50, tpr), hc * 0.55, cov), smoothstep(0.0, 0.30, h1)); rr = mix(rr, 0.50, cov); o.h += cov * near * (a1 * 0.0007 + a2 * 0.0004); o.sss -= cov; }
     c += s * sk; r += rr * sk; o.sss += 1.0; o.sss *= sk;
   }
   // ---- eyes
