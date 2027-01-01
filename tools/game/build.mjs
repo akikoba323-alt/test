@@ -1,6 +1,6 @@
-// Bundles the game into one page: dist/game.html (standalone; three.js and the baked characters inlined).
-//   node tools/game/build.mjs          release
-//   node tools/game/build.mjs --dev    adds the preview and capture harness, dist/game-dev.html
+// Bundles the game.
+//   node tools/game/build.mjs          release: dist/page/ (index.html, game.js, pack*.json), to be served together
+//   node tools/game/build.mjs --dev    everything in one file with the preview and capture harness, dist/game-dev.html
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,15 +8,20 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const dev = process.argv.includes('--dev');
+const used = new Set(), beside = { name: 'beside', setup(b) { b.onLoad({ filter: /\.bin$/ }, (a) => { used.add(a.path); return { contents: `export default self.__A[${JSON.stringify(path.basename(a.path))}];`, loader: 'js' }; }); } };
 const r = await esbuild.build({
   entryPoints: [path.join(root, 'src/game/main.js')], bundle: true, format: 'esm', target: 'es2022', minify: !dev, write: false, legalComments: 'none',
-  loader: { '.bin': 'binary' }, define: { __DEV__: String(dev) }, logLevel: 'warning',
+  ...(dev ? { loader: { '.bin': 'binary' } } : { plugins: [beside] }), define: { __DEV__: String(dev) }, logLevel: 'warning',
 });
-const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const body = fs.readFileSync(path.join(root, 'src/game/page.html'), 'utf8').replace('/*__APP__*/', () => js);
-const split = body.indexOf('</style>') + 8;
-const html = `<!DOCTYPE html>\n<html lang="ja">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n${body.slice(0, split)}\n</head>\n<body>${body.slice(split)}</body>\n</html>\n`;
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-const out = path.join(root, 'dist', dev ? 'game-dev.html' : 'game.html');
-fs.writeFileSync(out, html);
-console.log(path.relative(root, out), (html.length / 1048576).toFixed(2) + ' MB');
+const page = fs.readFileSync(path.join(root, 'src/game/page.html'), 'utf8'), wrap = (body) => { const split = body.indexOf('</style>') + 8; return `<!DOCTYPE html>\n<html lang="ja">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n${body.slice(0, split)}\n</head>\n<body>${body.slice(split)}</body>\n</html>\n`; };
+fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); const mb = (n) => (n / 1048576).toFixed(2) + ' MB';
+if (dev) { const html = wrap(page.replace('/*__APP__*/', () => r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'))), out = path.join(root, 'dist/game-dev.html'); fs.writeFileSync(out, html); console.log('dist/game-dev.html', mb(html.length)); }
+else { // the released page: index.html with a small loader, the program, and the models and surfaces beside it
+  const dir = path.join(root, 'dist/page'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'game.js'), r.outputFiles[0].text);
+  const bins = [...used].map((f) => ({ n: path.basename(f), b: fs.readFileSync(f).toString('base64') })).sort((a, b) => b.b.length - a.b.length), N = 4, packs = Array.from({ length: N }, () => ({ size: 0, d: {} })); for (const { n, b } of bins) { const p = packs.reduce((a, q) => q.size < a.size ? q : a); p.d[n] = b; p.size += b.length; }
+  const sizes = packs.map((p, i) => { const t = JSON.stringify(p.d); fs.writeFileSync(path.join(dir, `pack${i}.json`), t); return t.length; });
+  const load = `const go = document.getElementById('go'), S = ${JSON.stringify(sizes)}, sum = S.reduce((a, b) => a + b, 0), got = S.map(() => 0), A = self.__A = {};
+const one = async (i) => { for (let k = 0; ; k++) try { got[i] = 0; const r = await fetch('pack' + i + '.json'); if (!r.ok) throw new Error(r.status); const rd = r.body.getReader(), c = []; for (;;) { const { done, value } = await rd.read(); if (done) break; c.push(value); got[i] += value.length; go.textContent = '読み込み中　' + Math.min(99, Math.round(got.reduce((a, b) => a + b, 0) / sum * 100)) + '%'; } const d = JSON.parse(await new Blob(c).text()); for (const n in d) { const t = atob(d[n]), b = new Uint8Array(t.length); for (let j = 0; j < b.length; j++) b[j] = t.charCodeAt(j); A[n] = b; } return; } catch (e) { if (k > 2) throw e; await new Promise((q) => setTimeout(q, 800 * (k + 1))); } };
+Promise.all(S.map((_, i) => one(i))).then(() => import('./game.js')).catch((e) => { console.error(e); self.__failed = true; go.textContent = '読み込めませんでした。もう一度押す'; go.disabled = false; go.onclick = () => location.reload(); });`;
+  const html = wrap(page.replace('/*__APP__*/', () => load)); fs.writeFileSync(path.join(dir, 'index.html'), html); console.log('dist/page', 'index', mb(html.length), 'game.js', mb(r.outputFiles[0].text.length), 'packs', sizes.map(mb).join(' '));
+}

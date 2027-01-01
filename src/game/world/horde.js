@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { scanU, SCAN_GLSL } from '../render/scan.js';
 import { PERSON_GLSL, DEAD_GLSL } from '../render/dead.js';
+import { TROOP_GLSL } from '../render/trooper.js';
+import { foldUniforms } from '../render/fold.js';
 import { Body } from '../actor/body.js';
 import { BONE_NAMES } from '../sculpt/rig.js';
 import { LAMP_GLSL, lampU } from '../render/lamps.js';
@@ -31,8 +33,9 @@ export function bakeClips(clips) {
 }
 
 function material(tex, table, frag, o) {
+  const army = !!o.army;
   return new THREE.ShaderMaterial({
-    uniforms: { ...lampU, ...scanU, tB: { value: tex }, uTab: { value: table.map((t) => new THREE.Color(...t.c)) }, uT: lampU.uTime, uPack: { value: o.pack ?? 0 }, uVar: { value: o.vary ?? 0 }, uArmy: { value: o.army ?? 0 } },
+    uniforms: { ...lampU, ...scanU, ...foldUniforms(army ? 'suitA' : 'rag'), tB: { value: tex }, uTab: { value: table.map((t) => new THREE.Color(...t.c)) }, uT: lampU.uTime, uPack: { value: o.pack ?? 0 }, uVar: { value: o.vary ?? 0 }, uArmy: { value: o.army ?? 0 } },
     vertexShader: `
 ${frag ? '' : '#define SPOTS 5'}
 attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO;
@@ -80,20 +83,15 @@ void main() {
 #define SPOTS 5
 #define KEYROT
 uniform float uArmy; varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK; varying vec3 vBN; varying vec4 vSk;
-${frag ? LAMP_GLSL + CAMO + 'precision highp sampler2DArray;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL + 'varying vec4 vWa; varying vec4 vWb; varying vec4 vEx; uniform float uVar;' : ''}
-void main() { ${frag ? `vec3 n = normalize(vN), d, s, c = vC; float px = length(fwidth(vB.xyz)), cl = clamp(vK.x, 0.0, 1.0), hd = clamp(vK.y, 0.0, 1.0), near = 1.0 - smoothstep(0.002, 0.012, px);
+${frag ? LAMP_GLSL + CAMO + 'precision highp sampler2DArray;\n' + SCAN_GLSL + (army ? TROOP_GLSL : PERSON_GLSL + DEAD_GLSL) + 'varying vec4 vWa; varying vec4 vWb; varying vec4 vEx; uniform float uVar;' : ''}
+void main() { ${frag ? `vec3 n = normalize(vN), d, s, c = vC; float px = length(fwidth(vB.xyz)), near = 1.0 - smoothstep(0.002, 0.012, px);
   vec3 px1 = dFdx(vP), py1 = dFdy(vP), r1 = cross(py1, n), r2 = cross(n, px1); float det = dot(px1, r1);
-  if (uArmy < 0.5) {
-    vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz); Dead D = dead(vB.xyz, vB.w, vWa, vWb, vEx, bn, px, bx, by); float soft = clamp(vWa.y + vWa.z, 0.0, 1.0);
-    vec3 g = sign(det) * (dFdx(D.h) * r1 + dFdy(D.h) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
+${army ? `  vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz), V = normalize(cameraPosition - vP); float ao = clamp(vA, 0.0, 1.0); Live L = troop(vB.xyz, vWa, vWb, vEx, ao, bn, px, bx, by);
+  vec3 g = sign(det) * ((dFdx(L.h) + L.g.x) * r1 + (dFdy(L.h) + L.g.y) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
+  hallLight(vP, n, V, L.r, d, s); gl_FragColor = vec4(L.c * d * mix(ao, 1.0, 0.1) + s * ao * mix(0.85, 0.25, L.r), 0.5);` : `    vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz); Dead D = dead(vB.xyz, vB.w, vWa, vWb, vEx, bn, px, bx, by); float soft = clamp(vWa.y + vWa.z, 0.0, 1.0);
+    vec3 g = sign(det) * ((dFdx(D.h) + D.g.x) * r1 + (dFdy(D.h) + D.g.y) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
     if (soft > 0.05) { Scan W = scan(6, vB.xyz, bn, 0.13, bx, by), F = scan(2, vB.xyz + vB.w, bn, 0.62, bx, by); vec3 td = W.dn * 0.5 * near + F.dn * 0.5; td -= bn * dot(td, bn); vec3 up3 = abs(bn.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), t1 = normalize(cross(up3, bn)), t2 = cross(bn, t1), q1 = normalize(cross(vec3(0.0, 1.0, 0.0) + n * 1e-3, n)), q2 = cross(n, q1); n = normalize(n + (q1 * dot(td, t1) + q2 * dot(td, t2)) * soft * (1.0 - D.wet)); D.c *= mix(1.0, mix(1.0, lumi(W.c), near) * (0.65 + 0.35 * lumi(F.c)), soft * (1.0 - D.wet)); }
-    vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55); hallLight(vP, n, V, D.r, d, s); vec3 sss = mix(vec3(1.0), vec3(1.10, 0.96, 0.92), vWa.x); gl_FragColor = vec4(D.c * d * sss * ao + s * ao * mix(0.35, 1.0, max(D.wet, max(vWb.w, vWa.x * 0.55))), 0.5); return;
-  }
-  if (cl > 0.02) c = mix(c, camo(c, vB.xyz, vB.w), cl);
-  float h = (vn3(vB.xyz * vec3(26.0, 17.0, 26.0) + vB.w) * 0.010 + vn3(vB.xyz * 95.0) * 0.0022) * (1.0 - hd * 0.85) * near; vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
-  float soft = 1.0 - hd; { vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz); Scan W = scan(6, vB.xyz, bn, 0.13, bx, by), F = scan(2, vB.xyz + vB.w, bn, 0.62, bx, by); vec3 td = W.dn * 0.55 * near + F.dn * 0.55; td -= bn * dot(td, bn); vec3 up3 = abs(bn.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), t1 = normalize(cross(up3, bn)), t2 = cross(bn, t1), q1 = normalize(cross(vec3(0.0, 1.0, 0.0) + n * 1e-3, n)), q2 = cross(n, q1); n = normalize(n + (q1 * dot(td, t1) + q2 * dot(td, t2)) * soft); c *= mix(1.0, mix(1.0, lumi(W.c), near) * (0.62 + 0.38 * lumi(F.c)), soft); }
-  vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55), wear = smoothstep(0.90, 1.02, vA) * hd; c = mix(c, c * 2.2 + 0.012, wear * 0.5); c *= 0.86 + 0.28 * vn3(vB.xyz * 7.0 + vB.w); c = mix(c, vec3(0.30, 0.285, 0.26), smoothstep(0.34, 0.0, vB.y) * (0.15 + 0.6 * vn3(vB.xyz * 19.0)) * step(0.01, vK.x + vK.y) * 0.45);
-  hallLight(vP, n, V, mix(0.86, 0.50, hd), d, s); gl_FragColor = vec4(c * d * ao + s * ao * mix(0.18, 0.75, hd), 0.5);` : 'gl_FragColor = vec4(vC, 1.0);'} }`,
+    vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55); hallLight(vP, n, V, D.r, d, s); vec3 sss = mix(vec3(1.0), vec3(1.10, 0.96, 0.92), vWa.x); gl_FragColor = vec4(D.c * d * sss * ao + s * ao * mix(0.35, 1.0, max(D.wet, max(vWb.w, vWa.x * 0.55))), 0.5);`}` : 'gl_FragColor = vec4(vC, 1.0);'} }`,
   });
 }
 

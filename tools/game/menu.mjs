@@ -1,7 +1,7 @@
 // Drives the released page the way a person does: start, walk, pause, resume, leave, come back, continue.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { serve } from '../serve.mjs';
-const srv = await serve(0), url = `http://127.0.0.1:${srv.address().port}/game.html`, b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), ctx = await b.newContext({ viewport: { width: +(process.env.W || 480), height: +(process.env.H || 270) } }), p = await ctx.newPage(), bad = [];
+const srv = await serve(0), url = `http://127.0.0.1:${srv.address().port}/page/index.html`, b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), ctx = await b.newContext({ viewport: { width: +(process.env.W || 480), height: +(process.env.H || 270) } }), p = await ctx.newPage(), bad = [];
 p.on('console', (m) => { if (m.type() === 'error') bad.push(m.text().slice(0, 300)); }); p.on('pageerror', (e) => bad.push((e.stack || e.message).slice(0, 300)));
 const ready = () => p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 }), menu = () => p.evaluate(() => ({ lead: document.getElementById('lead').textContent, go: document.getElementById('go').textContent, cont: !document.getElementById('cont').hidden, off: document.getElementById('menu').classList.contains('off'), playing: document.body.classList.contains('playing') }));
 let t = Date.now(); await p.goto(url); await ready(); console.log('loaded', ((Date.now() - t) / 1000).toFixed(1) + 's', JSON.stringify(await menu()));

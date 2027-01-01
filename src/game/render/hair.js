@@ -15,17 +15,17 @@ export const CUTS = {
   irena: { len: 0.0034, side: 1, cell: 0.00070, lean: 2.2, flow: [0, 0, -1], curl: 0.1, lock: 0.4, long: 1 },
   woman1: { len: 0.0038, side: 1, cell: 0.00075, lean: 2.0, flow: [0, 0, -1], curl: 0.35, lock: 0.5, long: 1 },
 };
-CUTS.jonah0 = CUTS.jonah; CUTS.marcus0 = CUTS.marcus;
+CUTS.jonah0 = CUTS.jonah; CUTS.marcus0 = CUTS.marcus; CUTS.jonah = { ...CUTS.jonah, len: 0.0045, side: 0.75, below: 1.742 }; CUTS.marcus = { ...CUTS.marcus, below: 1.742 };   // what shows under a helmet
 
 // how far above the edge of the hair a point is, 0 at the edge: short cuts are shaved down towards it
 export const TAPER = `float taper(vec3 q) { float y = q.z < -0.03 ? mix(0.046, 0.030, smoothstep(-0.03, -0.095, q.z)) : 0.072 - 0.10 * max(0.0, q.z - 0.012); return smoothstep(0.0, 1.0, clamp((q.y - y) / 0.050, 0.0, 1.0)); }`;
 const cache = new WeakMap();
-function scalp(g) { // only the triangles hair grows on
-  let s = cache.get(g); if (s) return s; const B = g.attributes.aMatB, P = g.attributes.position, I = g.index.array, out = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (Math.max(B.getX(a), B.getX(b), B.getX(c)) > 0.05 && P.getY(a) > 1.55) out.push(a, b, c); }
+function scalp(g, top = 9) { // only the triangles hair grows on
+  let s = cache.get(g); if (s) return s; const B = g.attributes.aMatB, P = g.attributes.position, I = g.index.array, out = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (Math.max(B.getX(a), B.getX(b), B.getX(c)) > 0.05 && P.getY(a) > 1.55 && P.getY(a) < top) out.push(a, b, c); }
   s = new THREE.BufferAttribute(new (I.constructor)(out), 1); cache.set(g, s); return s;
 }
 export function addHair(mesh, name, who, seed = 1) {
-  const cut = CUTS[name]; if (!cut) return null; const src = mesh.geometry, g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatB', 'aAO']) g.setAttribute(k, src.attributes[k]); g.setIndex(scalp(src)); if (!g.index.count) return null; g.boundingSphere = src.boundingSphere;
+  const cut = CUTS[name]; if (!cut) return null; const src = mesh.geometry, g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatB', 'aAO']) g.setAttribute(k, src.attributes[k]); g.setIndex(scalp(src, cut.below)); if (!g.index.count) return null; g.boundingSphere = src.boundingSphere;
   const u = { uN: { value: 12 }, uLen: { value: new THREE.Vector4(cut.len, cut.side, cut.lean, cut.cell) }, uFlow: { value: new THREE.Vector3(...cut.flow) }, uCurl: { value: new THREE.Vector4(cut.curl, cut.lock, cut.long || 0, seed * 7.13) }, uHair: { value: new THREE.Color(...who.hair) }, uOld: { value: who.old }, uThin: { value: cut.thin || 0 } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'hair'; m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);

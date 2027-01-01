@@ -12,6 +12,8 @@ import { Stage } from './world/stage.js';
 import { Geo, MAT } from './world/geo.js';
 import { cx, CELLS } from './mine/drift.js';
 import { loadGeometry } from './assets.js';
+import { loadCloth } from './render/fold.js';
+import { addHair, layers } from './render/hair.js';
 import { Input } from './play/input.js';
 import { ShoulderCam } from './play/camera.js';
 import { Hero } from './play/hero.js';
@@ -44,11 +46,12 @@ class Game {
     if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) return 'medium'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|Mali|Adreno/i.test(n)) return 'medium'; return 'high';
   }
   async init(qname, tick) {
-    this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; lampU.uKN.value = q.taps ?? 9; await tick('岩の表面を貼っています', 0.05); const noise = noiseVolume(); buildSurfaces(this.r, q.tex); await loadLight(); await tick('岩の表面を貼っています', 0.14); await loadScans(q.tex);
+    this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; lampU.uKN.value = q.taps ?? 9; await tick('岩の表面を貼っています', 0.05); const noise = noiseVolume(); buildSurfaces(this.r, q.tex); await loadLight(); await tick('岩の表面を貼っています', 0.14); await loadScans(q.tex); await loadCloth();
     this.stage = new Stage(); await this.stage.init(this.r, sc, noise, q, tick); const lv = this.stage.lv; await tick('人を配置しています', 0.72);
     const [gj, gm] = await Promise.all(['jonah', 'marcus'].map(loadGeometry)), S = (t, o) => skinMaterial(t, noise, o); this.ground = new Ground(lv, this.stage.up);
     this.hero = new Hero(gj, S(TABLES.jonah, { live: 1, seed: 1 }), this.ground); this.mate = new Mate(gm, S(TABLES.marcus, { live: 1, seed: 2 }), this.ground); for (const b of [this.hero, this.mate]) sc.add(b.b.group); const [j0, m0, gw, gn] = await Promise.all(['jonah0', 'marcus0', 'woman', 'man'].map(loadGeometry)), dress = (w, g0, name, seed) => { const a = w.b.mesh, m = new THREE.SkinnedMesh(g0, S(TABLES[name], { live: 1, seed })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; w.b.group.add(m); m.bind(w.b.skeleton, new THREE.Matrix4()); w.outfit([m, a]); return m.material.userData.u.uCut.value; }; this.uCut = this.mate.b.mesh.material.userData.u.uCut.value; dress(this.hero, j0, 'jonah0', 1); this.uCut0 = dress(this.mate, m0, 'marcus0', 2);
     this.people = {}; for (const [n, geo, seed, st] of [['irena', gw, 5, { armOut: 5, toeOut: 5 }], ['woman1', gw, 6, { armOut: 5, toeOut: 5 }], ['man1', gn, 7, {}], ['man2', gn, 8, {}], ['holt', gn, 9, { sway: 0.7 }]]) { const p = this.people[n] = new Person(geo, S(TABLES[n], { live: 1, seed }), st, seed); sc.add(p.b.group); }
+    this.hairs = []; { const H = (m, n, seed) => { const h = addHair(m, n, TABLES[n].who, seed); if (h) { h.userData.at = m; this.hairs.push(h); } }; H(this.hero.fits[0], 'jonah0', 1); H(this.hero.fits[1], 'jonah', 1); H(this.mate.fits[0], 'marcus0', 2); H(this.mate.fits[1], 'marcus', 2); for (const n in this.people) H(this.people[n].b.mesh, n, this.people[n].b.seed); }
     this.stage.keys.actors = [...this.hero.fits, ...this.mate.fits, ...Object.values(this.people).map((p) => p.b.mesh)]; this.pen = this.stage.up.pen; this.pen.position.set(0.012, -0.095, 0.03); this.pen.rotation.set(2.5, 0, 0.25); this.hero.b.b.handR.add(this.pen); this.ductUp = new Duct(sc, lv.mat, { z0: DUCT_UP[0], z1: DUCT_UP[1], y: ductUp, r: 0.245, seam: (z) => Math.abs(((-z - 1.5 + 1.2) % 2.4) - 1.2) }); const gz = await loadGeometry('zombie');
     { // the board he writes on
       const g = new Geo(1e4); g.box(0, 0, 0, 0.007, 0.31, 0.225, { ...MAT.duct, c: [0.10, 0.055, 0.025] }, { r: 0.002 }); for (let k = 0; k < 3; k++) g.box(-0.005 - k * 0.0012, 0.004 - k * 0.002, k * 0.002, 0.0012, 0.262, 0.2, { ...MAT.white, c: [0.55, 0.53, 0.46] }, { rot: [k * 0.01, 0, 0], r: 0.0004 }); g.box(-0.007, 0.145, 0, 0.012, 0.03, 0.1, MAT.steel, { r: 0.002 }); for (let k = 0; k < 9; k++) g.box(-0.0082, 0.10 - k * 0.022, -0.03 + (k % 3) * 0.006, 0.0004, 0.0035, 0.10 + (k % 4) * 0.012, MAT.black); const c = this.clip = g.build(lv.mat, { cast: true, dynamic: true }); c.position.set(-0.034, -0.12, 0.035); this.mate.b.b.handL.add(c); }
@@ -97,10 +100,12 @@ class Game {
     this.lFlash.visible = L.on > 0.01; this.lFlash.position.copy(L.p); this.lFlash.target.position.copy(L.p).addScaledVector(L.d, 5); this.lFlash.target.updateMatrixWorld(); this.lFlash.intensity = 46 * L.on; hero.b.mesh.material.userData.u.uEmit.value.setRGB(0.25 + 9 * L.on, 0.24 + 8 * L.on, 0.2 + 6.2 * L.on); this.mate.b.mesh.material.userData.u.uEmit.value.setRGB(5, 4.6, 3.8);
     U.uSpotP.value[4].set(L.p.x, L.p.y, L.p.z, 26); U.uSpotD.value[4].set(L.d.x, L.d.y, L.d.z, Math.cos(0.40)); U.uSpotC.value[4].set(3.4 * L.on, 3.1 * L.on, 2.6 * L.on);
   }
+  // fewer layers of hair on people who are further away
+  comb() { const P = this.camera.position, N = this.q.hair ?? 10; for (const h of this.hairs) { const e = h.userData.at.skeleton.bones[0].matrixWorld.elements, d = Math.hypot(e[12] - P.x, e[14] - P.z), n = d > 14 ? 0 : d > 7 ? 4 : d > 3.5 ? Math.ceil(N * 0.6) : N; if (h.userData.n !== n) { h.userData.n = n; layers(h, n); } } }
   cageStep() { const c = this.stage.cage.root.position, m = this.cm ||= { x: c.x, y: c.y, z: c.z, dx: 0, dy: 0, dz: 0 }, far = Math.abs(c.y - m.y) + Math.abs(c.z - m.z) > 0.8; m.dx = far ? 0 : c.x - m.x; m.dy = far ? 0 : c.y - m.y; m.dz = far ? 0 : c.z - m.z; m.x = c.x; m.y = c.y; m.z = c.z; return m; }
   draw() {
     lampU.uFr.value = (lampU.uFr.value + 0.61803399) % 1;
-    const { story, hero } = this; this.r.info.reset(); this.stage.shadows(this.camera);
+    const { story, hero } = this; this.r.info.reset(); this.comb(); this.stage.shadows(this.camera);
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
     this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }

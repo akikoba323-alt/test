@@ -1,6 +1,7 @@
 // How the infected look: one set of GLSL shared by the crowd and by the single actor who gets close.
 // Everything is drawn in the bind pose and keyed by a per-person seed, so no two share a face, a
 // shirt or a stain. Needs vn3() and scan().
+import { FOLD_GLSL } from './fold.js';
 export const PERSON_GLSL = /* glsl */ `
 float pr(float s, float k) { return fract(sin(s * 12.9898 + k * 78.233) * 43758.5453); }
 float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }
@@ -24,7 +25,8 @@ vec3 person(vec3 p, vec3 n, float s) {
   return p;
 }`;
 export const DEAD_GLSL = /* glsl */ `
-struct Dead { vec3 c; float r; float h; float wet; };
+${FOLD_GLSL}
+struct Dead { vec3 c; float r; float h; float wet; vec2 g; };
 const vec3 FAX = vec3(0.6363, -0.7064, 0.3090);
 vec3 cloth(float k, float v) { vec3 c = k < 0.16 ? vec3(0.44, 0.43, 0.39) : k < 0.30 ? vec3(0.050, 0.068, 0.115) : k < 0.42 ? vec3(0.17, 0.172, 0.17) : k < 0.52 ? vec3(0.072, 0.088, 0.060) : k < 0.61 ? vec3(0.155, 0.040, 0.036) : k < 0.72 ? vec3(0.024, 0.024, 0.027) : k < 0.81 ? vec3(0.17, 0.24, 0.31) : k < 0.91 ? vec3(0.19, 0.125, 0.065) : vec3(0.36, 0.27, 0.15); return c * (0.72 + 0.5 * v); }
 // w0 skin, shirt, trousers, shoes | w1 hair, flesh, teeth, eye ; ex: eye, grime, blood, wound
@@ -43,6 +45,7 @@ Dead dead(vec3 bp, float s, vec4 w0, vec4 w1, vec4 ex, vec3 bn, float px, vec3 d
   shirt -= hole; skn += hole; o.h -= hole * 0.0030; ex.z = max(ex.z, hole * (0.25 + 0.55 * pr(s, 60.0)));
   vec3 cs = cloth(pr(s, 22.0), pr(s, 23.0)), c2 = cloth(pr(s, 24.0), pr(s, 25.0)), cp = mix(vec3(0.030, 0.042, 0.072), vec3(0.16, 0.135, 0.095), step(0.55, pr(s, 26.0))); cp = mix(cp, vec3(0.026, 0.026, 0.029), step(0.78, pr(s, 27.0))) * (0.7 + 0.7 * pr(s, 28.0)); cp *= 1.0 + 0.9 * bell(bp.y, 0.55, 0.14) * smoothstep(0.02, 0.10, bp.z) * (0.4 + n13);
   { float sx = abs(length(bp.xz - vec2(sign(bp.x) * 0.095, 0.0)) * sign(abs(bp.x) - 0.095)), sd = abs(bp.z + 0.004), side = step(0.11, abs(bp.x)) * step(bp.y, 0.93); float sm = side * (1.0 - smoothstep(0.0006, 0.0022 + px, sd)); o.h -= pants * near * sm * 0.0011; cp *= 1.0 - sm * 0.45; vec2 pk = vec2(abs(bp.x) - 0.118, bp.y - 0.905); float pl = abs(pk.x * 0.83 + pk.y * 0.55), pm = step(0.03, bp.z) * step(abs(pk.y), 0.055) * (1.0 - smoothstep(0.0008, 0.0026 + px, pl)); o.h -= pants * near * pm * 0.0016; cp *= 1.0 - pm * 0.55; }
+  { float cw = clamp(shirt + pants, 0.0, 1.0); vec3 fo = cw > 0.02 ? folds(bp, 0.0) : vec3(0.0); o.g = fo.xy * cw * 1.15; float sh2 = clamp(1.0 + min(fo.z, 0.0) * 150.0 + max(fo.z, 0.0) * 45.0, 0.45, 1.18); cs *= sh2; cp *= sh2; c2 *= sh2; }
   float rough = 0.9, front = step(0.0, bn.z) * step(abs(bp.x), 0.24) * step(bp.y, 1.56);
   if (kind > 0.42 && kind < 0.60) { // checked shirt with a button line
     vec3 g = abs(fract(vec3(bp.x, bp.y, abs(bp.x) * 0.6 - bp.y) * 11.0) - 0.5); float a = smoothstep(0.20, 0.24, g.x), b = smoothstep(0.20, 0.24, g.y); cs = mix(cs, c2, a * 0.5 + b * 0.5); cs = mix(cs, cs * 0.45, (1.0 - smoothstep(0.0, 0.03, abs(g.x - 0.40))) * 0.6);

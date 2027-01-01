@@ -120,14 +120,14 @@ vec3 hist(vec2 uv) { // sharp filter: nine samples folded into five
   vec3 r = texture2D(tH, vec2(t12.x, t0.y)).rgb * w12.x * w0.y + texture2D(tH, vec2(t0.x, t12.y)).rgb * w0.x * w12.y + texture2D(tH, t12).rgb * w12.x * w12.y + texture2D(tH, vec2(t3.x, t12.y)).rgb * w3.x * w12.y + texture2D(tH, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
   float W = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y; return max(r / W, 0.0); }
 void main() {
-  vec2 p = uvv * inS; ivec2 k0 = ivec2(floor(p + jit)), hi = ivec2(inS) - 1; float up = clamp(outS.x / inS.x, 1.0, 2.2), W = 0.0, best = 0.0, dz = 1.0, mark = 0.0; vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hh = vec3(-9.0);
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = clamp(k0 + ivec2(i, j), ivec2(0), hi); vec4 s4 = texelFetch(tC, q, 0); vec3 c = yc(fw(s4.rgb)); vec2 d = vec2(k0 + ivec2(i, j)) + 0.5 - jit - p; float w = exp(-dot(d, d) * 2.0 * up * up); sum += c * w; W += w; best = max(best, w); m1 += c; m2 += c * c; lo = min(lo, c); hh = max(hh, c); float z = texelFetch(tD, q, 0).r; if (z < dz) { dz = z; mark = s4.a; } }
-  vec3 cur = sum / max(W, 1e-5); m1 /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
+  vec2 p = uvv * inS; ivec2 k0 = ivec2(floor(p + jit)), hi = ivec2(inS) - 1; float up = clamp(outS.x / inS.x, 1.0, 2.2), W = 0.0, W2 = 0.0, best = 0.0, dz = 1.0, mark = 0.0; vec3 sum = vec3(0.0), sof = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hh = vec3(-9.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = clamp(k0 + ivec2(i, j), ivec2(0), hi); vec4 s4 = texelFetch(tC, q, 0); vec3 c = yc(fw(s4.rgb)); vec2 d = vec2(k0 + ivec2(i, j)) + 0.5 - jit - p; float w = exp(-dot(d, d) * 2.0 * up * up); sum += c * w; W += w; float w2 = exp(-dot(d, d) * 1.5); sof += c * w2; W2 += w2; best = max(best, w); m1 += c; m2 += c * c; lo = min(lo, c); hh = max(hh, c); float z = texelFetch(tD, q, 0).r; if (z < dz) { dz = z; mark = s4.a; } }
+  vec3 cur = sum / max(W, 1e-5); sof /= W2; m1 /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
   vec4 wp = ip * vec4(uvv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); wp /= wp.w; bool own = mark < 0.9; if (own) { float bd = 0.8; vec3 mvv = vec3(0.0); for (int i = 0; i < 6; i++) { if (mp[i].w <= 0.0) continue; vec3 e = wp.xyz - mp[i].xyz; float l = length(e.xz); if (l < bd && e.y > -0.2 && e.y < 2.2) { bd = l; mvv = md[i]; } } wp.xyz -= mvv; } else { vec3 e = wp.xyz - cp; if (abs(e.x) < 1.25 && abs(e.z) < 1.45 && e.y > -0.2 && e.y < 2.75) wp.xyz -= cd; }
   vec4 q = pv * vec4(wp.xyz, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5; float mot = length((uv - uvv) * outS); bool off = fresh > 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
-  if (off) { gl_FragColor = vec4(bw(max(cy(mix(m1, cur, best)), 0.0)), 1.0); return; }
+  if (off) { gl_FragColor = vec4(bw(max(cy(sof), 0.0)), 1.0); return; }
   vec3 h = yc(fw(hist(uv))); if (still > 0.0) { gl_FragColor = vec4(bw(max(cy(mix(h, cur, clamp(W * still, 0.0, 1.0))), 0.0)), 1.0); return; }
-  float g = own ? 1.0 : mix(1.7, 1.05, smoothstep(0.0, 6.0, mot)); vec3 a = max(m1 - sg * g, lo), b = min(m1 + sg * g, hh); vec3 mid = (a + b) * 0.5, ex = (b - a) * 0.5 + 1e-4, v = h - mid, t = abs(v) / ex; float k = max(t.x, max(t.y, t.z)); if (k > 1.0) h = mid + v / k;
+  float g = own ? 1.0 : mix(1.7, 1.05, smoothstep(0.0, 6.0, mot)); vec3 a = max(m1 - sg * g, lo), b = min(m1 + sg * g, hh); vec3 mid = (a + b) * 0.5, ex = (b - a) * 0.5 + 1e-4, v = h - mid, t = abs(v) / ex; float k = max(t.x, max(t.y, t.z)); if (k > 1.0) { h = mid + v / k; h = mix(h, clamp(sof, a, b), clamp((k - 1.0) * 0.5, 0.0, 0.85)); }
   float al = mix(0.015, own ? 0.16 : 0.085, best); al = mix(al, max(al, 0.10 + 0.10 * best), smoothstep(1.0, 12.0, mot)); float wa = al / (1.0 + cur.x * 2.0), wb = (1.0 - al) / (1.0 + h.x * 2.0);
   gl_FragColor = vec4(bw(max(cy((cur * wa + h * wb) / (wa + wb)), 0.0)), 1.0);
 }`;

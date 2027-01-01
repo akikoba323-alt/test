@@ -6,6 +6,8 @@ import { patchLamps } from './lamps.js';
 import { scanU, SCAN_GLSL } from './scan.js';
 import { PERSON_GLSL, DEAD_GLSL } from './dead.js';
 import { LIVE_GLSL } from './live.js';
+import { foldUniforms } from './fold.js';
+import { TROOP_GLSL } from './trooper.js';
 import { makeRig } from '../sculpt/rig.js';
 
 const lin = (r, g, b) => [Math.pow(r / 255, 2.2), Math.pow(g / 255, 2.2), Math.pow(b / 255, 2.2)];
@@ -27,7 +29,7 @@ TABLES.jonah = slot.map((t) => ({ ...t })); TABLES.marcus = slot.map((t) => ({ .
 TABLES.jonah.who = { old: 0.15, suit: [0.086, 0.118, 0.122], hat: [0.50, 0.49, 0.45], skin: [0.330, 0.190, 0.122], hair: [0.016, 0.012, 0.010], iris: [0.060, 0.030, 0.014], no: '31' };
 TABLES.marcus.who = { old: 1.0, suit: [0.118, 0.140, 0.132], hat: [0.42, 0.135, 0.030], skin: [0.400, 0.235, 0.172], hair: [0.155, 0.148, 0.138], iris: [0.070, 0.105, 0.115], no: '08' };
 { // above ground. Same two faces, plus the people who stay up there
-  const W = (o) => slot.map((t) => ({ ...t })), mk = (n, who) => { TABLES[n] = W(); TABLES[n].who = { mouth: 1, ...who }; }; const J = TABLES.jonah.who, K = TABLES.marcus.who;
+  const W = (o) => slot.map((t) => ({ ...t })), mk = (n, who) => { TABLES[n] = W(); TABLES[n].who = { mouth: 1, coat: n !== 'jonah0', ...who }; }; const J = TABLES.jonah.who, K = TABLES.marcus.who;
   mk('jonah0', { ...J, civil: 1, suit: [0.235, 0.225, 0.195], trs: [0.060, 0.058, 0.055], hat: [0.1, 0.1, 0.1], cloth: 0, mouth: 1 }); mk('marcus0', { ...K, mouth: 1 });
   mk('irena', { old: 0.45, fem: 1, civil: 1, skin: [0.420, 0.270, 0.200], hair: [0.052, 0.030, 0.018], iris: [0.075, 0.085, 0.050], suit: [0.20, 0.070, 0.055], trs: [0.045, 0.045, 0.050], hat: [0.185, 0.165, 0.125], cloth: 2 });
   mk('holt', { old: 0.9, civil: 1, skin: [0.380, 0.235, 0.180], hair: [0.085, 0.080, 0.072], iris: [0.045, 0.055, 0.060], suit: [0.33, 0.325, 0.30], trs: [0.035, 0.036, 0.040], hat: [0.048, 0.052, 0.060], cloth: 0 });
@@ -59,11 +61,12 @@ export function skinMaterial(table, noise, opts = {}) {
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
     uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(table.who?.no || '0') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
-  const who = opts.live ? table.who : null; if (who) Object.assign(u, { ...scanU, uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) }, uCut: { value: new THREE.Vector2(0, 0) }, uTrs: { value: new THREE.Color(...(who.trs || [0, 0, 0])) }, uCloth: { value: new THREE.Vector2(who.cloth || 0, 0) }, uMouth: { value: who.mouth ? 1 : 0 }, uFem: { value: who.fem ? 1 : 0 } });
+  const who = opts.live ? table.who : null; if (who) Object.assign(u, { ...scanU, uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) }, uCut: { value: new THREE.Vector2(0, 0) }, uTrs: { value: new THREE.Color(...(who.trs || [0, 0, 0])) }, uCloth: { value: new THREE.Vector2(who.cloth || 0, 0) }, uMouth: { value: who.mouth ? 1 : 0 }, uFem: { value: who.fem ? 1 : 0 }, ...foldUniforms(who.civil ? (who.coat ? (who.fem ? 'coatF' : 'coatM') : 'shirt') : who.old > 0.9 ? 'suitB' : 'suitA') });
+  const arm = table === TABLES.soldier; if (arm) Object.assign(u, { ...scanU, ...foldUniforms('suitA') });
   if (who?.civil) m.defines = { ...m.defines, CIVIL: 1 };
-  const dead = opts.dead; if (dead) Object.assign(u, { ...scanU, uSeed: { value: dead } });
+  const dead = opts.dead; if (dead) Object.assign(u, { ...scanU, ...foldUniforms('rag'), uSeed: { value: dead } });
   m.userData.u = u;
-  const key2 = opts.live && table.who?.civil ? 'civil' : ''; m.customProgramCacheKey = () => key2 + 'game-skin' + (who ? 'live' : dead ? 'dead' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...(m.defines || {}), EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
+  const key2 = opts.live && table.who?.civil ? 'civil' : ''; m.customProgramCacheKey = () => key2 + 'game-skin' + (who ? 'live' : dead ? 'dead' : arm ? 'arm' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...(m.defines || {}), EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -75,20 +78,20 @@ vBN = normal; ${dead ? 'transformed = person(position, normal, uSeed);' : ''} vM
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
 uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat; uniform vec4 uTear; uniform float uCivil; uniform sampler2D tPrint; uniform vec3 uGaze;   // gaze x, y, eyelid opening
-float gRgh, gSSS, gAO; uniform float uArmy;
+float gRgh, gSSS, gAO; vec2 gGrad = vec2(0.0); uniform float uArmy;
 ${CAMO}
 ${COLOR_FN}
-${who ? 'precision highp sampler2DArray; uniform vec2 uWho, uCut; uniform vec3 uTrs; uniform vec2 uCloth; uniform float uMouth, uFem; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\n' + LIVE_GLSL : dead ? 'precision highp sampler2DArray; uniform float uSeed; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL : ''}
+${who ? 'precision highp sampler2DArray; uniform vec2 uWho, uCut; uniform vec3 uTrs; uniform vec2 uCloth; uniform float uMouth, uFem; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\n' + LIVE_GLSL : arm ? 'precision highp sampler2DArray; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + TROOP_GLSL : dead ? 'precision highp sampler2DArray; uniform float uSeed; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL : ''}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1) * fd;
-  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  vec3 g = sign(det) * ((dFdx(h) + gGrad.x) * r1 + (dFdy(h) + gGrad.y) * r2);
   vec3 r = abs(det) * n - g; float l = dot(r, r); return l > 1e-24 && l < 1e24 ? r * inversesqrt(l) : n;
 }
 float gH;
 `)
-      .replace('#include <color_fragment>', who ? `{ vec3 bp = vBind.xyz; Live L = live(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = max(0.0, L.sss); gEye = L.eye; gAO = clamp(vBind.w, 0.0, 1.0); }` : dead ? `{ vec3 bp = vBind.xyz; Dead D = dead(bp, uSeed, vMA, vMB, vEx, normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = D.c; gRgh = clamp(D.r, 0.05, 1.0); gH = D.h; gSSS = vMA.x * 0.3; gEye = 0.0; gAO = clamp(vBind.w, 0.0, 1.0); }` : `
+      .replace('#include <color_fragment>', who ? `{ vec3 bp = vBind.xyz; Live L = live(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = max(0.0, L.sss); gEye = L.eye; gGrad = L.g; gAO = clamp(vBind.w, 0.0, 1.0); }` : arm ? `{ vec3 bp = vBind.xyz; Live L = troop(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = 0.0; gEye = 0.0; gGrad = L.g; gAO = clamp(vBind.w, 0.0, 1.0); }` : dead ? `{ vec3 bp = vBind.xyz; Dead D = dead(bp, uSeed, vMA, vMB, vEx, normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = D.c; gRgh = clamp(D.r, 0.05, 1.0); gH = D.h; gGrad = D.g; gSSS = vMA.x * 0.3; gEye = 0.0; gAO = clamp(vBind.w, 0.0, 1.0); }` : `
 {
   vec3 bp = vBind.xyz;
   float w[8] = float[8](vMA.x, vMA.y, vMA.z, vMA.w, vMB.x, vMB.y, vMB.z, vMB.w);

@@ -6,6 +6,7 @@ import { skinMaterial, TABLES } from '../render/skin.js';
 import { noiseVolume } from '../render/noise.js';
 import { lampU } from '../render/lamps.js';
 import { loadScans } from '../render/scanload.js';
+import { loadCloth } from '../render/fold.js';
 import { addHair } from '../render/hair.js';
 
 export async function preview(canvas, q) {
@@ -14,7 +15,7 @@ export async function preview(canvas, q) {
   r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
   r.shadowMap.enabled = true;
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x23262a);
-  const noise = noiseVolume(); await loadScans(1024);
+  const noise = noiseVolume(); await loadScans(1024); await loadCloth();
   lampU.uFill.value = 0; lampU.uFloodI.value = 0; lampU.uDeckI.value = 0; lampU.uRoadI.value = 0;
   const key = new THREE.DirectionalLight(0xfff0dd, 3.2); key.position.set(2, 3.4, 2.6); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 2.2, bottom: -0.5 }); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.006;

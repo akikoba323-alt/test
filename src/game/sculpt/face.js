@@ -52,8 +52,9 @@ const MEMO = new Map(); export const faceOf = (o) => { if (!MEMO.has(o)) MEMO.se
 // Head, neck, ears, eyes, mouth, hair. P: material slots. o.neckK: how softly the neck meets what is under it
 export function liveHead(p, rig, P, o) {
   const { J } = rig, H = J.head, F = (x, y, z) => off(H, x, y, z), sk = P.SKIN, hb = ['head'], a = o.age, fem = o.female ? 1 : 0, nw = fem ? 0.84 : o.wide, face = faceOf(o.face || o), S = (k, bones = hb, mat = sk) => ({ k, mat, bones }), add = (q) => p.push(q);
-  add(roundCone(off(J.neck, 0, -0.045, -0.010), F(0, 0.030, -0.022), 0.0560 * nw, 0.0520 * nw, { k: o.neckK ?? 0.03, mat: sk, bones: ['neck', 'head', 'chest'] }));
+  add(roundCone(off(J.neck, 0, -0.045, -0.010), F(0, 0.030, -0.022), 0.0545 * nw, 0.0500 * nw, { k: o.neckK ?? 0.03, mat: sk, bones: ['neck', 'head', 'chest'] }));
   for (const [, m] of SIDES) { add(roundCone(F(m * 0.055 * nw, 0.034, -0.022), off(J.neck, m * 0.014, -0.040, 0.046), 0.0105, 0.0080, S(0.018, ['neck', 'head']))); if (!o.dressed) add(roundCone(F(m * 0.034, 0.02, -0.052), off(J.neck, m * 0.075, -0.030, -0.030), 0.018, 0.020, S(0.030, ['neck', 'chest']))); }
+  add(roundCone(F(0, 0.066, -0.0640), off(J.neck, 0, 0.012, -0.0230), 0.0440 * nw, 0.0420 * nw, S(0.022, ['neck', 'head', 'chest'])));   // the nape runs up into the back of the skull without a step
   if (!fem) add(ellipsoid(F(0, -0.054, 0.0295), 0.0070, 0.0110, 0.0085, null, S(0.018, ['neck'])));
   add(custom([H.x - 0.10, H.y - 0.055, H.z - 0.135, H.x + 0.10, H.y + 0.225, H.z + 0.115], (x, y, z) => face(x - H.x, y - H.y, z - H.z), S(0.016)));
   // ---- nose

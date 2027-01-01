@@ -98,7 +98,7 @@ vWPl = (modelMatrix * wl).xyz; }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPl;\nuniform float uNear;\n' + spots + LAMP_GLSL)
     // anything the camera brushes against dissolves instead of filling the frame
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 0.62 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.24, 0.62, nd)) discard; }` : ''}`)
+${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 0.62 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr) > smoothstep(0.24, 0.62, nd)) discard; }` : ''}`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
   vec3 wN = (vec4(normal, 0.0) * viewMatrix).xyz; float nl2 = dot(wN, wN); wN = nl2 > 1e-12 ? wN * inversesqrt(nl2) : vec3(0.0, 1.0, 0.0);

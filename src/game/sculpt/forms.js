@@ -202,7 +202,7 @@ export function torso(prims, rig, o) {
     E(off(J.chest, m * 0.072, 0.09, 0.062), 0.076, 0.058, 0.044, 0.045, T, ['chest'], basisEuler(-14, 0, m * 14));
     E(off(J.chest, m * 0.078, 0.07, -0.072), 0.066, 0.098, 0.042, 0.05, T, ['chest', 'clav' + s]);
     prims.push(roundCone(off(J.chest, m * 0.04, 0.195, -0.012), off(J['uarm' + s], -m * 0.01, 0.006, 0.002), 0.05 * b + g, 0.05 * b + g, { k: 0.05, mat: T, bones: ['chest', 'clav' + s] }));
-    prims.push(roundCone(off(J.neck, m * 0.02, 0.02, -0.018), off(J.chest, m * 0.11, 0.19, -0.03), 0.042 * b, 0.036 * b + g * 0.6, { k: 0.05, mat: T, bones: ['chest', 'neck', 'clav' + s] }));
+    prims.push(roundCone(off(J.neck, m * 0.02, 0.02 + (o.trap ?? 0), -0.018), off(J.chest, m * 0.11, 0.19 + (o.trap ?? 0) * 0.3, -0.03), 0.042 * b, 0.036 * b + g * 0.6, { k: 0.05, mat: T, bones: ['chest', 'neck', 'clav' + s] }));
   }
 }
 export function arms(prims, rig, o) {

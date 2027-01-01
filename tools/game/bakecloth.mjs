@@ -1,0 +1,14 @@
+// node tools/game/bakecloth.mjs : hangs every garment (src/game/sculpt/cloth.js) and packs what is finer than the
+// meshes into src/game/assets/cloth.bin. Each piece is simulated in its own process.
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import os from 'node:os'; import { fileURLToPath } from 'node:url'; import { execFile } from 'node:child_process';
+import './clothcache.mjs'; import { PIECES, garment, CUT, mid } from '../../src/game/sculpt/cloth.js';
+const me = fileURLToPath(import.meta.url), out = path.resolve(path.dirname(me), '../../src/game/assets/cloth.bin'), RANGE = 0.006;
+if (process.argv[2]) { // one piece
+  const n = process.argv[2], [kind, args, W, H] = PIECES[n], f = garment(n), B = Buffer.alloc(W * H), cz = kind === 'shirt' ? mid(CUT.shirt(0.97)) : kind === 'suit' ? mid(CUT.suit(args[0], args[1])) : kind === 'rag' ? mid(CUT.rag()) : kind === 'coat' ? mid(CUT.coat(...args)) : () => 0; let big = 0;
+  const h = new Float32Array(W * H); for (let i = 0; i < H; i++) for (let j = 0; j < W; j++) { const y = f.y1 - (i + 0.5) / H * (f.y1 - f.y0); let a = j / W * Math.PI * 2; const c = cz(y); if (c) { const r = f(y, a); a = Math.atan2(Math.sin(a) * r, Math.cos(a) * r - c); } const e = Math.min(1, i / 5, (H - 1 - i) / 5); h[i * W + j] = (f.full(y, a) - f(y, a)) * e; big = Math.max(big, Math.abs(h[i * W + j])); }
+  for (let k = 0; k < h.length; k++) B[k] = 128 + Math.max(-127, Math.min(127, Math.round(Math.sign(h[k]) * Math.sqrt(Math.abs(h[k]) / RANGE) * 127))); process.stdout.write(Buffer.concat([Buffer.from(new Float32Array([f.y0, f.y1, big]).buffer), B]));
+} else {
+  const names = Object.keys(PIECES), got = {}; let i = 0; await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => { while (i < names.length) { const n = names[i++]; got[n] = await new Promise((ok, no) => execFile(process.execPath, [me, n], { encoding: 'buffer', maxBuffer: 1 << 24 }, (e, o) => e ? no(e) : ok(o))); } }));
+  const head = names.map((n) => { const b = got[n], f = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + 12)); console.log(n.padEnd(7), 'y', f[0].toFixed(3), f[1].toFixed(3), 'deepest', (f[2] * 1000).toFixed(1) + ' mm'); return { n, w: PIECES[n][2], h: PIECES[n][3], y0: +f[0].toFixed(4), y1: +f[1].toFixed(4) }; });
+  const json = Buffer.from(JSON.stringify(head)), raw = Buffer.concat([Buffer.from(new Uint32Array([json.length]).buffer), json, ...names.map((n) => { const s = got[n].subarray(12), d = Buffer.alloc(s.length), w = PIECES[n][2]; for (let k = 0; k < s.length; k++) d[k] = s[k] - (k % w ? s[k - 1] : k ? s[k - w] : 128); return d; })]), z = zlib.gzipSync(raw, { level: 9 }); fs.writeFileSync(out, z); console.log(`cloth.bin ${(raw.length / 1024) | 0} KB -> ${(z.length / 1024) | 0} KB`);
+}

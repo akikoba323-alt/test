@@ -1,14 +1,16 @@
 // The living, up close: skin with blood under it, eyes that are wet and follow something, hair, and a
 // coated work suit that has been worn, washed, taped and dragged along salt. Bind-pose space.
 import { TAPER } from './hair.js';
+import { FOLD_GLSL } from './fold.js';
 export const LIVE_GLSL = /* glsl */ `
 ${TAPER}
-struct Live { vec3 c; float r; float h; float sss; float eye; };
+${FOLD_GLSL}
+struct Live { vec3 c; float r; float h; float sss; float eye; vec2 g; };
 float l1(float x, float c, float w) { return 1.0 - smoothstep(0.0, w, abs(x - c)); }
 // w0 skin, suit, rubber, tape | w1 hair, helmet, gear, eye ; ex: lamp, dirt, blood, filter
 Live live(vec3 bp, vec4 w0, vec4 w1, vec4 ex, float ao, vec3 bn, float px, vec3 dx, vec3 dy) {
   Live o; vec3 q = bp - vec3(0.0, 1.605, 0.0); float near = 1.0 - smoothstep(0.0012, 0.0060, px), fine = 1.0 - smoothstep(0.0003, 0.0012, px), old = uWho.x, sd = uWho.y * 11.3;
-  float n5 = vn3(bp * 5.0 + sd), n13 = vn3(bp * 13.0 + sd), n34 = vn3(bp * 34.0 + sd), n90 = vn3(bp * 90.0 + sd); o.h = 0.0; o.sss = 0.0; o.eye = 0.0; vec3 c = vec3(0.0); float r = 0.0;
+  float n5 = vn3(bp * 5.0 + sd), n13 = vn3(bp * 13.0 + sd), n34 = vn3(bp * 34.0 + sd), n90 = vn3(bp * 90.0 + sd); o.h = 0.0; o.sss = 0.0; o.eye = 0.0; o.g = vec2(0.0); vec3 c = vec3(0.0); float r = 0.0;
   Scan F = scan(2, bp * 1.0 + sd, bn, 0.55, dx, dy), K = scan(5, bp + sd, bn, 0.42, dx, dy); float fl = clamp(lumi(F.c), 0.3, 1.6), kl = clamp(lumi(K.c), 0.3, 1.6);
 #ifdef CIVIL
   { // shirt (slot 1), trousers (slot 3) and the long coat (slot 5) of somebody who works in a dry cold place
@@ -20,8 +22,12 @@ Live live(vec3 bp, vec4 w0, vec4 w1, vec4 ex, float ao, vec3 bn, float px, vec3 
     if (ex.z > 0.5) { c = vec3(0.030, 0.008, 0.007); o.r = 0.4; o.c = c; return o; } if (ex.w > 0.5 && q.y < 0.05) { o.c = vec3(0.42, 0.39, 0.32) * (0.7 + 0.4 * ao); o.r = 0.28; return o; }
   }
 #define SUITW 0.0
+#define CLOTHW (w0.y + w0.w + w1.y)
+#define COATW w1.y
 #else
 #define SUITW 1.0
+#define CLOTHW w0.y
+#define COATW 0.0
 #endif
   // ---- suit: cotton under a coat of rubber paint. Shiny where it is whole, chalky where it has cracked
   if (w0.y * SUITW > 0.004) {
@@ -49,6 +55,8 @@ Live live(vec3 bp, vec4 w0, vec4 w1, vec4 ex, float ao, vec3 bn, float px, vec3 
   // ---- helmet: scratched shell, scuffs down to another colour
   if (w1.y * SUITW > 0.004) { float sc = smoothstep(0.93, 0.985, vn3(bp * vec3(36.0, 190.0, 36.0) + sd)) + smoothstep(0.94, 0.99, vn3(bp * vec3(190.0, 40.0, 60.0) + sd)), di = smoothstep(0.48, 0.80, n13 * 0.5 + n34 * 0.3 + (1.0 - ao) * 0.8); vec3 s = uHat * (0.88 + 0.2 * n13); s = mix(s, uHat * 0.45 + 0.10, clamp(sc, 0.0, 1.0) * near * 0.7); s = mix(s, vec3(0.11, 0.098, 0.078), di * 0.62); o.h -= w1.y * clamp(sc, 0.0, 1.0) * 0.00016 * near; c += s * w1.y; r += mix(0.34, 0.74, max(di, clamp(sc, 0.0, 1.0))) * w1.y; }
   if (w1.z > 0.004) { vec3 s = vec3(0.052, 0.054, 0.056) * (0.7 + 0.6 * kl); float wear = smoothstep(0.90, 1.0, ao) * smoothstep(0.40, 0.65, n34); s = mix(s, vec3(0.22, 0.215, 0.20), wear * 0.6); c += s * w1.z; r += mix(0.42, 0.55, wear) * w1.z; }
+  // ---- what the cloth does by itself
+  { float cw = CLOTHW; if (cw > 0.02) { vec3 fo = folds(bp, COATW); o.g = fo.xy * cw * 1.15; c *= mix(1.0, clamp(1.0 + min(fo.z, 0.0) * 150.0 + max(fo.z, 0.0) * 35.0, 0.45, 1.15), cw); r -= max(fo.z, 0.0) * 30.0 * cw; } }
   // ---- skin
   float sk = w0.x + w1.x; if (sk > 0.004) {
     vec3 e = vec3(abs(q.x) - 0.0312, q.y - 0.0835, q.z - 0.0618); float fr = step(0.02, q.z), ds = length(e * vec3(1.0, 1.25, 0.7)), le = length(e);

@@ -16,9 +16,9 @@ export function buildMesh(def, rig, lod = 0) {
   const { J, tip } = rig;
   const prims = def.sculpt(rig);
   const parts = def.parts(rig, lod);
-  const pos = [], nrm = [], idx = [], partOf = [], edge = [], index = buildPrimIndex(prims, 0.08), D = (x, y, z) => evalIndexed(index, x, y, z);
+  const pos = [], nrm = [], idx = [], partOf = [], edge = [], given = [], solid = prims.filter((p) => !p.ghost), index = buildPrimIndex(prims, 0.08), D = (x, y, z) => evalIndexed(index, x, y, z);
   for (const [pi, part] of parts.entries()) {
-    const m = meshSDF(part.filter ? prims.filter(part.filter) : prims, { cell: part.cell, bounds: part.bounds, region: part.region, project: part.project ?? 2 });
+    const m = meshSDF(part.filter ? solid.filter(part.filter) : solid, { cell: part.cell, bounds: part.bounds, region: part.region, project: part.project ?? 2 });
     const base = pos.length / 3, q = m.positions, N = m.normals; let tri = m.indices;
     if (part.region) { // a part cut off from the rest is an open sheet: no lid over the cut, and the rim is lit like the surface it belongs to
       const lid = new Uint8Array(q.length / 3), e = part.cell * 0.25; for (let v = 0; v < lid.length; v++) { const [x, y, z] = [q[v * 3], q[v * 3 + 1], q[v * 3 + 2]]; if (part.region(x, y, z) < -part.cell * 1.6) continue; if (D(x, y, z) < -part.cell * 0.30) { lid[v] = 1; continue; } const g = [D(x + e, y, z) - D(x - e, y, z), D(x, y + e, z) - D(x, y - e, z), D(x, y, z + e) - D(x, y, z - e)], l = Math.hypot(...g) || 1; for (let a = 0; a < 3; a++) N[v * 3 + a] = g[a] / l; }
@@ -31,6 +31,7 @@ export function buildMesh(def, rig, lod = 0) {
       partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0007, Math.max(0, t - 0.0030) * 0.25); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
     }
   }
+  if (def.hard && !lod) for (const h of def.hard(rig, solid)) { const b = pos.length / 3; for (const v of h.pos) pos.push(v); for (const v of h.nrm) nrm.push(v); for (const i of h.idx) idx.push(i + b); for (let i = 0; i < h.pos.length / 3; i++) { given[b + i] = h; partOf.push(parts.length); edge.push(0); } }
   const nV = pos.length / 3;
 
   // materials: soft nearest primitive, 8 channels + 4 extra channels (def decides their meaning)
@@ -43,7 +44,7 @@ export function buildMesh(def, rig, lod = 0) {
     near.length = 0;
     let dmin = 1e9;
     for (const p of queryPrims(index, x, y, z)) {
-      if (p.op !== 'add') continue;
+      if (p.op !== 'add' || p.ghost) continue;
       const d = Math.abs(p.d(x, y, z));   // what is cut away or buried is not what you see
       near.push(d, p);
       if (d < dmin) dmin = d;
@@ -54,7 +55,9 @@ export function buildMesh(def, rig, lod = 0) {
       const w = Math.exp(-(near[i] - dmin) / sharp);
       if (w > 1e-3 && near[i + 1].mat !== null) mw[near[i + 1].mat] += w;
     }
-    def.paint?.({ x, y, z, nx: nrm[v * 3], ny: nrm[v * 3 + 1], nz: nrm[v * 3 + 2] }, mw, e4, rig);
+    if (given[v]) { mw.fill(0); mw[given[v].mat] = 1; near.length = 0; }
+    def.paint?.({ hard: !!given[v], x, y, z, nx: nrm[v * 3], ny: nrm[v * 3 + 1], nz: nrm[v * 3 + 2] }, mw, e4, rig);
+    if (given[v]?.ex) for (let i = 0; i < 4; i++) e4[i] = given[v].ex[i];
     let s = 0;
     for (let i = 0; i < 8; i++) s += mw[i];
     if (!(s > 0)) { mw[1] = 1; s = 1; }
@@ -63,6 +66,7 @@ export function buildMesh(def, rig, lod = 0) {
     // skin weights: inverse distance to the bones the nearby shapes are allowed to follow
     const allowed = new Set();
     for (let i = 0; i < near.length; i += 2) if (near[i] < dmin + 0.02 && near[i + 1].bones) for (const b of near[i + 1].bones) allowed.add(b);
+    if (given[v]) for (const b of given[v].bones) allowed.add(b);
     if (!allowed.size) allowed.add('chest');
     let tot = 0;
     for (const b of allowed) {
@@ -95,7 +99,7 @@ export function buildMesh(def, rig, lod = 0) {
     for (let v = 0; v < nV; v++) {
       P.x = pos[v * 3]; P.y = pos[v * 3 + 1]; P.z = pos[v * 3 + 2]; P.nx = nrm[v * 3]; P.ny = nrm[v * 3 + 1]; P.nz = nrm[v * 3 + 2];
       P.m = mat.subarray(v * 8, v * 8 + 8);
-      d[v] = def.displace(P, rig);
+      d[v] = given[v] ? 0 : def.displace(P, rig);
     }
     for (let v = 0; v < nV; v++) for (let a = 0; a < 3; a++) pos[v * 3 + a] += nrm[v * 3 + a] * d[v];
     const N = new Float64Array(nV * 3);
@@ -120,11 +124,11 @@ export function buildMesh(def, rig, lod = 0) {
     for (const h of [0.012, 0.03, 0.065, 0.12]) { const d = evalIndexed(index, x + nx * h, y + ny * h, z + nz * h); o += w * Math.max(0, h - Math.max(d, 0)) / h; w *= 0.72; }
     ao[v] = Math.max(0.12, 1 - o * 0.42);
   }
-  // cavity: concave neighbourhoods get darker (folds, seams)
+  const cav = new Float32Array(nV).fill(1);   // concave neighbourhoods get darker (folds, seams)
   for (let v = 0; v < nV; v++) {
     let c = 0;
     for (const u of adj[v]) c += (pos[u * 3] - pos[v * 3]) * nrm[v * 3] + (pos[u * 3 + 1] - pos[v * 3 + 1]) * nrm[v * 3 + 1] + (pos[u * 3 + 2] - pos[v * 3 + 2]) * nrm[v * 3 + 2];
-    if (adj[v].length && !edge[v]) ao[v] *= Math.min(1.05, Math.max(0.45, 1 - (c / adj[v].length) * (lod ? 8 : 190)));
+    if (adj[v].length && !edge[v]) { cav[v] = Math.min(1.05, Math.max(0.55, 1 - (c / adj[v].length) * (lod ? 8 : 150))); ao[v] *= cav[v]; }
   }
 
   const si = new Uint8Array(nV * 4), sw = new Uint8Array(nV * 4);
@@ -137,7 +141,17 @@ export function buildMesh(def, rig, lod = 0) {
     let left = 255;
     for (let k = n - 1; k >= 0; k--) { si[v * 4 + k] = top[k]; const q = k === 0 ? left : Math.round(W[o + top[k]] / s * 255); sw[v * 4 + k] = q; left -= q; }
   }
-  return { nV, pos, nrm, idx, mat, ex, ao, si, sw };
+  return { nV, pos, nrm, idx, mat, ex, ao, cav, si, sw, D };
+}
+
+// what every point really sees of its surroundings: rays over the hemisphere, walked through the distance field
+const RAYS = Array.from({ length: 22 }, (_, i) => { const u = (i + 0.5) / 22, a = i * 2.39996, s = Math.sqrt(u); return [s * Math.cos(a), s * Math.sin(a), Math.sqrt(1 - u)]; });
+export function occlusion(m, far = 0.17) {
+  const { pos, nrm, D } = m; for (let v = 0; v < m.nV; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], nx = nrm[v * 3], ny = nrm[v * 3 + 1], nz = nrm[v * 3 + 2], ux = Math.abs(ny) < 0.9 ? nz : 0, uy = Math.abs(ny) < 0.9 ? 0 : -nz, uz = Math.abs(ny) < 0.9 ? -nx : ny, l = 1 / Math.hypot(ux, uy, uz), ax = ux * l, ay = uy * l, az = uz * l, bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax; let s = 0;
+    for (const [p, q, r] of RAYS) { const dx = ax * p + bx * q + nx * r, dy = ay * p + by * q + ny * r, dz = az * p + bz * q + nz * r; let t = 0.0045, hit = 0; for (let k = 0; k < 14 && t < far; k++) { const d = D(x + nx * 0.0022 + dx * t, y + ny * 0.0022 + dy * t, z + nz * 0.0022 + dz * t); if (d < 0.0006) { hit = 1 - t / far; break; } t += Math.max(d, 0.0035); } s += 1 - hit * 0.95; }
+    m.ao[v] = Math.max(0.10, Math.min(1, s / RAYS.length)) * m.cav[v];
+  }
 }
 
 // Pack a mesh: int16 positions, int8 normals, uint8 skin/material data, 16/32-bit indices.
