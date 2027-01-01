@@ -7,8 +7,8 @@ import { noise2 } from '../../core/rng.js';
 
 //               arm, shoulder, rise, vertical fov
 const MODES = {
-  walk: [1.80, 0.46, 0.04, 47], run: [2.3, 0.40, -0.02, 52], crouch: [1.62, 0.46, 0.06, 44], focus: [1.02, 0.44, 0.05, 33],
-  indoor: [1.62, 0.40, 0.02, 46], vista: [2.75, 0.72, 0.30, 52], squeeze: [1.25, 0.20, 0.10, 50], cage: [1.05, 0.34, 0.06, 50], talk: [1.55, 0.52, 0.0, 38],
+  walk: [1.85, 0.47, 0.04, 46], run: [2.3, 0.45, 0.0, 47], crouch: [1.62, 0.46, 0.06, 44], focus: [1.02, 0.44, 0.05, 33],
+  indoor: [1.48, 0.41, 0.02, 46], vista: [2.75, 0.72, 0.30, 52], squeeze: [1.25, 0.20, 0.10, 50], cage: [1.05, 0.34, 0.06, 50], talk: [1.55, 0.52, 0.0, 38],
 };
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), w1 = new THREE.Vector3(), w2 = new THREE.Vector3(), w3 = new THREE.Vector3(), w4 = new THREE.Vector3(), w5 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const SWING = [0.2, -0.2, 0.42, -0.42, 0.68, -0.68], ACROSS = [1, 0.42, -0.14, -0.55, -1], FEEL = [0.10, 0.20, 0.32, 0.46, 0.62], AHEAD = [0.04, 0.10, 0.17, 0.25, 0.34], IN = 3.6;
@@ -77,7 +77,16 @@ export class ShoulderCam {
     { // the story may point the view somewhere; it turns there, it is not simply there
       const j = wrap(this.yaw - (this.lY ?? this.yaw)), jp = this.pitch - (this.lP ?? this.pitch); if (this.first || this.stage > 0.985) this.oY = this.oP = this.vY = this.vP = 0; else if (Math.abs(j) + Math.abs(jp) > 1e-3) { this.oY = wrap((this.oY || 0) - j); this.oP = (this.oP || 0) - jp; }
       const w = 4.2, e = Math.exp(-w * dt), f = (o, v) => { const k = this[v] + w * this[o]; this[o] = (this[o] + k * dt) * e; this[v] = (this[v] - w * k * dt) * e; }; this.oY ||= 0; this.oP ||= 0; this.vY ||= 0; this.vP ||= 0; f('oY', 'vY'); f('oP', 'vP'); }
-    this.yaw = wrap(this.yaw + inp.yaw); this.pitch = clamp(this.pitch + inp.pitch, -0.98, 1.02);
+    // between the carrier and the rock there is no room to go round him: the view gives only so far to either side and comes back,
+    // and it opens again when the lens itself is out, not when he is
+    const sqH = this.box.squeeze?.(body.pos.z) ?? 0, sqC = this.box.squeeze?.(this.cam.position.z) ?? 0; let inY = inp.yaw, inP = inp.pitch;
+    if (sqH > 0.05 || (this.slot && sqC > 0.05)) {
+      if (!this.slot) { this.slot = Math.cos(this.yaw - this.box.axis(body.pos.z)) < 0 ? 2 : 1; this.behind = (this.behind || new THREE.Vector3()).set(0, 0, 0); } const R = this.box.trail(body.pos, this.cur[0], this.slot === 2 ? -1 : 1, this.behind), ax = Math.atan2(body.pos.x - R.x, body.pos.z - R.z) - this.sideS * 0.10; const open = (k, w) => w + (Math.PI - w) * (1 - smooth(0.05, 0.9, k)), lim = Math.min(open(sqH, 0.30), open(sqC, 0.22)), d = wrap(this.yaw - ax), over = Math.abs(d) - lim;
+      if (d * inY > 0) { const left = clamp(1 - over / 0.30, 0, 1); inY = over > 0 ? inY * left : Math.sign(inY) * Math.min(Math.abs(inY), -over + 0.16); } if (over > 0) this.yaw = wrap(this.yaw - Math.sign(d) * Math.min(over * (1 - Math.exp(-dt * 6)), 1.9 * dt)); else if (this.idle > 0.15) this.yaw = wrap(this.yaw - d * (1 - Math.exp(-dt * 3 * smooth(0.15, 0.5, this.idle) * smooth(0.5, 1, Math.max(sqH, sqC)))));
+      const pl = 0.42 + (1 - smooth(0.05, 0.9, sqH)) * 0.6, po = Math.abs(this.pitch) - pl; if (this.pitch * inP > 0) inP *= clamp(1 - po / 0.2, 0, 1); if (po > 0) this.pitch -= Math.sign(this.pitch) * Math.min(po * (1 - Math.exp(-dt * 6)), 1.2 * dt);
+      if (mode !== 'vista' && mode !== 'cage' && (sqH > 0.4 || sqC > 0.3)) mode = 'squeeze';
+    } else this.slot = 0;
+    this.yaw = wrap(this.yaw + inY); this.pitch = clamp(this.pitch + inP, -0.98, 1.02);
     this.idle = Math.abs(inp.yaw) + Math.abs(inp.pitch) > 1e-4 ? 0 : this.idle + dt;
     // the view may be suggested, never forced: only while the player's hand is off it
     if (extra.lookAt && this.idle > 0.7) {
@@ -85,10 +94,10 @@ export class ShoulderCam {
       a.copy(extra.lookAt).sub(this.sh); const near = smooth(0.5, 1.1, Math.hypot(a.x, a.z));   // aim through the shoulder point, so close things do not spin the view
       if (near > 0) this.yaw = wrap(this.yaw + wrap(Math.atan2(a.x, a.z) - this.yaw) * (1 - Math.exp(-dt * 1.15 * g * near)));
       this.pitch += (clamp(-Math.atan2(a.y, Math.max(0.8, Math.hypot(a.x, a.z))), -0.5, 0.5) - this.pitch) * (1 - Math.exp(-dt * g * near));
-    } else if (extra.follow && this.idle > 1.1 && sp > 0.5) {
-      const d = wrap(Math.atan2(body.vel.x, body.vel.z) - this.yaw);
-      if (Math.abs(d) < 2.2) this.yaw = wrap(this.yaw + d * (1 - Math.exp(-dt * 0.9 * extra.follow)));
-      this.pitch += (0.1 - this.pitch) * (1 - Math.exp(-dt * 0.35 * extra.follow));
+    }
+    { // for thumbs: the view comes round by itself, slowly for a slant, 69 degrees a second for straight across, and eases in and out
+      const go = extra.follow && !extra.lookAt && !extra.shot && this.idle > 0.25 && sp > 0.5, d = go ? wrap(Math.atan2(body.vel.x, body.vel.z) - this.yaw) : 0, g = Math.abs(d) * 57.2958, r = g < 45 ? g / 3 : g < 90 ? 15 + (g - 45) * 1.2 : 69 + (g - 90) * 0.055;
+      this.fw = damp(this.fw || 0, go ? Math.sign(d) * r / 57.2958 * extra.follow : 0, this.idle > 0 ? 5 : 30, dt); this.yaw = wrap(this.yaw + this.fw * dt); if (go) this.pitch += (0.08 - this.pitch) * (1 - Math.exp(-dt * 0.35 * smooth(0.25, 1.5, this.idle) * extra.follow));
     }
     const M = MODES[mode] || MODES.walk, rate = mode === 'focus' ? 9 : mode === 'vista' ? 1.5 : 3.6;
     for (let i = 0; i < 4; i++) this.cur[i] = this.first ? M[i] : damp(this.cur[i], M[i], rate, dt);
@@ -96,14 +105,14 @@ export class ShoulderCam {
 
     const k = this.first ? 1 : 1 - Math.exp(-dt * 9.5);
     this.pivot.x += (body.pos.x + body.vel.x * 0.075 - this.pivot.x) * k; this.pivot.z += (body.pos.z + body.vel.z * 0.075 - this.pivot.z) * k;
-    const h = body.pos.y + 1.50 - body.crouch * 0.46 + (body.hipY - 0.95) * 0.12;
+    const h = body.pos.y + 1.50 - body.crouch * 0.46 + (body.hipY - 0.95) * 0.04;
     if (this.first) { this.y.x = h; this.y.v = 0; this.first = false; this.fresh = true; }
     const py = this.y.step(h, dt);
 
     for (const s of body.steps) { this.kick.v -= (0.05 + s.speed * 0.06) * shakeK; this.kickR.v += (s.side === 'L' ? 1 : -1) * (0.05 + s.speed * 0.03) * shakeK; }
     const kx = this.kick.step(0, dt), kr = this.kickR.step(0, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.1);
-    const tr = this.trauma * this.trauma * shakeK, hand = (0.0022 + sp * 0.0009 + body.effort * 0.0025) * shakeK, n = (s, f) => noise2(this.t * f, s);
+    const tr = this.trauma * this.trauma * shakeK, hand = (0.0009 + sp * 0.0002 + body.effort * 0.0006) * shakeK, n = (s, f) => noise2(this.t * f, s);
     this.lY = this.yaw; this.lP = this.pitch; const ry = this.yaw + this.oY + n(1, 0.55) * hand + n(11, 9) * tr * 0.035, rp = this.pitch + this.oP + n(2, 0.6) * hand * 0.9 - kx * 0.035 + n(12, 10) * tr * 0.045;
     const rr = this.roll.step(clamp(-body.yawRate * sp * 0.0016, -0.02, 0.02), dt) + n(3, 0.4) * hand * 0.5 + kr * 0.012 + n(13, 8) * tr * 0.05;
     q.setFromEuler(e.set(-rp, ry + Math.PI, rr));
@@ -135,9 +144,11 @@ export class ShoulderCam {
     c.copy(a).addScaledVector(b, L * this.latS); this.sh.copy(c);
     // feelers to both sides, further out on the side the view is turning to: the arm is short before the post comes, not when it is there
     const yr = this.yr = damp(this.yr ?? 0, reset ? 0 : wrap(ry - (this.lry ?? ry)) / dt, 20, dt); this.lry = ry; let free = this.ray(c, bk, want, RR);
-    for (const s of [1, -1]) { const lead = Math.max(0, yr * s) * 0.08; for (const d of FEEL) { if (d > lead + 0.10) break; const pen = Math.max(0, d - lead) * want * 2; if (pen < free) free = Math.min(free, this.ray(c, w4.copy(bk).applyAxisAngle(UP, d * s), want, RR) + pen); } }
+    if (!this.slot) for (const s of [1, -1]) { const lead = Math.max(0, yr * s) * 0.08; for (const d of FEEL) { if (d > lead + 0.10) break; const pen = Math.max(0, d - lead) * want * 2; if (pen < free) free = Math.min(free, this.ray(c, w4.copy(bk).applyAxisAngle(UP, d * s), want, RR) + pen); } }
      this.dist = reset ? free : Math.max(free, damp(this.dist, free, free < this.dist ? 13 : 2.6, dt) - (free < this.dist ? dt * 0.4 : 0)); if (free > this.dist) this.dist = reset ? free : damp(this.dist, free, 2.6, dt);
     c.addScaledVector(bk, Math.max(0.28, this.dist));
+    // in the squeeze it does not hang behind the view but comes after him on the way he came
+    this.rail = reset ? 0 : damp(this.rail || 0, this.slot && Math.max(sqH, sqC) > 0.3 ? 1 : 0, 3.6, dt); if (this.rail > 0.004 && this.behind) { const k = this.rail * this.rail * (3 - 2 * this.rail); c.x += (this.behind.x - c.x) * k; c.z += (this.behind.z - c.z) * k; c.y += (py + up + Math.sin(this.pitch) * dist * 0.8 - c.y) * k; }
     if (this.box.solidAt) {   // never inside anything: give way before the wall is there, and come back slowly
       a.set(body.pos.x, py + 0.08, body.pos.z); const far = (r) => { if (!this.box.solidAt(c.x, c.y, c.z, r)) return 1; let lo = 0, hi = 1; for (let i = 0; i < 8; i++) { const m = (lo + hi) * 0.5; if (this.box.solidAt(a.x + (c.x - a.x) * m, a.y + (c.y - a.y) * m, a.z + (c.z - a.z) * m, r)) hi = m; else lo = m; } return lo; };
       const soft = far(Math.min(0.10, RR)), hard = far(0.03), was = reset ? soft : this.free, l = Math.max(0.3, Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z)); this.free = Math.max(damp(was, soft, soft < was ? 16 : 3, dt), 0); if (this.free > hard) this.free = Math.max(hard, was - 7 * dt / l); if (this.free < 0.999) c.lerp(a, 1 - this.free);
@@ -147,7 +158,7 @@ export class ShoulderCam {
       const l = w1.copy(c).sub(a).applyQuaternion(q3.copy(q).invert()), m = this.loc ||= l.clone(), vv = this.lv ||= new THREE.Vector3(); if (reset) { vv.set(0, 0, 0); this.pull = 0; }
       else {
         // where it is now, carried on by the turning view and the walking body: when something comes, it gives way before it is there
-        const ml = Math.max(0.3, m.length()), whirl = Math.abs(yr) > 0.6; let need = 1; if (this.box.solidAt) for (const t of AHEAD) {
+        const ml = Math.max(0.3, m.length()), whirl = Math.abs(yr) > 0.6; let need = 1; if (this.box.solidAt && !(this.rail > 0.5)) for (const t of AHEAD) {
           const o = w4.copy(m).applyQuaternion(q), k = yr * t, cs = Math.cos(k), sn = Math.sin(k), x = o.x * cs + o.z * sn, z = o.z * cs - o.x * sn; w5.set(a.x + body.vel.x * t, a.y, a.z + body.vel.z * t);
           need = Math.min(need, (whirl ? this.ray(w5, o.set(x / ml, o.y / ml, z / ml), ml, 0.05) / ml : this.out(w5, o.set(w5.x + x, a.y + o.y, w5.z + z), 0.03)) + t * IN / ml);
         }

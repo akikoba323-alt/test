@@ -4,6 +4,7 @@ import { halfW, roof, UP } from '../mine/line.js';
 import { smooth } from '../actor/ik.js';
 const OPEN = CELLS.filter((c) => c.open);
 export const SQ = { z0: 30.7, z1: 38.75, lane: 1.89 };                  // the shoulder's width beside the carrier
+const SLIP = [[27.5, 1.2], [29.5, 1.75], [30.3, 1.86], [36.3, 1.84], [37.1, 1.60], [38.62, 1.60], [38.98, 1.12], [39.2, 0.66], [39.8, 0.42], [42, 0.2]];   // beside the carrier, then between its tail and the screen
 export class Ground {
   constructor(lv, up) { this.lv = lv; this.up = up; this.lift = 0; this.shut = true; this.zMax = 69.4; this.extra = []; }
   // how far the real rock stands from the middle at the height of a hand and of a head, read from the walls themselves
@@ -14,6 +15,16 @@ export class Ground {
   // inner face of the rock on a side (+1: left, +x), hand or head height
   face(z, side, head = 1) { const T = this.wall; if (!T || z < 0) return 2.44; const b = T[head][side > 0 ? 0 : 1], f = Math.max(0, Math.min(350, z * 5)), j = Math.floor(f); const w = Math.min(b[j], b[j + 1]), m = this.me; if (m && Math.abs(z - m.z) < 0.6) { const o = m.x - cx(m.z); if (o * side > 0) return Math.max(w, Math.min(2.44, Math.abs(o) + 0.16)); } return w; }   // where the player can stand there is room to look from
   squeeze(z) { return smooth(SQ.z0 - 0.35, SQ.z0 + 0.25, z) * (1 - smooth(SQ.z1 - 0.25, SQ.z1 + 0.35, z)); }
+  axis(z) { return yawAt(z); }
+  // the line a body takes through the squeeze, metres from the middle
+  slip(z) { let i = 0; while (i < SLIP.length - 2 && z > SLIP[i + 1][0]) i++; const a = SLIP[i], b = SLIP[i + 1]; return cx(z) + a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0]))); }
+  // how much the gap leads the feet of somebody at p who goes `to` (+1: towards +z), and the place they are led to
+  lead(p, to, out) {
+    if (p.z < 29.6 || p.z > 40.6) return 0; let D = 9, zn = p.z; for (let z = p.z - 0.9; z <= p.z + 0.9; z += 0.1) { const d = Math.hypot(this.slip(z) - p.x, z - p.z); if (d < D) { D = d; zn = z; } }
+    out.z = zn + to * 0.34; out.x = this.slip(out.z); return smooth(SQ.z0 - 0.3, SQ.z0 + 0.3, zn) * (1 - smooth(39.3, 39.8, zn)) * (1 - smooth(0.45, 0.85, D));
+  }
+  // the place L metres back on the way through, coming from the side `to` (+1: he goes towards +z)
+  trail(p, L, to, out) { let x = p.x, z = p.z, l = 0; for (let i = 0; i < 90 && l < L; i++) { const z1 = z - to * 0.04, x1 = x + Math.max(-0.05, Math.min(0.05, this.slip(z1) - x)); l += Math.hypot(x1 - x, z1 - z); x = x1; z = z1; } out.x = x; out.z = z; return out; }
   solids(z) { return z < 0 ? this.up.solid : this.lv.solid; }
   // pushes p out of everything; returns the last surface normal touched, or null
   resolve(p, r, out, mine = true) {   // mine: the unseen stops in the story hold the player only
