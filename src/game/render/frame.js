@@ -5,7 +5,7 @@ export const QUALITY = {
   medium: { name: '中', scale: 0.85, msaa: 0, ao: true, lens: true, blur: true, bloom: 5, shadow: 1024, crowdGap: 0.86, crowdNear: 24, dpr: 1, tex: 512, crowdMid: 240, troopNear: 12 },
   low: { name: '低', scale: 0.62, msaa: 0, ao: false, lens: false, blur: false, bloom: 5, shadow: 512, crowdGap: 1.02, crowdNear: 10, dpr: 1, tex: 512, crowdMid: 180, troopNear: 5 },
 };
-import { LAMPS } from '../mine/plan.js';
+import { LAMPS } from '../mine/drift.js';
 const hash1 = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 export function frameLights(cam, U, extra = []) {
   const L = [...extra], cz = cam.position.z, dz = -cam.matrixWorld.elements[10], T = U.uTime.value, al = U.uAlarm.value;

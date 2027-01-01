@@ -13,13 +13,13 @@ export function warp(x, y, z, k = 1, ky = 0.55) {
 }
 // a grid of points f(u, v), smooth normals turned toward `see`
 const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3();
-export function sheet(g, f, nu, nv, m, bz, see) {
+export function sheet(g, f, nu, nv, m, bz, see, skip) {
   const b = g.bucket(bz), P = [], id = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(f(i / nu, j / nv));
   const at = (i, j) => P[Math.min(nv, Math.max(0, j)) * (nu + 1) + Math.min(nu, Math.max(0, i))], c = at(nu >> 1, nv >> 1); let flip = 0;
   const nrm = (i, j) => { const e = 0.004, u = i / nu, v = j / nv, p = f(Math.max(0, u - e), v), q = f(Math.min(1, u + e), v), r = f(u, Math.max(0, v - e)), s = f(u, Math.min(1, v + e)); A.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); B.set(s[0] - r[0], s[1] - r[1], s[2] - r[2]); N.crossVectors(A, B); const l = N.length(); return l > 1e-9 ? N.divideScalar(l) : N.set(0, 1, 0); };
   nrm(nu >> 1, nv >> 1); flip = N.x * (see[0] - c[0]) + N.y * (see[1] - c[1]) + N.z * (see[2] - c[2]) < 0 ? -1 : 1;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = at(i, j); nrm(i, j).multiplyScalar(flip); id.push(g.push(b, p[0], p[1], p[2], N.x, N.y, N.z, m)); }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = id[j * (nu + 1) + i], q = id[j * (nu + 1) + i + 1], r = id[(j + 1) * (nu + 1) + i + 1], s = id[(j + 1) * (nu + 1) + i]; if (flip > 0) b.i.push(a, q, r, a, r, s); else b.i.push(a, r, q, a, s, r); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { if (skip) { const p = at(i, j), t = at(i + 1, j + 1); if (skip((p[0] + t[0]) / 2, (p[1] + t[1]) / 2, (p[2] + t[2]) / 2)) continue; } const a = id[j * (nu + 1) + i], q = id[j * (nu + 1) + i + 1], r = id[(j + 1) * (nu + 1) + i + 1], s = id[(j + 1) * (nu + 1) + i]; if (flip > 0) b.i.push(a, q, r, a, r, s); else b.i.push(a, r, q, a, s, r); }
 }
 const sp = (v, e) => Math.sign(v) * Math.abs(v) ** e;
 export const ROOMS = []; // {s, z, tier, y, h}

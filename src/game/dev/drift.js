@@ -1,0 +1,22 @@
+// Eye-level stills of the drift through the real frame pipeline.
+import * as THREE from 'three';
+import { noiseVolume } from '../render/noise.js';
+import { buildLevel } from '../mine/drift.js';
+import { Horde, bakeClips } from '../world/horde.js';
+import { DEAD_CLIPS, TROOP_CLIPS, rifleForHorde, withRifle } from '../actor/moves.js';
+import { loadGeometry } from '../assets.js';
+import { makeRig, BONE_INDEX } from '../sculpt/rig.js';
+import { TABLES } from '../render/skin.js';
+import { Post } from '../render/post.js';
+import { frameLights, QUALITY } from '../render/frame.js';
+import { lampU } from '../render/lamps.js';
+import { buildSurfaces } from '../render/surf.js';
+import { loadLight } from '../render/gi.js';
+export async function drift(canvas, q) {
+  const W = +(q.get('w') || 960), H = +(q.get('h') || 540), r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; buildSurfaces(r, 1024); await loadLight();
+  const Q = QUALITY.high, sc = new THREE.Scene(), lv = buildLevel(noiseVolume()); sc.add(lv.root); const [z1, z2, s1] = await Promise.all(['zombie1', 'zombie2', 'soldier1'].map(loadGeometry)), rf = rifleForHorde(makeRig(), BONE_INDEX.handR);
+  const D = new Horde(lv.dead.length, bakeClips(DEAD_CLIPS), TABLES.zombie, [{ geo: z1, max: 90, dist: 14, frag: true }, { geo: z2, max: 400, dist: 1e9, frag: false }], { pack: 0, vary: 1, react: [3, 4, 3, 5, 4] }); lv.dead.forEach(([x, y, z, yaw, c, sd], i) => D.set(i, x, y, z, yaw, c, (sd * 0.37) % 1, 0.94 + (sd % 1) * 0.12, sd)); const T = new Horde(lv.posts.length, bakeClips(TROOP_CLIPS), TABLES.soldier, [{ geo: withRifle(s1, rf), max: 30, dist: 1e9, frag: true }], { pack: 0, vary: 0, army: 1 }); lv.posts.forEach(([x, y, z, yaw, c], i) => T.set(i, x, y, z, yaw, c, i * 0.31 % 1, 1.02, i * 17.3)); sc.add(D.group, T.group);
+  const post = new Post(r, Q); post.size(W, H); const cam = new THREE.PerspectiveCamera(50, W / H, 0.08, 200); lampU.uDeckI.value = 0;
+  window.__view = (a, b, c, d, e, f, fov = 50, exp = 1.25, haze = 0.10) => { cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(a, b, c); cam.lookAt(d, e, f); cam.updateMatrixWorld(); lampU.uTime.value += 1.7; D.cull(cam, true); T.cull(cam, true); r.info.reset(); post.render(sc, cam, { ...frameLights(cam, lampU), time: lampU.uTime.value, exposure: exp, hero: new THREE.Vector3(0, -99, 0), blur: 0, cut: true, haze }); return canvas.toDataURL('image/png'); };
+  window.__info = () => JSON.stringify(r.info.render); window.__ready = true;
+}
