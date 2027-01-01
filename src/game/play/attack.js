@@ -33,7 +33,7 @@ export class Duct {
   reset() { this.z = 60; this.amp = 0; this.want = 0; this.k = 0; this.kv = 0; this.torn = null; this.t = 0; this.index(null); this.rings(99); this.shape(); }
   tear(z) { this.torn = z; this.k = 0; this.kv = 0.6; this.rings(z); let j = 0; while (j < this.N - 1 && this.Z[j + 1] < z) j++; this.cutRow = j; this.index(j); }
   shape() {
-    if (this.torn === null) this.rings(this.amp > 0.004 ? this.z : 99); const { U, N, g } = this, P = g.attributes.position.array, C = g.attributes.aCol.array, c0 = MAT.duct.c, t = this.t, A = this.amp, T = this.torn, L = 1.9;
+    this.mesh.userData.ver = (this.mesh.userData.ver || 0) + 1; if (this.torn === null) this.rings(this.amp > 0.004 ? this.z : 99); const { U, N, g } = this, P = g.attributes.position.array, C = g.attributes.aCol.array, c0 = MAT.duct.c, t = this.t, A = this.amp, T = this.torn, L = 1.9;
     for (let j = 0, o = 0; j <= N; j++) {
       const z = this.Z[j], c = cx(z) + 0.75, y = this.yf(z), q = z - this.z, body = A * Math.exp(-((q / 0.62) ** 2)), sag = A * 0.15 * Math.exp(-((q / 1.25) ** 2)), seam = this.seam(z), loose = smooth(0.02, 0.5, seam), cr = A * Math.exp(-((q / 1.0) ** 2)), col = seam < 0.030 ? this.ringC : c0;
       let hang = 0, sgn = 1; if (T !== null) { const e = z - T; sgn = e < 0 ? -1 : 1; hang = Math.max(0, L - Math.abs(e)); }
@@ -120,7 +120,7 @@ export class Shots {
 }
 
 export class Attack {
-  constructor(g, geo, mk) { this.g = g; const sc = g.scene; this.duct = new Duct(sc, g.stage.lv.mat); g.stage.keys.extra = [this.duct.mesh]; this.shots = new Shots(sc); this.z = [10.0, 15.8, 24.6, 11.2].map((s, i) => new Ghoul(geo, mk(s), g.ground, 21 + i * 7, ['fresh', 'ataxic', 'antalgic', 'hemiparetic'][i])); for (const z of this.z) { sc.add(z.b.group); z.onLand = (q, k = 1) => { g.sfx?.body(q.pos); g.cam.shake(0.35 * k); g.story.quake = Math.max(g.story.quake, 0.35 * k); this.bang(q.pos, 0.5 * k, 8); }; } g.stage.keys.actors.push(...this.z.map((z) => z.b.mesh)); this.gunYaw = null; this.burst = 0; this.acc = 0; this.reset(); }
+  constructor(g, geo, mk) { this.g = g; const sc = g.scene; this.duct = new Duct(sc, g.stage.lv.mat); g.stage.keys.still.push({ o: this.duct.mesh, s: g.stage.keys.sign(this.duct.mesh) });   /* as long as nothing crawls in it, it hangs as still as the walls */ this.shots = new Shots(sc); this.z = [10.0, 15.8, 24.6, 11.2].map((s, i) => new Ghoul(geo, mk(s), g.ground, 21 + i * 7, ['fresh', 'ataxic', 'antalgic', 'hemiparetic'][i])); for (const z of this.z) { sc.add(z.b.group); z.onLand = (q, k = 1) => { g.sfx?.body(q.pos); g.cam.shake(0.35 * k); g.story.quake = Math.max(g.story.quake, 0.35 * k); this.bang(q.pos, 0.5 * k, 8); }; } g.stage.keys.actors.push(...this.z.map((z) => z.b.mesh)); this.gunYaw = null; this.burst = 0; this.acc = 0; this.reset(); }
   reset() { this.duct.reset(); for (const z of this.z) z.hide(); takeBoard(this.g); this.dread(); this.burst = 0; const gun = this.g.stage.lv.gun; this.gunT = yawAt(26.6) + Math.PI; gun.rotation.y = this.gunT; this.men = {}; }
   get near() { let q = null; for (const z of this.z) if (z.alive && (!q || z.dist < q.dist)) q = z; return q; }
   // everybody awake who has a body of his own
