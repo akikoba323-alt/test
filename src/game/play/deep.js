@@ -68,7 +68,7 @@ export function* med(st) {
   // the stool and its place under the table's edge: whoever sits there is not pushed off it
   const stool = A.solid.findIndex((q) => Math.abs(q[0] - P.stool.x) < 0.1 && Math.abs(q[1] - P.stool.z) < 0.1 && q[5] < 0.7); if (stool >= 0) A.solid.splice(stool, 1);
   st.each = null; mate.hurt = 0.7; mate.noBoard = true; mate.goal = { z: -74.9, off: -0.25 }; ui.goal('医務室'); { const w = P.rack; Ir.walk({ x: at(-77.2, -0.84).x, z: -77.2, v: 1.1 }, { x: at(-75.6, -0.9).x, z: -75.6, v: 1.1 }, { x: P.worktop.x + 0.04, z: w.z + 0.80, yaw: -K / 2, v: 1.0 }); }
-  A.arm.set(C + 0.74, 1.62, -73.75, 0.2); while (hero.pos.z < -76.9) yield 0; D.med.t = 0; D.med.rate = 1.1; ground.zMin = -77.1; ground.zTop = -70.5; for (let t = 0; t < 8 && Ir.path.length; t += st.dt) yield 0;
+  A.arm.set(C + 0.74, 1.62, -73.75, 0.2); for (let t = 0; hero.pos.z < -76.9 || (mate.pos.z < -76.9 && (t += st.dt) < 6); ) yield 0; D.med.t = 0; D.med.rate = 1.1; ground.zMin = -77.1; ground.zTop = -70.5; for (let t = 0; t < 8 && Ir.path.length; t += st.dt) yield 0;
   { const pd = Ir.act = putDown(box, V(P.rack.x - 0.02, 0.930, P.rack.z + 0.82), K); while (!pd.gone) yield 0; S()?.board(box.position, 0.5); Ir.act = null; Ir.walk({ x: P.worktop.x + 0.02, z: P.worktop.z + 0.02, yaw: -K / 2, v: 0.6 }); }
   // what stands on the shelf in front of her
   yield* st.use({ x: P.worktop.x + 0.45, z: P.worktop.z - 0.3 }, 'イレーナの横へ', 1.15); const q1 = { x: P.worktop.x + 0.03, z: P.worktop.z - 0.72 }; Ir.look = P.rack; st.shot = { pos: V(P.rack.x + 0.44, 1.36, P.rack.z - 0.40), look: V(P.rack.x + 0.02, P.rack.y + 0.01, P.rack.z), fov: 30, rate: 1.1 }; yield* st.goTo(q1.x, q1.z, -K / 2 + 0.35); hero.lookAt = P.rack;

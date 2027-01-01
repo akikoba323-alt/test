@@ -88,7 +88,7 @@ void main() {
   float z = lz(texture2D(tD, uvv).r, nf); vec2 hs = vec2(textureSize(tZ, 0)), p = uvv * hs - 0.5, f = fract(p); ivec2 i0 = ivec2(floor(p)); vec4 F = vec4(0.0); float a = 0.0, W = 0.0;
   for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { ivec2 q = clamp(i0 + ivec2(i, j), ivec2(0), ivec2(hs) - 1); float zq = texelFetch(tZ, q, 0).r; float w = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) / (0.02 + abs(zq - z) / z) + 1e-5; F += texelFetch(tF, q, 0) * w; W += w; }
   F /= W;
-  if (aoK > 0.0) { vec2 s = vec2(0.0); W = 0.0; for (int j = -2; j <= 1; j++) for (int i = -2; i <= 1; i++) { ivec2 q = clamp(i0 + ivec2(i, j) + 1, ivec2(0), ivec2(hs) - 1); float w = 1.0 / (0.03 + abs(texelFetch(tZ, q, 0).r - z) / z); s += texelFetch(tA, q, 0).rg * w; W += w; } s /= W; a = s.x * mix(1.0, s.y, texture2D(tC, uvv).a < 0.9 ? 0.60 : 0.45); } else a = 1.0;
+  if (aoK > 0.0) { vec2 s = vec2(0.0); W = 0.0; for (int j = -2; j <= 1; j++) for (int i = -2; i <= 1; i++) { ivec2 q = clamp(i0 + ivec2(i, j) + 1, ivec2(0), ivec2(hs) - 1); float w = 1.0 / (0.03 + abs(texelFetch(tZ, q, 0).r - z) / z); s += texelFetch(tA, q, 0).rg * w; W += w; } s /= W; float m = texture2D(tC, uvv).a; a = m < 0.46 ? mix(1.0, s.x, 0.40) : s.x * mix(1.0, s.y, m < 0.9 ? 0.60 : 0.45); } /* 0.42: hair, teeth, eyes. Too fine for shadows found in the picture: these would only make dark spots of them */ else a = 1.0;
   vec4 c4 = texture2D(tC, uvv); vec3 c = c4.rgb; if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 && c.r + c.g + c.b < 1e5)) c = vec3(0.02); float l = dot(c, vec3(0.3, 0.6, 0.1)); a = mix(1.0, a, aoK * (1.0 - smoothstep(0.6, 2.5, l)));
   gl_FragColor = vec4(min(c * a * F.a + F.rgb, vec3(60.0)), clamp(c4.a, 0.0, 1.0));
 }`;
@@ -195,7 +195,7 @@ export class Post {
       const L = Math.pow(2, s / w * 12 - 9), rg = Math.log(Math.max(1, a[0]) / Math.max(1, a[1])) * 1.2, gb = Math.log(Math.max(1, a[1]) / Math.max(1, a[2])), q = rg > 0 && gb > 0 ? Math.min(rg, gb) : rg < 0 && gb < 0 ? Math.max(rg, gb) : 0, k = Math.max(-0.35, Math.min(0.55, q)) * WB;
       this.evT = Math.max(0.88, Math.min(1.95, Math.pow(0.085 / L, 0.42))); if (a[0] + a[1] + a[2] > 18 * 336) this.wbT = [Math.exp(-0.55 * k), 1, Math.exp(k)]; if (snap) { this.ev = this.evT; this.wb = [...this.wbT]; } };
     if (this.sync || (!this.evBusy && this.evN++ % 10 === 0)) { const snap = this.evCut; this.evCut = false; this.pLum.go(r, this.lum, { t, px: V2().set(1 / 24, 1 / 14) }); this.evB ||= new Uint8Array(24 * 14 * 4); if (this.sync) { r.readRenderTargetPixels(this.lum, 0, 0, 24, 14, this.evB); set(this.evB, true); } else { this.evBusy = true; r.readRenderTargetPixelsAsync(this.lum, 0, 0, 24, 14, this.evB).then((B) => { set(B, snap); this.evBusy = false; }, () => { this.evBusy = true; }); } }
-    this.ev += (this.evT - this.ev) * (1 - Math.exp(-dt * (this.evT > this.ev ? 0.9 : 2.2))); for (let c = 0; c < 3; c++) this.wb[c] += (this.wbT[c] - this.wb[c]) * (1 - Math.exp(-dt * 0.7)); return this.ev;
+    this.ev += (this.evT - this.ev) * (1 - Math.exp(-dt * (this.evT > this.ev ? 0.9 : 2.2))); for (let c = 0; c < 3; c++) this.wb[c] += (this.wbT[c] - this.wb[c]) * (1 - Math.exp(-dt * 0.7)); lampU.uBounce.value = 0.80 / this.ev; return this.ev;
   }
   // depth of the big still pieces first, so nothing hidden is ever shaded
   first(list, cam) {
