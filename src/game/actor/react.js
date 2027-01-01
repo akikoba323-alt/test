@@ -8,7 +8,7 @@ const peak = (f, z) => { const w = f * 6.2832, q = Math.sqrt(1 - z * z); return 
 // Fright, in the order and with the delays it has in people: the head 60 to 120 ms after the bang, the neck 75 to 121, the
 // shoulders 100 to 121, the arms 125 to 195, the legs 145 to 395. A folding up, not a jump.
 // part: [delay, its spread, seconds it takes, half-life of the letting go, degrees x y z]
-const FOLD = { head: [0.070, 0.025, 0.06, 0.16, [9, 0, 0]], neck: [0.080, 0.02, 0.07, 0.18, [13, 0, 0]], clavL: [0.105, 0.015, 0.07, 0.26, [0, -6, 13]], clavR: [0.105, 0.015, 0.07, 0.26, [0, 6, -13]], sp2: [0.12, 0.02, 0.09, 0.22, [7, 0, 0]], sp1: [0.13, 0.02, 0.10, 0.22, [6, 0, 0]], uarmL: [0.145, 0.03, 0.09, 0.24, [-13, 0, 11]], uarmR: [0.145, 0.03, 0.09, 0.24, [-13, 0, -11]], farmL: [0.150, 0.03, 0.09, 0.24, [-34, 0, 0]], farmR: [0.150, 0.03, 0.09, 0.24, [-34, 0, 0]], sink: [0.190, 0.06, 0.11, 0.28, [0.055, 0, 0]] };
+const FOLD = { head: [0.070, 0.025, 0.08, 0.16, [9, 0, 0]], neck: [0.080, 0.02, 0.09, 0.18, [13, 0, 0]], clavL: [0.105, 0.015, 0.10, 0.26, [0, -6, 13]], clavR: [0.105, 0.015, 0.10, 0.26, [0, 6, -13]], sp2: [0.12, 0.02, 0.12, 0.22, [7, 0, 0]], sp1: [0.13, 0.02, 0.13, 0.22, [6, 0, 0]], uarmL: [0.145, 0.03, 0.15, 0.24, [-13, 0, 11]], uarmR: [0.145, 0.03, 0.15, 0.24, [-13, 0, -11]], farmL: [0.150, 0.03, 0.16, 0.24, [-32, 0, 0]], farmR: [0.150, 0.03, 0.16, 0.24, [-32, 0, 0]], sink: [0.190, 0.06, 0.15, 0.28, [0.055, 0, 0]] };
 const PARTS = Object.entries(FOLD);
 
 export class Nerves {
