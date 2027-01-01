@@ -11,6 +11,7 @@ import { faceOf, marks } from '../../src/game/sculpt/face.js';
 import { buildPrimIndex, evalIndexed } from '../../src/character/mesher.js';
 import { makeRig } from '../../src/game/sculpt/rig.js';
 import { buildMesh, packMesh, occlusion } from '../../src/game/sculpt/build.js';
+import { shade } from './shade.mjs';
 import { SOLDIER } from '../../src/game/sculpt/soldier.js';
 import { ZOMBIE } from '../../src/game/sculpt/zombie.js';
 import { JONAH, MARCUS, JONAH0, MARCUS0, MAN, WOMAN, MAN1, MAN2, WOMAN1, FACES } from '../../src/game/sculpt/staff.js';
@@ -18,11 +19,11 @@ import { JONAH, MARCUS, JONAH0, MARCUS0, MAN, WOMAN, MAN1, MAN2, WOMAN1, FACES }
 const out = process.env.OUT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/game/assets');
 await MeshoptSimplifier.ready;
 // quadric reduction that protects folds, straps and material borders; keeps the dense normals
-// a face has to bend: an even net of points that must stay, finest round the lips and the eyes
+// a face has to bend: an even net of points that must stay, finest round the lips and the eyes; a wider one on the neck, which turns and bends
 function mimic(m) {
-  const keep = new Uint8Array(m.nV), grid = new Map(), C = 0.005, E = [0.0312, 0.0835, 0.0618]; let n = 0;
-  const gap = (x, y, z) => { x = Math.abs(x); const e = Math.hypot(x - E[0], (y - E[1]) * 1.15, (z - E[2]) * 0.6); if (e < 0.0215) return 0.0016; if (x < 0.033 && y > -0.002 && y < 0.040) return 0.0017; if (y > 0.094 && y < 0.122 && x < 0.060) return 0.0028; if (x < 0.062 && y > -0.020 && y < 0.094) return 0.0034; return 0.0050; };
-  const order = [...Array(m.nV).keys()].filter((v) => { const y = m.pos[v * 3 + 1] - 1.605, z = m.pos[v * 3 + 2]; return m.mat[v * 8] > 0.5 && z > 0.012 && y > -0.045 && y < 0.160; }); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const keep = new Uint8Array(m.nV), grid = new Map(), C = 0.0085, E = [0.0312, 0.0835, 0.0618]; let n = 0;
+  const gap = (x, y, z) => { if (y < -0.045 || z < 0.012) return 0.0066; x = Math.abs(x); const e = Math.hypot(x - E[0], (y - E[1]) * 1.15, (z - E[2]) * 0.6); if (e < 0.0215) return 0.0016; if (x < 0.033 && y > -0.002 && y < 0.040) return 0.0017; if (y > 0.094 && y < 0.122 && x < 0.060) return 0.0028; if (x < 0.062 && y > -0.020 && y < 0.094) return 0.0034; return 0.0050; };
+  const order = [...Array(m.nV).keys()].filter((v) => { const y = m.pos[v * 3 + 1] - 1.605, z = m.pos[v * 3 + 2]; return m.mat[v * 8] > 0.5 && ((z > 0.012 && y > -0.045 && y < 0.160) || (y > -0.160 && y < 0.030 && z > -0.085 && Math.abs(m.pos[v * 3]) < 0.085)); }); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   for (const v of m.lock || []) keep[v] = 1;
   for (const v of order) { const x = m.pos[v * 3], y = m.pos[v * 3 + 1] - 1.605, z = m.pos[v * 3 + 2], g = gap(x, y, z), i = Math.floor(x / C), j = Math.floor(y / C), k = Math.floor(z / C); let ok = true; for (let a = -1; a < 2 && ok; a++) for (let b = -1; b < 2 && ok; b++) for (let c = -1; c < 2 && ok; c++) for (const u of grid.get((i + a) * 1e6 + (j + b) * 1e3 + k + c) || []) if (Math.hypot(m.pos[u * 3] - x, m.pos[u * 3 + 1] - 1.605 - y, m.pos[u * 3 + 2] - z) < g) { ok = false; break; } if (!ok) continue; const q = i * 1e6 + j * 1e3 + k; if (!grid.has(q)) grid.set(q, []); grid.get(q).push(v); keep[v] = 1; n++; }
   console.log('  face net', n); return keep;
@@ -81,7 +82,7 @@ const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys
 for (const n of names) {
   let [def, lods] = DEFS[n]; const HEAD = process.env.HEAD; if (HEAD) { const d = def; def = { ...d, parts: (r, l) => d.parts(r, l).filter((p) => p.name === 'head') }; TARGET[n] -= 24000; } const PART = process.env.PART; if (PART) { const d = def; def = { ...d, parts: (r, l) => d.parts(r, l).filter((p) => PART.includes(p.name)) }; }   // HEAD=1: only the head, for trying things out
   const t = Date.now(), rig = makeRig(), say = (m, file, shade, more = []) => { const raw = packMesh(m, [shade, ...more]), z = zlib.gzipSync(raw, { level: 9 }); fs.writeFileSync(path.join(out, file + '.bin'), z); console.log(`${file}: ${m.nV} verts ${m.idx.length / 3} tris (shadow ${shade.length / 3}), ${(raw.length / 1024) | 0} KB -> ${(z.length / 1024) | 0} KB, ${((Date.now() - t) / 1000).toFixed(1)}s`); };
-  const m = reduce(buildMesh(def, rig, 0), TARGET[n], 0.02, /0$|man$/.test(n) ? 1.1 : 0.4, ['LockBorder'], 0.35, !/soldier|zombie/.test(n)); occlusion(m); evenLids(m, n); say(m, n, coarse(m, /soldier|zombie/.test(n) ? 2400 : 4000), /soldier|zombie/.test(n) ? [] : [thin(m, 12000), scalp(m, 2600)]);
+  const m = reduce(buildMesh(def, rig, 0), TARGET[n], 0.02, /0$|man$/.test(n) ? 1.1 : 0.4, ['LockBorder'], 0.35, !/soldier|zombie/.test(n)); occlusion(m); evenLids(m, n); say(m, n, /soldier|zombie/.test(n) ? coarse(m, 2400) : /0$|man$/.test(n) ? await shade(m, 4000) : coarse(m, 4000), /soldier|zombie/.test(n) ? [] : [thin(m, 12000), scalp(m, 2600)]);
   for (const [k, base, first, other, to] of [['man1', 'man', 'holt', MAN1, 'man1'], ['man2', 'man', 'holt', MAN2, 'man2'], ['woman1', 'woman', 'irena', WOMAN1, 'woman1']]) if (base === n) reface(m, def, FACES[first], other, FACES[to], rig, k);
   if (lods.length > 1) { const f = reduce(weld(m), MID[n], 0.3, 0.2, ['Prune'], 0.12); say(f, n + '_lod1', coarse(f, 1500)); }   // what stands further away is the same model with fewer triangles
 }
