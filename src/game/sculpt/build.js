@@ -16,19 +16,22 @@ export function buildMesh(def, rig, lod = 0) {
   const { J, tip } = rig;
   const prims = def.sculpt(rig);
   const parts = def.parts(rig, lod);
-  const pos = [], nrm = [], idx = [], partOf = [], edge = [];
+  const pos = [], nrm = [], idx = [], partOf = [], edge = [], index = buildPrimIndex(prims, 0.08), D = (x, y, z) => evalIndexed(index, x, y, z);
   for (const [pi, part] of parts.entries()) {
     const m = meshSDF(part.filter ? prims.filter(part.filter) : prims, { cell: part.cell, bounds: part.bounds, region: part.region, project: part.project ?? 2 });
-    const base = pos.length / 3;
+    const base = pos.length / 3, q = m.positions, N = m.normals; let tri = m.indices;
+    if (part.region) { // a part cut off from the rest is an open sheet: no lid over the cut, and the rim is lit like the surface it belongs to
+      const lid = new Uint8Array(q.length / 3), e = part.cell * 0.25; for (let v = 0; v < lid.length; v++) { const [x, y, z] = [q[v * 3], q[v * 3 + 1], q[v * 3 + 2]]; if (part.region(x, y, z) < -part.cell * 1.6) continue; if (D(x, y, z) < -part.cell * 0.30) { lid[v] = 1; continue; } const g = [D(x + e, y, z) - D(x - e, y, z), D(x, y + e, z) - D(x, y - e, z), D(x, y, z + e) - D(x, y, z - e)], l = Math.hypot(...g) || 1; for (let a = 0; a < 3; a++) N[v * 3 + a] = g[a] / l; }
+      const keep = []; for (let t = 0; t < tri.length; t += 3) if (!lid[tri[t]] && !lid[tri[t + 1]] && !lid[tri[t + 2]]) keep.push(tri[t], tri[t + 1], tri[t + 2]); tri = keep;
+    }
     for (const v of m.positions) pos.push(v);
     for (const v of m.normals) nrm.push(v);
-    for (const i of m.indices) idx.push(i + base);
+    for (const i of tri) idx.push(i + base);
     for (let i = 0; i < m.positions.length / 3; i++) { // where two parts overlap, one slips under the other
-      partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0016, Math.max(0, t - 0.0045) * 0.30); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
+      partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0007, Math.max(0, t - 0.0030) * 0.25); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
     }
   }
   const nV = pos.length / 3;
-  const index = buildPrimIndex(prims, 0.08);
 
   // materials: soft nearest primitive, 8 channels + 4 extra channels (def decides their meaning)
   const mat = new Float32Array(nV * 8), ex = new Float32Array(nV * 4);
@@ -105,7 +108,7 @@ export function buildMesh(def, rig, lod = 0) {
     }
     for (let v = 0; v < nV; v++) {
       const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1;
-      const k = d[v] !== 0 || adj[v].some((u) => d[u] !== 0) ? 1 : 0;
+      const k = edge[v] ? 0 : d[v] !== 0 || adj[v].some((u) => d[u] !== 0) ? 1 : 0;
       if (k) for (let a = 0; a < 3; a++) nrm[v * 3 + a] = N[v * 3 + a] / l;
     }
   }

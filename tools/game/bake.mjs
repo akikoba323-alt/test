@@ -23,7 +23,7 @@ function reduce(m, tris, err = 0.02, mw = 0.4) {
     at[v * A + 3] = m.ao[v]; at[v * A + 4] = m.ex[v * 4 + 2];
     for (let k = 0; k < 4; k++) at[v * A + 5 + k] = m.mat[v * 8 + k * 2] + m.mat[v * 8 + k * 2 + 1] * 0.5;
   }
-  const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(m.idx), pos, 3, at, A, [0.35, 0.35, 0.35, 0.15, 0.1, mw, mw, mw, mw], null, tris * 3, err, []);
+  const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(m.idx), pos, 3, at, A, [0.35, 0.35, 0.35, 0.15, 0.1, mw, mw, mw, mw], null, tris * 3, err, ['LockBorder']);
   const map = new Int32Array(m.nV).fill(-1), keep = [];
   for (const i of idx) if (map[i] < 0) { map[i] = keep.length; keep.push(i); }
   const pick = (src, n) => { const o = new (Array.isArray(src) ? Float32Array : src.constructor)(keep.length * n); keep.forEach((v, j) => { for (let k = 0; k < n; k++) o[j * n + k] = src[v * n + k]; }); return o; };
