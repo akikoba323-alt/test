@@ -37,7 +37,7 @@ export class Stage {
   knock(x, z) { this.fallen.vx += x; this.fallen.vz += z; }
   hang(dt) {
     const F = this.fallen, { o, k } = F; if (dt && !F.on) return; const w = 9.8 / o.userData.L; for (const a of ['x', 'z']) { F['v' + a] += (-w * F[a] - 0.42 * F['v' + a]) * dt; F[a] += F['v' + a] * dt; } F.x = clamp(F.x, -0.3, 0.3); if (F.z < -0.02) { F.z = -0.02; F.vz *= -0.35; }   // the shelf is behind it
-    o.rotation.x = F.x; o.rotation.z = F.z; o.updateMatrixWorld(true); const p = new THREE.Vector3(0.07, o.userData.mid, 0).applyMatrix4(o.matrixWorld), c = k.c; if (!dt || p.distanceToSquared(k.p) > 1e-6) { k.p.copy(p); k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; c.position.copy(p); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); k.kept = -1; }
+    o.rotation.x = F.x; o.rotation.z = F.z; o.updateMatrixWorld(true); const p = new THREE.Vector3(0.07, o.userData.mid, 0).applyMatrix4(o.matrixWorld); k.p.copy(p); k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; if (!dt) { k.drawn = 0; this.keys.sway(k); }   // its shadows follow by themselves (keylights.js)
     F.next -= dt; if (F.next < 0) { F.dip = F.dip ? 0 : 1; F.next = F.dip ? 0.04 + Math.random() * 0.10 : Math.random() < 0.45 ? 0.05 + Math.random() * 0.12 : 1.2 + Math.random() * 3.5; this.onDip?.(p, F.dip); } F.now = F.on * (F.dip ? 0.18 : 0.94 + 0.06 * Math.sin(this.t * 61));
   }
   // the lamp nearest z stutters; power 0..1 dims the whole level

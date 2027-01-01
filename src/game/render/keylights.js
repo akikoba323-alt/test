@@ -2,11 +2,11 @@
 // eight that matter to the view live in one depth atlas that every shader (set, people, infected)
 // samples. The baked volume keeps only what has bounced.
 import * as THREE from 'three';
-import { lampU } from './lamps.js';
+import { lampU, quadTest } from './lamps.js';
 const _p = new THREE.Vector3(), COLS = 4, ROWS = 2, N = COLS * ROWS, FOV = 140;
 export class KeyLights {
   constructor(renderer, lamps, size = 1024) {
-    this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+    quadTest(renderer); this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
     this.rt = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rt.scissorTest = true; { const e = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); this.rs = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: e, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rs.scissorTest = true; } lampU.tKey.value = d; lampU.uKTex.value = 1 / size;
     this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.actors = []; this.extra = []; this.skin = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
     this.lamps = lamps.map((l) => this.make(l));
@@ -19,6 +19,10 @@ export class KeyLights {
   // its map stays good while everything rides along
   carry(root, l) { const k = this.make({ ...l, p: [0, 0, 0], d: [0, -1, 0] }); k.root = root; k.at = new THREE.Vector3(...l.at); k.own = []; root.traverse((o) => { if (o.isMesh && !o.material.transparent) k.own.push(o); }); k.on = 0; this.lamps.push(k); this.follow(k); return k; }
   follow(k) { const { c, p } = k; p.copy(k.at).applyMatrix4(k.root.matrixWorld); k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; c.position.copy(p); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); }
+  // a lamp that swings (k.spare; whoever moves it sets k.p). Everything around it has to be drawn again to follow, so that is
+  // done every second or third frame and only when it has gone three millimetres; in between, its map and the place the map
+  // was drawn from stay together, or the shadows would tremble
+  sway(k) { const c = k.c, t = this.turn; if (c.position.distanceToSquared(k.p) < 9e-6 || (k.drawn && t - k.drawn < (this.size < 1024 ? 3 : 2))) return false; k.drawn = t; c.position.copy(k.p); c.far = k.l.range * 0.8; c.updateProjectionMatrix(); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (k.slot >= 0) lampU.uKM.value[k.slot].copy(k.m); k.kept = -1; return true; }
   // a lamp that somebody pulls to another place
   place(k, p, d) { k.p.copy(p); k.p.y -= 0.03; k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; k.l.d[0] = d.x; k.l.d[1] = d.y; k.l.d[2] = d.z; const c = k.c; c.position.copy(k.p); c.up.set(Math.abs(d.y) > 0.95 ? 1 : 0, Math.abs(d.y) > 0.95 ? 0 : 1, 0); c.lookAt(_p.copy(k.p).add(d)); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); k.kept = -1; }
   // root: set pieces drawn with the set material; crowds: Horde instances
@@ -51,7 +55,7 @@ export class KeyLights {
   people(k) { const S = this.scene, r = this.r; S.children.length = 0; for (const a of this.actors) { let v = a.visible || a.userData.ghost; for (let o = a.parent; o; o = o.parent) if (!o.visible) v = false; if (v && a.skeleton.bones[0].position.distanceTo(k.p) < k.l.range) S.children.push(this.proxy(a)); } if (S.children.length) { S.overrideMaterial = this.skin; r.render(S, k.c); S.overrideMaterial = null; } S.children.length = 0; }
   update(cam, every = false) {
     this.sift();
-    const [fresh, near] = this.pick(cam), r = this.r, t = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; const todo = new Set(every ? near : fresh); if (!every) { const n = near.length, t = this.turn++; todo.add(near[0]); todo.add(near[1 + t % Math.min(3, n - 1)]); if (n > 4) todo.add(near[4 + t % (n - 4)]); }
+    const [fresh, near] = this.pick(cam), r = this.r, t = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; const todo = new Set(every ? near : fresh); if (!every) { const n = near.length, t = this.turn++; todo.add(near[0]); todo.add(near[1 + t % Math.min(3, n - 1)]); if (n > 4) todo.add(near[4 + t % (n - 4)]); for (const k of near) if (k.spare && this.sway(k)) todo.add(k); }
     for (const k of todo) if (k) this.draw(k); r.autoClear = ac; r.setRenderTarget(t);
   }
 }
