@@ -8,7 +8,7 @@ export class KeyLights {
   constructor(renderer, lamps, size = 1024) {
     this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
     this.rt = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rt.scissorTest = true; lampU.tKey.value = d; lampU.uKTex.value = 1 / size;
-    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
+    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.actors = []; this.skin = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
     this.lamps = lamps.map((l) => { const c = new THREE.PerspectiveCamera(FOV, 1, 0.16, l.range), p = new THREE.Vector3(...l.p), a = new THREE.Vector3(...l.d); p.y -= 0.03; c.position.copy(p); c.up.set(Math.abs(a.y) > 0.95 ? 1 : 0, Math.abs(a.y) > 0.95 ? 0 : 1, 0); c.lookAt(p.clone().add(a)); c.updateMatrixWorld(); return { l, p, c, slot: -1, lum: l.c[0] * 0.3 + l.c[1] * 0.6 + l.c[2] * 0.1, m: new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse) }; });
     this.slots = new Array(N).fill(null);
   }
@@ -23,6 +23,7 @@ export class KeyLights {
   draw(k) {
     const { r, rt, size } = this, x = (k.slot % COLS) * size, y = Math.floor(k.slot / COLS) * size; rt.viewport.set(x, y, size, size); rt.scissor.set(x, y, size, size); r.setRenderTarget(rt); r.clear(true, true, false);
     const S = this.scene, keep = this.solid.map((o) => o.parent); S.children.length = 0; for (const o of this.solid) S.children.push(o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; S.children.length = 0; void keep;
+    { S.children.length = 0; for (const a of this.actors) { let v = a.visible || a.userData.ghost; for (let o = a.parent; o; o = o.parent) if (!o.visible) v = false; if (v && a.skeleton.bones[0].position.distanceTo(k.p) < k.l.range) S.children.push(a); } if (S.children.length) { S.overrideMaterial = this.skin; r.render(S, k.c); S.overrideMaterial = null; } S.children.length = 0; }
     for (const h of this.crowd) { h.depth(true); S.children.push(h.group); } if (this.crowd.length) r.render(S, k.c); for (const h of this.crowd) h.depth(false); S.children.length = 0;
   }
   update(cam, every = false) {

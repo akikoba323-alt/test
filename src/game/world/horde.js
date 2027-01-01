@@ -134,7 +134,7 @@ export class Horde {
     const A = this.A;
     for (let i = 0; i < this.n; i++) {
       const o = i * 4, x = A[o], y = A[o + 1] + 0.9, z = A[o + 2];
-      if (y < -90) continue;
+      if (y < -90 || (this.hide && this.hide(x, z, e, cam))) continue;
       const vz = -(e[2] * x + e[6] * y + e[10] * z + e[14]); if (vz < -1.5) continue;
       const vx = e[0] * x + e[4] * y + e[8] * z + e[12], vy = e[1] * x + e[5] * y + e[9] * z + e[13], pad = 1.6;
       if (Math.abs(vx) > vz * th * 1.06 + pad || Math.abs(vy) > vz * tan * 1.06 + pad) continue;

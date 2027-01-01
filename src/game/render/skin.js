@@ -3,15 +3,14 @@
 // shadowed lights and the hall's own lamps (lamps.js) both apply.
 import * as THREE from 'three';
 import { patchLamps } from './lamps.js';
+import { scanU, SCAN_GLSL } from './scan.js';
+import { PERSON_GLSL, DEAD_GLSL } from './dead.js';
+import { LIVE_GLSL } from './live.js';
 import { makeRig } from '../sculpt/rig.js';
 
 const lin = (r, g, b) => [Math.pow(r / 255, 2.2), Math.pow(g / 255, 2.2), Math.pow(b / 255, 2.2)];
 // kind: 0 smooth, 1 woven, 2 rubber/leather, 3 skin, 4 hair, 5 raw flesh, 6 plastic film (Tyvek)
 export const TABLES = {
-  worker: [
-    { c: lin(30, 40, 42), r: 0.06, k: 0 }, { c: lin(190, 187, 172), r: 0.56, k: 6 }, { c: lin(27, 27, 28), r: 0.5, k: 2 }, { c: lin(46, 62, 58), r: 0.42, k: 2 },
-    { c: lin(42, 40, 35), r: 0.85, k: 1 }, { c: lin(196, 142, 34), r: 0.36, k: 0 }, { c: lin(74, 76, 75), r: 0.48, k: 0 }, { c: lin(150, 58, 32), r: 0.6, k: 0 },
-  ],
   soldier: [ // charcoal against white salt
     { c: lin(10, 12, 14), r: 0.06, k: 0 }, { c: lin(70, 74, 78), r: 0.9, k: 9 }, { c: lin(27, 27, 28), r: 0.6, k: 2 }, { c: lin(34, 34, 35), r: 0.72, k: 2 },
     { c: lin(44, 47, 50), r: 0.86, k: 9 }, { c: lin(58, 61, 64), r: 0.5, k: 0 }, { c: lin(25, 26, 27), r: 0.38, k: 0 }, { c: lin(214, 212, 200), r: 0.6, k: 1 },
@@ -22,13 +21,11 @@ export const TABLES = {
   ],
 };
 
-const EYE_W = { c: lin(205, 196, 186), r: 0.08, k: 8 };
-Object.assign(TABLES, {
-  nagi: [{ c: lin(198, 156, 130), r: 0.5, k: 7 }, { c: lin(96, 116, 128), r: 0.86, k: 9 }, { c: lin(58, 64, 72), r: 0.88, k: 1 }, { c: lin(34, 32, 31), r: 0.45, k: 2 }, { c: lin(26, 23, 21), r: 0.5, k: 4 }, { c: lin(38, 52, 70), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
-  rou: [{ c: lin(186, 142, 115), r: 0.5, k: 7 }, { c: lin(92, 110, 120), r: 0.86, k: 9 }, { c: lin(56, 61, 68), r: 0.88, k: 1 }, { c: lin(40, 34, 29), r: 0.45, k: 2 }, { c: lin(92, 90, 87), r: 0.5, k: 4 }, { c: lin(36, 49, 65), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
-  mina: [{ c: lin(214, 172, 148), r: 0.5, k: 7 }, { c: lin(102, 122, 134), r: 0.86, k: 9 }, { c: lin(54, 58, 68), r: 0.88, k: 1 }, { c: lin(36, 33, 33), r: 0.45, k: 2 }, { c: lin(44, 31, 25), r: 0.5, k: 4 }, { c: lin(40, 55, 73), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
-  boss: [{ c: lin(192, 148, 122), r: 0.5, k: 7 }, { c: lin(94, 113, 124), r: 0.86, k: 9 }, { c: lin(50, 53, 58), r: 0.88, k: 1 }, { c: lin(30, 28, 27), r: 0.45, k: 2 }, { c: lin(66, 64, 62), r: 0.5, k: 4 }, { c: lin(74, 34, 38), r: 0.8, k: 1 }, { c: lin(214, 218, 220), r: 0.82, k: 1 }, EYE_W],
-});
+const slot = Array.from({ length: 8 }, () => ({ c: [0.2, 0.2, 0.2], r: 0.6, k: 0 }));
+TABLES.jonah = slot.map((t) => ({ ...t })); TABLES.marcus = slot.map((t) => ({ ...t }));
+// who he is: age, suit, helmet, skin, hair, iris, number
+TABLES.jonah.who = { old: 0.15, suit: [0.086, 0.118, 0.122], hat: [0.50, 0.49, 0.45], skin: [0.330, 0.190, 0.122], hair: [0.016, 0.012, 0.010], iris: [0.060, 0.030, 0.014], no: '31' };
+TABLES.marcus.who = { old: 1.0, suit: [0.118, 0.140, 0.132], hat: [0.42, 0.135, 0.030], skin: [0.400, 0.235, 0.172], hair: [0.155, 0.148, 0.138], iris: [0.070, 0.105, 0.115], no: '08' };
 export const COLOR_FN = /* glsl */ `
 float n3v(vec3 p) { return texture(tNoise, p).r; }
 vec4 n4v(vec3 p) { return texture(tNoise, p); }
@@ -51,17 +48,18 @@ export function skinMaterial(table, noise, opts = {}) {
     tNoise: { value: noise },
     uEmit: { value: new THREE.Color(...(opts.emit || [0, 0, 0])) },
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
-    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(opts.print || '東和倉庫') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
+    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(table.who?.no || '0') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
+  const who = opts.live ? table.who : null; if (who) Object.assign(u, { ...scanU, uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) } });
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'game-skin' + (opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
+  m.customProgramCacheKey = () => 'game-skin' + (who ? 'live' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO;
-varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;`)
+varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind; varying vec3 vBN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
+vBN = normal; vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
@@ -69,6 +67,7 @@ uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform
 float gRgh, gSSS, gAO; uniform float uArmy;
 ${CAMO}
 ${COLOR_FN}
+${who ? 'precision highp sampler2DArray; uniform vec2 uWho; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\n' + LIVE_GLSL : ''}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
@@ -78,7 +77,7 @@ vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
 }
 float gH;
 `)
-      .replace('#include <color_fragment>', `
+      .replace('#include <color_fragment>', who ? `{ vec3 bp = vBind.xyz; Live L = live(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = max(0.0, L.sss); gEye = L.eye; gAO = clamp(vBind.w, 0.0, 1.0); }` : `
 {
   vec3 bp = vBind.xyz;
   float w[8] = float[8](vMA.x, vMA.y, vMA.z, vMA.w, vMB.x, vMB.y, vMB.z, vMB.w);
@@ -151,7 +150,7 @@ totalEmissiveRadiance += uEmit * vEx.r;`)
 reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
 reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.22, 0.05, 0.02);`);
-    patchLamps(sh, { ao: 'gAO' });
+    patchLamps(sh, { ao: 'gAO', fade: true });
   };
   return m;
 }

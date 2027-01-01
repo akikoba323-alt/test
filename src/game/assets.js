@@ -1,21 +1,13 @@
 // Embedded character meshes (gzip) -> BufferGeometry.
 import * as THREE from 'three';
-import worker from './assets/worker.bin';
+import jonah from './assets/jonah.bin';
+import marcus from './assets/marcus.bin';
 import soldier from './assets/soldier.bin';
 import soldier1 from './assets/soldier_lod1.bin';
-import soldier2 from './assets/soldier_lod2.bin';
 import zombie from './assets/zombie.bin';
 import zombie1 from './assets/zombie_lod1.bin';
-import zombie2 from './assets/zombie_lod2.bin';
-import zombie3 from './assets/zombie_lod3.bin';
-import zombie4 from './assets/zombie_lod4.bin';
-import zombie5 from './assets/zombie_lod5.bin';
-import nagi from './assets/nagi.bin';
-import rou from './assets/rou.bin';
-import mina from './assets/mina.bin';
-import boss from './assets/boss.bin';
 
-const RAW = { worker, soldier, soldier1, soldier2, zombie, zombie1, zombie2, zombie3, zombie4, zombie5, nagi, rou, mina, boss };
+const RAW = { jonah, marcus, soldier, soldier1, zombie, zombie1 };
 export async function loadGeometry(name) {
   const s = new Blob([RAW[name]]).stream().pipeThrough(new DecompressionStream('gzip'));
   const buf = await new Response(s).arrayBuffer(), dv = new DataView(buf);

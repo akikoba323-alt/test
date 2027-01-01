@@ -1,109 +1,132 @@
-// Prologue script. Beats are coroutines: `yield` waits a frame, helpers wait for time, places or acts.
+// The count. Jonah and Marcus go down to the lowest level and number what is kept there, room by room.
+// Written as one script that waits on the player; nothing here ever cuts the picture away from them.
 import * as THREE from 'three';
-import { clinch } from './undead.js';
-import { smooth, sat, damp, wrap } from '../actor/ik.js';
-import { lampU } from '../render/lamps.js';
+import { CELLS, cx, yawAt } from '../mine/drift.js';
+import { damp, smooth, wrap } from '../actor/ik.js';
+import { noise2 } from '../../core/rng.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const GUARD = V(-1.3, 1.46, 97.5);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cell = (n) => CELLS.find((c) => c.n === n), J = 'ジョナ', M = 'マーカス', G = '兵士', R = '無線';
+const dur = (s) => Math.min(6, 1.05 + s.replace(/[…、。「」]/g, '').length * 0.118 + (s.match(/[…、。]/g)?.length || 0) * 0.16);
+
+// ---- what the hands and the head do while he works
+const ear = (s) => (b, k) => { // palms and one ear on a cold steel door
+  const sn = Math.sin(b.yaw), c = Math.cos(b.yaw), A = b.add; A.hips = [7 * k, 0, 0]; A.sp1 = [6 * k, 0, 0]; A.sp2 = [6 * k, 8 * k, 0]; A.chest = [3 * k, 12 * k, 0]; A.neck = [4 * k, 30 * k, 4 * k]; A.head = [2 * k, 32 * k, 10 * k]; b.stand.R = [0.02 * k, -0.14 * k]; b.look.w = 1 - k; void s;
+  for (const [h, x, y] of [['L', 0.25, 1.50], ['R', -0.20, 1.28]]) { const H = b.hand[h]; H.p.set(b.pos.x + c * x + sn * 0.37, y, b.pos.z - sn * x + c * 0.37); H.q = (H.q || new THREE.Quaternion()).setFromRotationMatrix(m4.makeBasis(vx.set(-sn, 0, -c), vy.set(c * x * -0.4, -0.92, -sn * x * -0.4).normalize(), vz.crossVectors(vx, vy).normalize())); H.pole = null; H.w = k; H.grip = 0.06; }
+};
+const m4 = new THREE.Matrix4(), vx = V(), vy = V(), vz = V();
+const count = (st) => (b, k, dt) => { // a pencil beating along the rows
+  st.t += dt; const A = b.add, beat = st.on ? Math.max(0, Math.sin(st.t * 8.2)) ** 2 : 0, sweep = Math.sin(st.t * 0.8) * 16; A.uarmR = [(-62 - beat * 5) * k, 0, -4 * k]; A.farmR = [(-34 - beat * 10) * k, sweep * 0.5 * k, 0]; A.handR = [-8 * beat * k, 0, 0]; b.hand.R.grip = 0.62; A.chest = [0, sweep * 0.25 * k, 0]; A.uarmL = [-12 * k, 0, 2 * k]; A.farmL = [-42 * k, 0, 0];
+  b.look.yaw = -sweep * 0.018; b.look.pitch = 0.02 + beat * 0.02;
+};
 
 export class Story {
-  constructor(g) { this.g = g; this.runs = []; this.reset('start'); }
-  reset(from) {
-    const { hero, mate, undead, troopers, stage, cam, ui } = this.g, L = lampU; this.runs = []; this.gen = (this.gen || 0) + 1; this.shot = null; this.lookAt = null; this.lookK = 1; this.mode = null; this.clinch = null; this.rage = 0; this.drone = 0; this.wrestle = 0; this.strain = 0; this.hurt = 0; this.black = 1; this.blackT = 1; this.blackR = 3; this.open = 0; this.slow = 1; this.noRun = false; this.lampWant = null; this.wheel = 0; this.done = false; this.follow = 0; this.handsBusy = false; this.release = 2.2; this.gate = 0; this.gateT = 0; hero.maxZ = from === 'start' ? 41.1 : 69.2; if (from !== 'start') this.gate = this.gateT = 1; mate.show = 0; this.fill = 0; this.fillAt = V(0, 1.6, 0); cam.side = 1; hero.b.mesh.material.userData.u.uSplat.value = 0; mate.b.mesh.material.userData.u.uTear.value.w = 0; this.g.clipDrop.visible = false;
-    L.uAlarm.value = 0; hero.locked = false; hero.lookAt = null; hero.crouch = false; hero.light = false; undead.st = 'off'; undead.b.group.visible = false; mate.busy = false; mate.hurt = 0; mate.write = 0; mate.lookAt = null; mate.goal = null; mate.talk = 0; mate.wait = 0; mate.clip = 1; mate.lane = 0.36; for (const h of [hero.b.hand.L, hero.b.hand.R]) { h.w = 0; h.pole = null; } for (const k in hero.b.add) hero.b.add[k] = [0, 0, 0]; for (const t of troopers) { t.b.group.visible = false; t.goal = t.aim = null; } for (const s of stage.search) s.aim = null; stage.resetCrane(); ui.clear(); hero.b.effort = 0.1; this.g.weapons = 0;
-    if (from === 'start') { this.g.ground.doorShut = true; hero.b.place(1.5, 0, -22.35, 2.4); mate.b.place(-2.02, 0, -23.15, -Math.PI / 2); cam.yaw = -1.82; cam.pitch = 0.04; cam.first = true; cam.stage = 1; this.go(this.opening()); } else { this.g.ground.doorShut = true; this.open = 0; hero.b.place(-0.32, 0, 60.5, 0); mate.b.place(0.36, 0, 62.4, 0); cam.yaw = 0; cam.pitch = 0.08; cam.first = true; cam.stage = 0; cam.shot = null; hero.light = true; this.blackT = 0; this.go(this.dark(true)); }
+  constructor(g) { this.g = g; this.reset(); }
+  reset() {
+    const { hero, mate, stage, ground, cam, ui } = this.g; ui.clear(); this.black = 1; this.fade = 1; this.shot = null; this.lookAt = null; this.follow = 0; this.mode = null; this.slow = 0; this.queue = []; this.qT = 0; this.wait = 0; this.pr = null; this.heard = new Set(); this.drone = 0; this.rage = 0; this.quake = 0; this.open = 0.25; this.hushK = 1; this.next = null; this.aimAt = null;
+    stage.gateT = stage.gateK = 0; stage.flick = 0; stage.power = 1; stage.quiet = 0; ground.shut = true; hero.locked = false; hero.auto = hero.pose = null; hero.light = false; hero.crouch = false; hero.b.place(cx(1.5) - 0.34, 0, 1.55, 0.10); mate.b.place(cx(2.1) + 0.56, 0, 2.06, -1.9); mate.goal = { z: 2.06, off: 0.56, yaw: -2.0, stay: true }; cam.side = cam.sideS = 1; hero.locked = true; mate.talk = 0; mate.writeT = 0; mate.lookAt = null; cam.first = true; cam.yaw = 0.16; cam.pitch = 0.02; cam.stage = 0; cam.shot = null; cam.idle = 0;
+    this.run = this.script(); this.cond = null; this.started = false;
   }
-  go(it) { this.runs.push(it); return it; }
-  update(dt, inp) { this.dt = dt; this.inp = inp; const list = this.runs, gen = this.gen; this.runs = []; const keep = []; for (const r of list) { if (!r.next().done) keep.push(r); if (this.gen !== gen) break; } this.runs = this.gen === gen ? keep.concat(this.runs) : this.runs; this.gate = damp(this.gate, this.gateT, 1.6, dt); this.g.stage.lv.gate.rotation.z = -this.gate * 1.42; this.black = damp(this.black, this.blackT, this.blackR, dt); if (this.blackT === 0 && this.black < 0.004) this.black = 0; }
-  *wait(s) { while (s > 0) { s -= this.dt; yield; } }
-  *until(f) { while (!f()) yield; }
-  *say(who, text, sec, o = {}) { const { ui, mate, sfx } = this.g; if (who === 'ロウ' && !o.quiet) mate.talk = Math.max(mate.talk, sec); if (o.radio) sfx?.squelch(); ui.say(who, text, sec); yield* this.wait(sec + (o.gap ?? 0.25)); }
+  say(who, text, hold) { const d = (hold ?? dur(text)); this.g.ui.say(who, text, d); if (who === M) this.g.mate.talk = d; return d; }
+  *talk(lines) { while (this.queue.length || this.qT > 0) yield 0.05; for (const l of lines) { if (typeof l === 'number') yield l; else if (typeof l === 'function') l(); else yield this.say(...l) + 0.12; } }
+  bg(...lines) { this.queue.push(...lines); }
+  // talk that belongs to a place: walk away and it stops being yours to hear
+  by(z, ...lines) { this.queue.push(...lines.map((l) => [...l, z])); }
+  once(k, f) { if (this.heard.has(k)) return; this.heard.add(k); f(); }
+  // wait for the player to come to a place and choose to act there
+  *use(p, label, r = 1.5) { const g = this.g, h = g.hero; this.aimAt = p; for (;;) { const d = Math.hypot(h.pos.x - p.x, h.pos.z - p.z), near = d < r; this.pr = near ? label : null; if (near && g.inp.act) { this.pr = null; this.aimAt = null; g.sfx?.click(null, 0.35); return; } yield 0; } }
+  *goTo(x, z, yaw) { const h = this.g.hero; h.locked = true; h.go(x, z, yaw); while (!h.there) yield 0; }
+  free() { const h = this.g.hero; h.auto = null; h.pose = null; h.locked = false; this.shot = null; }
+  // a clear spot in front of a room, off a jack's foot
+  spot(c, off) { const p = { x: 0, z: 0 }; for (const d of [0.15, -0.45, 0.7, -0.9, 1.1, -1.2]) { p.z = c.z + d; p.x = cx(p.z) + c.s * off; const x = p.x, z = p.z; if (!this.g.ground.resolve(p, 0.24, { x: 0, z: 0 }) || Math.hypot(p.x - x, p.z - z) < 0.05) return { x, z, yaw: yawAt(z) + c.s * Math.PI / 2 }; } return { x: cx(c.z) + c.s * off, z: c.z, yaw: yawAt(c.z) + c.s * Math.PI / 2 }; }
+  // the first lens position that no prop stands in front of
+  lens(look, list) { const S = this.g.stage.lv.solid, ok = (p) => { for (let i = 0; i < 16; i++) { const k = i / 15 * 0.86, x = p.x + (look.x - p.x) * k, y = p.y + (look.y - p.y) * k, z = p.z + (look.z - p.z) * k; if (i === 0 && this.g.ground.solidAt(x, y, z, 0.06)) return false; for (const [X, Z, hx, hz, yaw, h] of S) { if (y > h + 0.05) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + 0.10 && Math.abs(dx * s + dz * c) < hz + 0.10) return false; } } return true; }; return list.find(ok) || list[0]; }
+  door(c, y = 1.5) { return V(cx(c.z) + c.s * 2.5, y, c.z); }
 
-  *opening() {
-    const { hero, mate, cam, ui, input } = this.g, draw = V(2.36, 1.5, -23.3); hero.locked = true; hero.lookAt = draw; mate.write = 1; mate.lookAt = V(-2.86, 1.5, -23.2);
-    this.shot = { pos: V(1.93, 1.53, -23.12), look: draw, fov: 30, cut: true, w: 1 }; yield* this.wait(1.6);
-    yield* this.say('', '……二千百三十九。二千百四十', 2.4, { gap: 0.5 }); yield* this.say('', '二千百四十一', 1.5, { gap: 0.9 }); yield* this.say('', '……二千百四十二', 2.0, { gap: 0.8 });
-    this.blackR = 0.9; this.blackT = 0; yield* this.wait(2.6);
-    // draw back from the picture, past the player's shoulder, into the player's own view
-    const a = V(1.93, 1.53, -23.12), b = V(1.02, 1.62, -21.5); let t = 0; const S = this.shot = { pos: a.clone(), look: draw.clone(), fov: 30, rate: 9 }; mate.write = 0; mate.goal = { x: -1.75, z: -23.0, free: true, yaw: 1.35 };
-    this.go(this.say('ロウ', '合わないな。昨日は四十三だった', 2.8)); while (t < 3.2) { t += this.dt; const u = smooth(0, 3.2, t); S.pos.lerpVectors(a, b, u); S.look.lerpVectors(draw, V(-1.9, 1.35, -23.0), smooth(0.25, 1, u)); S.fov = 30 + 16 * u; if (t > 1.2) hero.lookAt = mate.b.boneWorld('head', V(0, 0, 0)); yield; }
-    this.shot = null; hero.locked = false; this.noRun = true; ui.hint(input.device === 'touch' ? '左でうごく　右で見まわす' : input.device === 'pad' ? '左スティックで歩く　右スティックで見る' : 'W A S D で歩く　マウスで見る', 5);
-    yield* this.say('ナギ', '数え間違いだろ。一つくらい', 2.3); yield* this.say('ロウ', '一つくらい、な', 1.9, { gap: 0.6 }); hero.lookAt = null; mate.lookAt = null; mate.goal = { x: -0.9, z: -19.4, free: true }; this.go(this.say('ロウ', '……行こう。今夜は早く終わらせたい', 2.8)); this.go(this.corridor());
+  *listen(n, mateZ, mateOff, body) {
+    const { hero, mate } = this.g, c = cell(n), p = this.spot(c, 2.04), D = this.door(c); this.next = c; mate.goal = { z: mateZ, off: mateOff, yaw: yawAt(mateZ) + c.s * Math.PI / 2 };
+    yield* this.use(p, '戸に耳を当てる', 1.55); this.lookAt = null; yield* this.goTo(p.x, p.z, p.yaw);
+    hero.pose = ear(c.s); const a = yawAt(p.z), f = V(Math.sin(a), 0, Math.cos(a)), side = V(Math.cos(a), 0, -Math.sin(a)), sg = Math.sign(mateZ - p.z) || 1;
+    // the lens sits low by the hinge, so the ear, the door and the man waiting share the frame
+    const look = V(p.x, 1.50, p.z).addScaledVector(side, c.s * 0.04), at = (k, d, o, y) => V(p.x, y, p.z).addScaledVector(f, k * d).addScaledVector(side, -c.s * o); this.shot = { pos: this.lens(look, [at(-sg, 1.15, 0.50, 1.50), at(sg, 1.15, 0.50, 1.50), at(-sg, 0.80, 0.85, 1.62), at(sg, 0.80, 0.85, 1.62), at(-sg, 0.45, 1.15, 1.66), at(sg, 0.45, 1.15, 1.66)]), look, fov: 40, rate: 1.9 }; yield 1.3;
+    yield* body(D, p); this.next = null; this.free(); yield 0.35;
   }
-  *corridor() {
-    const { hero, mate, ui } = this.g; yield* this.until(() => mate.pos.z > -20.4); mate.lane = 0.42; mate.goal = { z: -1.72, yaw: 0 }; ui.goal('ロウと行く'); this.noRun = false;
-    yield* this.until(() => hero.pos.z > -17.6); yield* this.say('ロウ', '袖のテープ、二重に巻いたか', 2.3); yield* this.say('ナギ', '巻いた', 1.1); yield* this.say('ロウ', '足首もだ', 1.5, { gap: 1.1 });
-    yield* this.until(() => hero.pos.z > -12.8); yield* this.say('ロウ', '娘に聞かれたんだ。パパの仕事はなに、って', 3.0); yield* this.say('ナギ', 'なんて答えた', 1.4); yield* this.say('ロウ', '倉庫番。……嘘じゃない。預かってるだけだ', 3.2, { gap: 0.8 });
-    yield* this.until(() => hero.pos.z > -5.4 && mate.pos.z > -2.6); yield* this.say('ロウ', '耳、塞いどけ。最初の一分がきつい', 2.7); yield* this.door();
+  *number(n, after) { const { mate } = this.g; mate.writeT = 2.4; yield 0.4; if (after) yield* this.talk(after); void n; }
+
+  *script() {
+    const g = this.g, { hero, mate, stage, ground, cam, ui } = g, S = () => g.sfx, tap = (D, n, k, gap) => S()?.knock(D, n, k, gap);
+    // ---- coming down. Dark, the cage, two voices
+    S()?.cage(true); this.ride = 1; yield 1.6;
+    yield* this.talk([[M, '耳、抜けたか。'], [J, 'まだだ。奥で、紙を丸めてるみたいな音がする。'], [M, '唾を飲め。三回。'], 0.9]);
+    this.fade = 0; yield* this.talk([[M, '次のは、急に止まるぞ。'], 0.5]);
+    S()?.cage(false); this.ride = 0; cam.shake(0.75); S()?.hit(0.9); S()?.play(S().clank[0], 1, null, { rate: 0.55, wet: 0.9 }); this.quake = 0.5; yield 1.3;
+    yield* this.talk([[M, '最下層。九部屋、数えて帰る。いつも通りだ。'], [J, 'いつも通りって言った日に、いつも何か起きる。'], [M, 'じゃあ最悪の日だ。ほら、降りろ。']]);
+    S()?.gate(V(cx(2.6), 1.2, 2.6)); stage.gateT = 1; yield 0.8; ground.shut = false; hero.locked = false; ui.goal('14番から順に数える'); mate.goal = { z: 7.3, off: -0.35 };
+    while (hero.pos.z < 3.6) yield 0;
+    this.bg([J, '……冷えるな。'], [M, '塩は息をしないからな。夏でもこうだ。']);
+
+    // ---- 14: something is knocking
+    yield* this.listen(14, 7.35, 0.75, function* (D) {
+      tap(D, 1, 0.8); yield 1.5; tap(D, 1, 0.8); yield 1.3;
+      yield* this.talk([[J, '……いる。手前で、ひとつだけ叩いてる。'], [M, 'ひとつ？'], [J, '残りは黙ってる。……こっちを聞いてる。']]); tap(D, 1, 1); yield 0.9;
+    }.bind(this));
+    yield* this.number(14, [[M, '板は291。変わらず、と書くぞ。'], [M, '次、15。']]);
+
+    // ---- 15: almost a voice
+    yield* this.listen(15, 13.3, -0.55, function* (D) {
+      S()?.play(S().moans[3], 1.1, D, { rate: 0.62, lp: 420, wet: 0.9, ref: 3 }); yield 1.9; yield* this.talk([[J, '歌ってるみたいに聞こえる。']]); S()?.play(S().moans[5], 0.9, D, { rate: 0.7, lp: 420, wet: 0.9, ref: 3 }); yield* this.talk([[M, '空気だ。喉を通ってるだけだ。'], [J, '……分かってる。']]);
+    }.bind(this));
+    yield* this.number(15, [[M, '分かってる顔じゃないな。290、変わらず。']]);
+
+    // ---- 16: the first time you see them
+    { const c = cell(16), p = this.spot(c, 1.18); mate.goal = { z: 19.2, off: -0.5, yaw: yawAt(19.2) + 0.9 }; this.next = c;
+      while (hero.pos.z < 15.9) yield 0; this.by(17.3, [G, '……あんた、数えるやつだろ。'], [J, 'ああ。'], [G, '増えてるか。'], [J, '変わってない。'], [G, '……嘘でも助かるよ。']);
+      while (hero.pos.z < 18.3) yield 0; this.drone = 0.5; this.rage = 0.25; this.lookAt = this.door(c, 1.35); while (this.queue.length || this.qT > 0) yield 0.05; yield 0.4; this.bg([M, '黄色い線だ。越えるなよ。']);
+      yield* this.use(p, '数える', 1.5); this.lookAt = null; yield* this.goTo(p.x, p.z, p.yaw); const st = { t: 0, on: 1 }; hero.pose = count(st); const a = yawAt(p.z), f = V(Math.sin(a), 0, Math.cos(a)), side = V(Math.cos(a), 0, -Math.sin(a));
+      this.shot = { pos: V(p.x, 1.62, p.z).addScaledVector(side, -c.s * 0.62).addScaledVector(f, -0.95), look: V(p.x, 1.40, p.z).addScaledVector(side, c.s * 1.5).addScaledVector(f, 1.05), fov: 44, rate: 1.5 }; yield 2.2;
+      yield* this.talk([[J, '前の列が、十二。'], 0.5, [J, '奥へ二十四。余りが、ひとつ。'], 0.3]); st.on = 0;
+      this.shot = { pos: V(p.x, 1.60, p.z).addScaledVector(side, c.s * 0.34).addScaledVector(f, -0.2), look: this.door(c, 1.42).addScaledVector(side, c.s * 0.5).addScaledVector(f, 0.5), fov: 30, rate: 0.9 }; this.rage = 0.5;
+      yield* this.talk([0.8, [J, '289。……青いシャツのやつ、今日もいちばん前だ。'], [M, '顔は見るな。頭だけ数えろ。'], [J, '昨日は、あいつが先にこっちを見た。'], 0.6]); this.rage = 0.25; this.free(); yield* this.number(16, [[M, '289、変わらず。行くぞ。']]); this.drone = 0.2; this.next = null; }
+
+    // ---- past the watch, and the gun that points the wrong way
+    mate.goal = { z: 29.2, off: 1.5 }; while (hero.pos.z < 22.6) yield 0;
+    this.by(24.8, [G, '最下層より上へ。許可はまだか。'], [R, '……審議中。保管を続けろ。'], [G, '十一日目だぞ。'], [J, '何の許可だ。'], [M, '聞くな。俺たちは数えるだけだ。']);
+    while (hero.pos.z < 27.9) yield 0; this.bg([J, 'なあ。あの機関銃、なんで出口を向いてるんだ。'], [M, '中のやつを、上へ行かせないためだ。'], [J, '俺たちも、帰りにあの前を通るぞ。'], [M, 'だから毎回、袖を見せるんだよ。']);
+    while (hero.pos.z < 29.4) yield 0; while (this.queue.length || this.qT > 0) yield 0.05;
+
+    // ---- beside the carrier, a shoulder's width
+    yield* this.talk([[M, '横向きになれ。腹を引っ込めろ。']]); mate.lead = 1.15; mate.goal = { z: 41.0, off: 0.35, yaw: yawAt(41) + Math.PI - 0.5 }; while (hero.pos.z < 32.2) yield 0;
+    this.bg([J, 'どうやって入れたんだ、こんなもの。'], [M, 'ばらして運んで、ここで組んだ。'], [J, '出す時は。'], [M, '……出す気がないんだろ。']); while (hero.pos.z < 35.9) yield 0;
+    { const D = this.door(cell(17)); tap(D, 3, 2.0, 0.55); cam.shake(0.45); this.quake = 0.35; yield 1.9; tap(D, 2, 1.5, 0.6); this.bg([M, '止まるな。17だ。朝のうちに数えてある。']); } while (hero.pos.z < 38.9) yield 0; mate.lead = 1.5;
+
+    // ---- 18: nothing at all
+    yield* this.listen(18, 40.9, 0.55, function* (D, p) {
+      yield 1.4; yield* this.talk([[J, '……何も聞こえない。'], [M, '寝てるんだろ。'], [J, '寝ないよ、こいつらは。']]);
+      const a = yawAt(p.z); this.shot = { ...this.shot, pos: this.shot.pos.clone().lerp(V(p.x, 1.52, p.z), 0.28), fov: 32, rate: 0.6 }; stage.quiet = 1; this.hushK = 0.15; yield 2.6; void a;
+      tap(D, 1, 3.2); cam.shake(1); S()?.sting(0.8); this.quake = 1; hero.pose = null; hero.auto = null; hero.locked = false; const c = cell(18); hero.b.vel.set(-c.s * 2.3, 0, 0.3); hero.b.effort = 1; this.hushK = 1; stage.quiet = 0; this.rage = 0.5; yield 0.5; tap(D, 5, 2.2, 0.3); this.shot = null; yield 2.2; this.rage = 0.2;
+    }.bind(this));
+    yield* this.talk([[M, '……287。変わらず。'], [J, '……変わらず。']]); mate.writeT = 1.8;
+
+    // ---- 19: the frame is losing
+    { const c = cell(19), p = this.spot(c, 1.18); this.next = c; mate.goal = { z: 44.9, off: 0.1, yaw: yawAt(44.9) - 0.9 }; while (hero.pos.z < 43.2) yield 0; S()?.creak(this.door(c), 1); S()?.ratchet(V(cx(46.9) - 1.2, 0.6, 46.9)); this.quake = 0.25;
+      this.by(46, [G, 'そこ、触るな。昨日から三センチ寄ってる。'], [J, '何が。'], [G, '壁だよ。塩は動くんだとさ。'], [G, '山が、穴を閉じたがってる。']);
+      yield* this.use(p, '数える', 1.5); yield* this.goTo(p.x, p.z, p.yaw); const st = { t: 0, on: 1 }, a = yawAt(p.z), f = V(Math.sin(a), 0, Math.cos(a)), side = V(Math.cos(a), 0, -Math.sin(a)); hero.pose = count(st); this.drone = 0.4; this.rage = 0.3;
+      this.shot = { pos: V(p.x, 1.60, p.z).addScaledVector(side, -c.s * 0.62).addScaledVector(f, 0.95), look: V(p.x, 1.40, p.z).addScaledVector(side, c.s * 1.5).addScaledVector(f, -1.05), fov: 44, rate: 1.5 }; yield 2;
+      yield* this.talk([[J, '前の列が、十二。'], 0.4, [J, '奥へ二十三。余りが……五。'], 0.7]); st.on = 0; yield* this.talk([[J, '……281。'], [M, '板は286だ。'], [J, 'もう一回やる。']]); st.on = 1; S()?.creak(this.door(c), 1.2); this.quake = 0.3;
+      this.shot = { pos: V(p.x, 1.58, p.z).addScaledVector(side, c.s * 0.30).addScaledVector(f, 0.15), look: this.door(c, 1.40).addScaledVector(side, c.s * 0.6).addScaledVector(f, -0.55), fov: 31, rate: 0.55 }; this.drone = 0.8; yield 4.2; st.on = 0; yield* this.talk([[J, '281。'], 0.5, [M, '……五、足りない。']]);
+      this.shot = null; hero.pose = null; yield* this.talk([[G, '足りないって何だ。ここから出たやつはいないぞ。'], 0.5, [J, 'じゃあ、五人はどこにいる。']]);
+      // everything behind the bars goes quiet at once
+      stage.quiet = 1; this.hushK = 0; this.drone = 0; this.rage = 0; yield 1.0; stage.flick = 0.5; S()?.creak(null, 0.8); this.quake = 0.4; yield 1.1; stage.flick = 0; yield 1.5;
+      const W = V(cx(45.3) + 2.5, 1.2, 45.3); tap(W, 1, 1.5); hero.auto = null; hero.locked = true; this.lookAt = W; hero.lookAt = W; mate.lookAt = W; this.shot = { pos: V(cx(46.4) - 0.2, 1.55, 47.3), look: V(cx(45.2) + 1.6, 1.3, 45.1), fov: 40, rate: 1.1 }; yield 2.0; tap(W, 2, 2, 0.5); yield 1.8;
+      yield* this.talk([[M, '……そっちは、壁だ。']]); yield 0.5; stage.flick = 0.85; tap(W, 3, 3, 0.35); S()?.sting(1); cam.shake(0.8); this.quake = 1; yield 1.1; this.fade = 1; this.blackRate = 9; yield 1.4; stage.flick = 0; ui.clear(); ui.card('続く', 3.5); yield 4.5; ui.end(); while (true) yield 1; }
   }
-  *door() {
-    const { hero, mate, ui, sfx, stage, cam } = this.g, near = () => Math.hypot(hero.pos.x + 0.6, hero.pos.z + 1.35) < 0.85; ui.goal('扉を開ける');
-    for (;;) { const n = near(); ui.prompt(n ? 'act' : null, 'ハンドルを回す'); if (n && this.inp.act) break; yield; } ui.prompt(null); ui.goal(null); hero.locked = true; this.handsBusy = true; hero.lookAt = V(-0.6, 1.36, -0.7); const p0 = hero.pos.clone(), y0 = hero.b.yaw, H = hero.b.hand; let t = 0; sfx?.play(sfx.clank[2], 0.35, null, { rate: 1.5 });
-    const wrapQ = (h, i, a) => { const X = V(0, i > 0 ? 1 : -1, 0), Y = V(Math.sin(a) * 0.3, -0.1, -1).normalize(), Z = V(0, 0, 0).crossVectors(X, Y).normalize(); X.crossVectors(Y, Z); h.q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
-    while (t < 3.1) { t += this.dt; const u = smooth(0, 0.7, t); hero.b.vel.set((-0.6 - hero.pos.x) * 3.2, 0, (-1.24 - hero.pos.z) * 3.2); hero.pos.addScaledVector(hero.b.vel, this.dt); hero.b.yaw = y0 + wrap(0 - y0) * u; void p0; const q = Math.max(0, t - 0.7), turn = (Math.floor(q / 0.8) + smooth(0.1, 0.62, (q % 0.8) / 0.8 * 0.8)) * 0.95; this.wheel = Math.min(turn, 2.85); const slip = (q % 0.8) > 0.62 ? 1 : 0; for (const [s, i] of [['L', 1], ['R', -1]]) { const h = H[s], a = (i > 0 ? 0.35 : Math.PI - 0.35) - (slip ? 0 : (this.wheel % 0.95)) * 0.9; h.p.set(-0.6 + Math.cos(a) * 0.23, 1.36 + Math.sin(a) * 0.23, -0.785); wrapQ(h, i, a); h.w = damp(h.w, t > 2.85 ? 0 : 1, 8, this.dt); h.grip = 0.8; h.pole = V(i * 0.8, -1, -0.4); } hero.b.add.sp2 = [8 * u, -Math.sin(q * 7) * 4, 0]; hero.b.add.chest = [6 * u, 0, 0]; if (q > 0 && Math.abs((q % 0.8) - 0.3) < this.dt) sfx?.play(sfx.clank[(q / 0.8) | 0], 0.16, null, { rate: 2.1, wet: 0.3 }); yield; }
-    hero.b.add.sp2 = [0, 0, 0]; hero.b.add.chest = [0, 0, 0]; H.L.w = H.R.w = 0; H.L.pole = H.R.pole = null; this.handsBusy = false; hero.locked = false; hero.lookAt = null; for (const b of stage.lv.beacons) b.visible = true; sfx?.klaxon(3); yield* this.wait(0.7); sfx?.door(); cam.shake(0.32); this.g.input.rumble(0.5, 0.8, 500); t = 0; this.lookAt = V(0, -1, 34); this.lookK = 0.8; let pas = false;
-    while (t < 5.3) { t += this.dt; this.open = smooth(0, 5.2, t); this.drone = smooth(1, 5, t); if (this.open > 0.72 && !pas) { pas = true; this.g.ground.doorShut = false; mate.goal = { z: 26.5 }; mate.lane = 0.4; } yield; } for (const b of stage.lv.beacons) b.visible = false; ui.goal('通路を渡って　向こう岸の検査所へ'); this.go(this.hall());
+
+  update(dt) {
+    const g = this.g, { hero, cam, ui, mate } = g; this.black = damp(this.black, this.fade, this.blackRate ?? 1.5, dt); this.quake = Math.max(0, this.quake - dt * 0.8);
+    if (this.ride) cam.trauma = Math.max(cam.trauma, 0.16 + noise2(g.time * 3, 2) * 0.05);
+    // words in the background, one at a time
+    if (this.qT > 0) this.qT -= dt; else if (this.queue.length) { const [w, t, z] = this.queue.shift(); if (z !== undefined && Math.abs(hero.pos.z - z) > 6.5) this.queue = this.queue.filter((l) => l[2] === undefined); else this.qT = this.say(w, t) + 0.12; }
+    this.wait -= dt; let n = 0; while (this.wait <= 0 && n++ < 4) { const r = this.run.next(); if (r.done) break; this.wait = Math.max(this.wait, 0) + (r.value || 0); if (!r.value) break; }
+    ui.prompt(this.pr ? 'act' : null, this.pr || ''); if (this.next && hero.pos.z > this.next.z + 5.5 && !hero.locked) this.once('back' + this.next.n, () => this.bg([M, `おい、${this.next.n}番がまだだ。`]));
+    const c = this.next, near = c && c.open ? smooth(6.5, 1.5, Math.hypot(hero.pos.x - cx(c.z) - c.s * 2.4, hero.pos.z - c.z)) : 0; this.near = near; if (!this.lookAt && hero.lookAt && !hero.locked) hero.lookAt = null; if (this.lookAt) hero.lookAt = this.lookAt; else if (!hero.locked) hero.lookAt = null; void wrap; void mate;
   }
-  *hall() {
-    const { hero, mate, ui, sfx, stage, cam } = this.g; yield* this.until(() => hero.pos.z > 1.4); this.release = 0.9; this.go(this.vista()); yield* this.wait(2.4); yield* this.say('ロウ', '見るな。数えろ', 2.2, { gap: 0.7 }); this.follow = 0.8;
-    yield* this.until(() => hero.pos.z > 5.5); this.mode = null; this.drone = 0.35; sfx?.chime(); sfx?.pa(4.6); this.go(this.closing()); yield* this.wait(1.1); yield* this.say('放送', '第七槽、計数員二名の入槽を確認。扉を閉鎖します', 3.8, { gap: 0.8 });
-    yield* this.until(() => hero.pos.z > 12.5); yield* this.say('ロウ', '全員、名簿があるんだ。名前も、住所も', 3.0); yield* this.say('ナギ', '……読んだのか', 1.7); yield* this.say('ロウ', '最初の週だけな', 2.0, { gap: 0.9 });
-    yield* this.until(() => hero.pos.z > 24.5); mate.goal = { z: 40.7, yaw: 0.35 }; stage.startCrane(); this.go(this.crossing()); this.lookAt = V(0, 0, 0); this.lookK = 0.75; this.go(this.watchCrane()); yield* this.wait(1.4); yield* this.say('ロウ', '今夜の便だ。四十六', 2.2, { gap: 1.0 }); yield* this.say('ナギ', '処分の許可は', 1.7); yield* this.say('ロウ', 'まだだ。偉い連中が会議してる。もう三週間', 3.4); yield* this.until(() => stage.craneT > 18.6); yield* this.wait(1.4); this.gateT = 1; hero.maxZ = 69.2; sfx?.play(sfx.clank[2], 0.35, { x: 1, y: 1, z: 41.8 }, { rate: 1.2 }); yield* this.say('ナギ', '上限まで、あと十二', 2.1); yield* this.say('ロウ', '明日も来るぞ', 1.9, { gap: 0.6 }); mate.goal = { z: 64.6, yaw: 0 }; this.go(this.dark(false));
-  }
-  // the whole tank, once: the view lifts over the rail while the player keeps walking; touching the camera takes it back
-  *vista() { const { hero, cam } = this.g, S = this.shot = { pos: V(0, 0, 0), look: V(0, 0, 0), fov: 50, rate: 1.0, w: 1, wide: true }; this.lookAt = null; let t = 0; while (t < 8 && hero.pos.z < 13) { t += this.dt; const z = hero.pos.z, u = smooth(0, 7, t); S.pos.set(-2.1, 2.9 + u * 0.5, z - 2.7); S.look.set(-4.1, -5.6 + u, z + 19); if (t > 3 && cam.idle === 0) break; yield; } this.shot = null; }
-  *crossing() { const { hero, sfx, stage } = this.g; yield* this.until(() => hero.pos.z > 34.5); if (this.gateT < 1) { sfx?.klaxon(1); yield* this.say('ロウ', '遮断機だ。吊り荷が先に通る', 2.4, { quiet: true }); } }
-  *closing() { const { sfx, stage, cam } = this.g; for (const b of stage.lv.beacons) b.visible = true; sfx?.door(); let t = 0; while (t < 5.2) { t += this.dt; this.open = 1 - smooth(0, 5.2, t); if (this.open < 0.7) this.g.ground.doorShut = true; yield; } this.open = 0; cam.shake(0.18); for (const b of stage.lv.beacons) b.visible = false; }
-  *watchCrane() { const { stage, sfx, cam } = this.g; let rel = false; while (stage.craneT < 20.5) { this.lookAt.set(stage.cage.x, stage.cage.y - (stage.cage.open ? 3 : 0), stage.cage.z); if (stage.cage.open > 0.3 && !rel) { rel = true; sfx?.play(sfx.clank[3], 1, { x: stage.cage.x, y: stage.cage.y, z: 47 }, { rate: 0.7, ref: 9, wet: 0.9 }); this.rage = 0.55; cam.shake(0.12); } this.rage = Math.max(0, this.rage - this.dt * 0.12); yield; } this.lookAt = null; while (this.rage > 0) { this.rage = Math.max(0, this.rage - this.dt * 0.1); yield; } }
-  *dark(retry) {
-    const { hero, mate, ui, sfx, undead, cam } = this.g; if (retry) { this.lampWant = null; mate.goal = { z: 64.6 }; ui.goal('通路を渡って　向こう岸の検査所へ'); this.follow = 0.8; } this.checkpoint = false;
-    yield* this.until(() => hero.pos.z > 61.2); this.checkpoint = true; this.drone = 0.6; if (!retry) { yield* this.say('ロウ', '……なんで消えてる', 2.0); this.go(this.say('ロウ', 'ライト、点けろ', 1.6)); } while (!hero.light) { ui.prompt('light', 'ライト'); yield; } ui.prompt(null);
-    cam.side = -1; mate.lane = -0.46; mate.goal = { z: 69.2, yaw: 0.8 }; const gap = V(1.15, 0.7, 71.8); yield* this.until(() => mate.pos.z > 68.6); this.noRun = true; mate.lookAt = gap; this.lookAt = gap; this.lookK = 0.55; if (!retry) { yield* this.say('ロウ', 'おい。……ここ、昨日まで手すりがあったよな', 2.9); } yield* this.until(() => hero.pos.z > 66.9 && Math.hypot(hero.pos.x - mate.pos.x, hero.pos.z - mate.pos.z) < 2.9); yield* this.wait(retry ? 0.5 : 1.0);
-    yield* this.grab();
-  }
-  *grab() {
-    const { hero, mate, ui, sfx, undead, cam, input, stage } = this.g; undead.start(1.95, 71.3); undead.m = 0.46; sfx?.play(sfx.clank[1], 0.7, { x: 1, y: 0, z: 71.3 }, { rate: 1.3 }); cam.shake(0.25); this.lookK = 2.4; hero.lookAt = V(1, 0.4, 71.3); this.slow = 0.35; ui.goal(null); yield* this.wait(0.45); sfx?.play(sfx.growl[1], 0.9, { x: 1, y: 0.4, z: 71.3 }, { rate: 1 }); mate.goal = { x: -0.74, z: 69.0, free: true, yaw: 0.8 }; mate.lookAt = undead.b.boneWorld('head', V(0, 0, 0)); this.go(this.say('ロウ', '——下がれ!', 1.1)); this.rage = 0.4;
-    const hd = V(0, 0, 0); let t = 0; while (undead.st === 'climb' || Math.hypot(undead.pos.x - hero.pos.x, undead.pos.z - hero.pos.z) > 0.6) { t += this.dt; undead.b.boneWorld('head', hd); hero.lookAt = hd; mate.lookAt = hd; this.lookAt = hd; if (undead.st === 'rush') { this.slow = 0.18; undead.b.vel.multiplyScalar(1 + this.dt * 1.6); } if (t > 5) break; yield; }
-    // contact
-    sfx?.hit(1); sfx?.play(sfx.growl[2], 1, null, { rate: 0.95 }); cam.shake(0.85); input.rumble(1, 0.8, 260); hero.locked = true; this.lookAt = null; const C = this.clinch = { k: 0.44, t: 0, mate: false }; this.wrestle = 1; this.strain = 1; const S = this.shot = { pos: V(0, 0, 0), look: V(0, 0, 0), fov: 40, rate: 4.2, roll: 0 }, side = V(0, 0, 0), d = V(0, 0, 0); this.placeShot(S, side, d, 1); let nextGrowl = 0.7, res = null; ui.struggle(0.44);
-    while (!res) {
-      const dt = this.dt; C.t += dt; const hold = this.g.opt.hold && (input.k.act || input.touchHold); this.fill = damp(this.fill, 1, 4, dt); undead.b.boneWorld('head', this.fillAt); if (C.t > 1.1) for (const s of stage.search) if (s.p[2] > 60) s.aim = { x: undead.pos.x, y: 1.3, z: undead.pos.z }; if (this.inp.act) { C.k += 0.074; undead.b.chestX.v -= 14; cam.shake(0.10); input.rumble(0.3, 0.5, 70); } if (hold) C.k += dt * 0.46;
-      C.k -= dt * (0.16 + Math.min(0.12, C.t * 0.02)) * (C.mate ? 0.35 : 1); if (C.t < 3.1) C.k = Math.min(C.k, 0.8);
-      if (C.t > 2.5 && !C.mate) { C.mate = true; mate.goal = null; mate.busy = false; this.go(this.help()); } this.placeShot(S, side, d, C.k); this.hurt = damp(this.hurt, sat(1 - C.k * 1.9), 5, dt); ui.struggle(C.k); nextGrowl -= dt; if (nextGrowl < 0) { nextGrowl = 0.7 + Math.random() * 0.6; sfx?.play(sfx.growl[(Math.random() * 3) | 0], 0.6, null, { rate: 0.9 + Math.random() * 0.35 }); } if (C.k >= 1) res = 'win'; if (C.k <= 0) res = 'lose'; yield;
-    }
-    ui.struggle(null); this.fill = 0; this.clinch = null; this.wrestle = 0; const H = hero.b.hand; if (res === 'lose') return yield* this.die();
-    // thrown off
-    d.set(undead.pos.x - hero.pos.x, 0, undead.pos.z - hero.pos.z).normalize(); d.x += 0.35; d.normalize(); undead.shove(d); hero.b.vel.copy(d).multiplyScalar(-1.5); sfx?.hit(0.8); cam.shake(0.5); input.rumble(0.8, 0.6, 180); hero.b.chestX.v += 60; for (const k in hero.b.add) hero.b.add[k] = [0, 0, 0]; H.L.w = 0.5; H.R.w = 0.6; H.L.pole = H.R.pole = null; this.shot = null; this.release = 4.2; this.lookAt = undead.b.boneWorld('head', hd); this.lookK = 2; hero.lookAt = hd; this.hurt = 0.2; this.slow = 0.4; let q = 0; while (q < 0.45) { q += this.dt; hero.b.pos.addScaledVector(hero.b.vel, this.dt); hero.pos.x = Math.max(-0.8, Math.min(0.8, hero.pos.x)); H.L.w = damp(H.L.w, 0, 9, this.dt); H.R.w = damp(H.R.w, 0, 9, this.dt); undead.b.boneWorld('head', hd); yield; } hero.locked = false;
-    for (const s of stage.search) s.aim = { x: undead.pos.x, y: 1.1, z: undead.pos.z }; q = 0; while (q < 0.55) { q += this.dt; undead.b.boneWorld('head', hd); yield; } undead.st = 'menace'; undead.t = 0; sfx?.play(sfx.growl[2], 1, undead.pos, { rate: 0.85 }); this.go(this.say('兵士', '伏せろ!', 0.9, { radio: true })); q = 0; while (q < 0.95) { q += this.dt; undead.b.boneWorld('head', hd); for (const s of stage.search) s.aim = { x: undead.pos.x, y: 1.1, z: undead.pos.z }; yield; }
-    yield* this.shotDown(hd);
-  }
-  placeShot(S, side, d, k) { const { hero, undead } = this.g; d.set(undead.pos.x - hero.pos.x, 0, undead.pos.z - hero.pos.z).normalize(); side.set(d.z, 0, -d.x); if (side.x * hero.pos.x > 0.2) side.negate(); if (this.sideK === undefined || !this.clinch || this.clinch.t < 0.05) this.sideK = 1; side.set(d.z, 0, -d.x).multiplyScalar(Math.sign(d.z || 1) * this.sideK); const m = V((hero.pos.x + undead.pos.x) / 2, 1.42, (hero.pos.z + undead.pos.z) / 2); if (side.x < 0) side.negate(); const q = hero.pos; S.pos.set(q.x, 1.58, q.z).addScaledVector(side, 0.98).addScaledVector(d, -0.40 + k * 0.05); S.look.copy(m).addScaledVector(d, 0.08).addScaledVector(side, 0.06).setY(1.43); S.fov = 45 - (1 - k) * 6; S.roll = (0.5 - k) * 0.09; const cy = Math.atan2(d.x, d.z); this.g.cam.yaw = cy; this.g.cam.pitch = 0.05; }
-  *help() { // ロウ seizes it from behind; it lashes out at his arm
-    const { mate, undead, hero, sfx, cam } = this.g, d = V(0, 0, 0); mate.clip = 0; this.go(this.dropClip()); let t = 0, cut = false; this.go(this.say('ロウ', '離せ、この——!', 1.4)); mate.busy = true;
-    while (this.clinch || t < 1.1) { t += this.dt; d.set(undead.pos.x - hero.pos.x, 0, undead.pos.z - hero.pos.z).normalize(); const L = V(d.z, 0, -d.x).multiplyScalar(-(this.sideK || 1) * Math.sign(d.z || 1)), P = V(0, 0, 0).copy(undead.pos).addScaledVector(L, 0.44).addScaledVector(d, 0.10); P.x = Math.max(-0.82, Math.min(0.82, P.x)); const b = mate.b; b.vel.copy(P).sub(b.pos).multiplyScalar(6).clampLength(0, 2.7); b.pos.addScaledVector(b.vel, this.dt); b.yaw += wrap(Math.atan2(undead.pos.x - b.pos.x, undead.pos.z - b.pos.z) - b.yaw) * (1 - Math.exp(-this.dt * 9));
-      const w = smooth(0.35, 0.7, t); for (const [s, bone] of [['L', 'uarmL'], ['R', 'chest']]) { const h = b.hand[s]; undead.b.boneWorld(bone, h.p); h.p.y += 0.04; h.q = null; h.grip = 0.7; h.w = damp(h.w, this.clinch ? w : 0, 9, this.dt); } if (t > 1.15 && !cut) { cut = true; this.tear(); sfx?.play(sfx.rip, 0.9, b.pos, { rate: 0.9 }); cam.shake(0.3); b.chestZ.v += 40; b.headZ.v -= 50; } yield; }
-    if (!cut) { this.tear(); sfx?.play(sfx.rip, 0.9, mate.pos, { rate: 0.9 }); } mate.b.hand.L.w = mate.b.hand.R.w = 0; mate.busy = false; mate.goal = { x: -0.74, z: Math.max(67.6, hero.pos.z - 0.05), free: true, yaw: 0.8 }; let q = 0; while (q < 0.8) { q += this.dt; mate.hurt = smooth(0, 0.8, q); yield; }
-  }
-  // the sleeve, close
-  *wound() {
-    const { hero, mate, ui } = this.g, p = V(0, 0, 0), e = V(0, 0, 0); mate.lookAt = p; const S = this.shot = { pos: V(0, 0, 0), look: V(0, 0, 0), fov: 30, rate: 3.4, w: 1 }; let t = 0; this.go(this.say('ロウ', '……テープの上から、破れただけだ', 2.8, { quiet: true })); mate.show = 1;
-    while (t < 3.3) { t += this.dt; mate.b.boneWorld('ftwR', p); hero.b.boneWorld('head', e); e.sub(p).setY(0).normalize(); if (t < 0.6 || !S.k) { S.k = 1; S.pos.copy(p).addScaledVector(e, 0.60).add(V(0, 0.27, 0)); S.look.copy(p); } else { S.look.lerp(p, 1 - Math.exp(-this.dt * 4)); } yield; }
-    mate.show = 0; this.shot = null; yield* this.wait(0.6);
-  }
-  tear() { const { mate, fx } = this.g; mate.b.mesh.material.userData.u.uTear.value.w = 1; fx.blood(mate.b.boneWorld('ftwR', V(0, 0, 0)), V(0.6, 0.5, -0.4), 16, 0.5); }
-  *dropClip() { const { mate, clipDrop: c, sfx } = this.g; mate.b.boneWorld('handL', c.position); c.visible = true; let v = 0; c.rotation.set(0.4, 1.1, 0.2); while (c.position.y > 0.014) { v += 9.8 * this.dt; c.position.y -= v * this.dt; c.rotation.z += this.dt * 3.4; yield; } c.position.y = 0.014; c.rotation.set(0, 0.7, Math.PI / 2); sfx?.play(sfx.clank[1], 0.12, c.position, { rate: 3 }); }
-  *shotDown(hd) {
-    const { hero, mate, undead, ui, sfx, cam, fx, stage, input, troopers } = this.g; undead.b.boneWorld('head', hd); hd.y += 0.09; const from = GUARD, dir = V(0, 0, 0).copy(hd).sub(from).normalize(); fx.tracer(from, hd); fx.blood(hd, dir, 90, 1); fx.blood(hd, V(0.7, 0.1, -0.3), 30, 0.7); sfx?.gun(hd); cam.shake(0.7); input.rumble(0.9, 1, 220); this.flash = 1; hero.b.mesh.material.userData.u.uSplat.value = 0.85; undead.kill(V(0.95, 0.12, -0.55).normalize(), 5.2); stage.sounds.push({ x: 0, z: 74, r: 260, k: 1.6 }); hero.maxZ = 69.9; this.go((function* () { yield* this.wait(0.55); lampU.uAlarm.value = 1; sfx?.klaxon(4); }).call(this)); this.rage = 1; mate.lookAt = null; hero.lookAt = null; this.lookAt = undead.rag.p[0]; this.lookK = 1; this.slow = 0.6; yield* this.wait(1.6); sfx?.hit(0.5); this.lookAt = null; for (const s of stage.search) s.aim = null; this.hurt = 0;
-    this.go((function* () { let q = 0; while (q < 7) { q += this.dt; this.rage = 1 - smooth(1.5, 7, q); if (q < 4) stage.sounds.push({ x: 0, z: 74, r: 160, k: 1.3 - q * 0.2 }); yield; } this.rage = 0; }).call(this));
-    yield* this.wait(1.4); sfx?.chime(); sfx?.pa(4.4); yield* this.wait(1.0); yield* this.say('放送', '第七槽、通路上の一体を処理。被害なし', 2.9); lampU.uAlarm.value = 0; yield* this.say('放送', '作業を継続してください', 2.1, { gap: 0.6 }); yield* this.after();
-  }
-  *after() {
-    const { hero, mate, ui, sfx, cam, troopers } = this.g; this.strain = 0.35; this.drone = 0.75; this.slow = 0.8; const hd = V(0, 0, 0); mate.goal = { x: -0.74, z: hero.pos.z + 0.9 > 70 ? 69.4 : hero.pos.z + 0.9, free: true, yaw: 2.2 }; hero.lookAt = hd; mate.b.boneWorld('head', hd); this.lookAt = hd; this.lookK = 0.6; ui.goal('ロウのそばへ'); const near = () => Math.hypot(hero.pos.x - mate.pos.x, hero.pos.z - mate.pos.z) < 1.75; while (!near()) { mate.b.boneWorld('head', hd); yield; } ui.goal(null); this.mode = 'talk'; let live = true; this.go((function* () { while (live) { mate.b.boneWorld('head', hd); yield; } })());
-    yield* this.say('ナギ', 'ロウ。……おい、腕', 2.0); yield* this.say('ロウ', '破れただけだ', 1.7); yield* this.wound();
-    const [A, B] = troopers; A.b.group.visible = B.b.group.visible = true; A.b.place(-0.45, 0, 96.5, Math.PI); B.b.place(0.45, 0, 97.8, Math.PI); A.goal = { x: -0.18, z: 71.9, v: 2.5 }; B.goal = { x: 0.56, z: 73.2, v: 2.5 }; this.g.weapons = 1;
-    yield* this.say('ナギ', '見せろ', 1.2, { gap: 0.8 }); mate.lookAt = null; yield* this.say('ロウ', 'さっきのやつ、数えたか', 2.2); yield* this.say('ロウ', '二千百四十三。……合ったな', 2.8, { gap: 1.0 }); yield* this.say('ロウ', '言うな。頼む', 2.0, { gap: 0.4 }); yield* this.until(() => A.pos.z < 78); live = false; cam.side = 1; const td = V(0, 1.5, 0); hero.lookAt = td; mate.lookAt = td; this.lookAt = td; this.lookK = 1.3; this.go((function* () { while (!this.done) { A.b.boneWorld('head', td); yield; } }).call(this)); this.mode = null; const aim = V(0, 1.2, 0); A.aim = B.aim = aim; this.go((function* () { while (!this.done) { aim.set((hero.pos.x + mate.pos.x) / 2, 1.15, (hero.pos.z + mate.pos.z) / 2); yield; } }).call(this));
-    this.slow = 0.25; yield* this.say('兵士', 'そこの二人。動くな', 2.0, { gap: 0.7 }); hero.locked = true; this.drone = 1; yield* this.until(() => A.pos.z < 72.7); yield* this.say('兵士', '袖を見せろ', 1.7, { gap: 0.6 }); mate.lookAt = null; mate.talk = 3; yield* this.say('兵士', '二人ともだ', 1.5, { gap: 1.1 }); this.blackR = 60; this.blackT = 1; sfx?.sting(1); this.drone = 0; yield* this.wait(2.4); this.done = true; ui.end();
-  }
-  *die() { const { hero, undead, ui, sfx, cam } = this.g; sfx?.play(sfx.growl[0], 1.1, null, { rate: 0.8 }); sfx?.play(sfx.rip, 1, null, { rate: 0.6 }); sfx?.sting(0.7); cam.shake(1); this.hurt = 1; this.clinch = { k: 0, t: 9, mate: false }; this.blackR = 3.2; this.blackT = 1; yield* this.wait(1.4); this.clinch = null; ui.card('ナギは、数に入った', 2.6); yield* this.wait(3.0); this.reset('dark'); }
 }

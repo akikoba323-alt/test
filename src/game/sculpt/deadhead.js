@@ -4,15 +4,26 @@ import { V, off, SIDES, sphere, ellipsoid, roundCone, basisEuler, custom, noise3
 
 export const EYE = [0.0312, 0.0835, 0.0650, 0.0122];   // x, y, z, radius
 // eyelids: a shell over the ball, parted by an almond slit that droops outward
-function lids(c, m, o) {
+export function lids(c, m, o, op = 1) {
   const R = EYE[3] + 0.0026, r1 = R + 0.002;
   return custom([c.x - r1, c.y - r1, c.z - r1, c.x + r1, c.y + r1, c.z + r1], (x, y, z) => {
     const dx = (x - c.x) * m, dy = y - c.y, dz = z - c.z, r = Math.hypot(dx, dy, dz), u = (dx + 0.0006) / 0.0125, k = 1 - u * u, t = -dx * 0.10;
-    const open = Math.min(0.0044 * k + t - dy, dy - t + 0.0042 * k);
+    const open = Math.min(0.0044 * op * k + t - dy, dy - t + 0.0042 * k);
     return Math.max(r - R, dz > 0 ? open * 0.9 : -0.02);
   }, o);
 }
-const chain = (p, pts, r, o) => { for (let i = 0; i + 1 < pts.length; i++) p.push(roundCone(pts[i], pts[i + 1], typeof r === 'function' ? r(i / (pts.length - 1)) : r, typeof r === 'function' ? r((i + 1) / (pts.length - 1)) : r, o)); };
+export const chain = (p, pts, r, o) => { for (let i = 0; i + 1 < pts.length; i++) p.push(roundCone(pts[i], pts[i + 1], typeof r === 'function' ? r(i / (pts.length - 1)) : r, typeof r === 'function' ? r((i + 1) / (pts.length - 1)) : r, o)); };
+
+export function ears(p, F, S) {
+  for (const [, m] of SIDES) {
+    const E = (b, u, o = 0) => F(m * (0.0715 + o + b * 0.28), 0.077 + u, -0.006 - b), rim = [[-0.008, 0.008], [-0.006, 0.020], [0.003, 0.028], [0.013, 0.027], [0.0195, 0.018], [0.0195, 0.005], [0.0145, -0.010], [0.007, -0.020], [0.000, -0.026]];
+    p.push(ellipsoid(E(0.007, 0.003, 0.0005), 0.0035, 0.0285, 0.0155, basisEuler(6, m * 16, 0), S(0.004)));
+    chain(p, rim.map(([b, u]) => E(b, u, 0.0035)), 0.0026, S(0.0022));
+    chain(p, [[0.010, 0.020], [0.0125, 0.008], [0.009, -0.006], [0.003, -0.012]].map(([b, u]) => E(b, u, 0.0030)), 0.0021, S(0.0025));
+    p.push(ellipsoid(E(0.0020, 0.0010, 0.0055), 0.0055, 0.0095, 0.0070, null, { op: 'sub', k: 0.003 }));
+    p.push(sphere(E(-0.0080, -0.0010, 0.0025), 0.0042, S(0.004))); p.push(ellipsoid(E(0.0000, -0.0250, 0.0020), 0.0032, 0.0075, 0.0058, null, S(0.004)));
+  }
+}
 
 export function deadHead(p, rig, Z) {
   const { J } = rig, H = J.head, F = (x, y, z) => off(H, x, y, z), sk = Z.SKIN, hb = ['head'], jb = ['jaw'], jh = ['jaw', 'head'];
@@ -74,15 +85,7 @@ export function deadHead(p, rig, Z) {
     add(sphere(c, EYE[3], { k: 0.0004, mat: Z.EYE, bones: hb, tag: 'eye' }));
     add(ellipsoid(F(m * 0.0300, 0.0655, 0.0735), 0.0125, 0.0028, 0.0040, basisEuler(0, m * 22, m * 10), { op: 'sub', k: 0.007 }));   // hollow under the lid
   }
-  // ---- ears
-  for (const [, m] of SIDES) {
-    const E = (b, u, o = 0) => F(m * (0.0715 + o + b * 0.28), 0.077 + u, -0.006 - b), rim = [[-0.008, 0.008], [-0.006, 0.020], [0.003, 0.028], [0.013, 0.027], [0.0195, 0.018], [0.0195, 0.005], [0.0145, -0.010], [0.007, -0.020], [0.000, -0.026]];
-    add(ellipsoid(E(0.007, 0.003, 0.0005), 0.0035, 0.0285, 0.0155, basisEuler(6, m * 16, 0), S(0.004)));
-    chain(p, rim.map(([b, u]) => E(b, u, 0.0035)), 0.0026, S(0.0022));
-    chain(p, [[0.010, 0.020], [0.0125, 0.008], [0.009, -0.006], [0.003, -0.012]].map(([b, u]) => E(b, u, 0.0030)), 0.0021, S(0.0025));
-    add(ellipsoid(E(0.0020, 0.0010, 0.0055), 0.0055, 0.0095, 0.0070, null, { op: 'sub', k: 0.003 }));
-    add(sphere(E(-0.0080, -0.0010, 0.0025), 0.0042, S(0.004))); add(ellipsoid(E(0.0000, -0.0250, 0.0020), 0.0032, 0.0075, 0.0058, null, S(0.004)));
-  }
+  ears(p, F, S);
   // ---- hair: what is left of it, flat with grease
   add(custom([H.x - 0.10, H.y + 0.03, H.z - 0.14, H.x + 0.10, H.y + 0.23, H.z + 0.10], (x, y, z) => {
     const q = [(x - H.x) / 0.0762, (y - H.y - 0.120) / 0.0845, (z - H.z + 0.0235) / 0.0968], l = Math.hypot(...q) || 1e-6, d = (l - 1) * 0.080;

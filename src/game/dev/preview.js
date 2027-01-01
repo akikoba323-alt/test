@@ -5,6 +5,7 @@ import { loadGeometry } from '../assets.js';
 import { skinMaterial, TABLES } from '../render/skin.js';
 import { noiseVolume } from '../render/noise.js';
 import { lampU } from '../render/lamps.js';
+import { loadScans } from '../render/scanload.js';
 
 export async function preview(canvas, q) {
   const W = +(q.get('w') || 900), H = +(q.get('h') || 900);
@@ -12,7 +13,7 @@ export async function preview(canvas, q) {
   r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
   r.shadowMap.enabled = true;
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x23262a);
-  const noise = noiseVolume();
+  const noise = noiseVolume(); await loadScans(1024);
   lampU.uFill.value = 0; lampU.uFloodI.value = 0; lampU.uDeckI.value = 0; lampU.uRoadI.value = 0;
   const key = new THREE.DirectionalLight(0xfff0dd, 3.2); key.position.set(2, 3.4, 2.6); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 2.2, bottom: -0.5 }); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.006;
@@ -22,7 +23,7 @@ export async function preview(canvas, q) {
   window.__shot = async (name, ang, cx, cy, zoom) => {
     group.clear();
     const rig = makeRig(), g = await loadGeometry(name), base = name.replace(/\d$/, '');
-    const mesh = new THREE.SkinnedMesh(g, q.has("flat") ? new THREE.MeshNormalMaterial({ side: q.get("flat") === "2" ? THREE.BackSide : THREE.FrontSide }) : skinMaterial(TABLES[base], noise, { civil: ['nagi', 'rou', 'mina', 'boss'].includes(base), blood: base === 'zombie' ? 1 : 0, emit: base === 'worker' ? [6, 5.4, 4.2] : [0, 0, 0] }));
+    const mesh = new THREE.SkinnedMesh(g, q.has("flat") ? new THREE.MeshNormalMaterial({ side: q.get("flat") === "2" ? THREE.BackSide : THREE.FrontSide }) : skinMaterial(TABLES[base], noise, { live: !!TABLES[base].who, blood: base === 'zombie' ? 1 : 0, emit: TABLES[base].who ? [4, 3.7, 3] : [0, 0, 0] }));
     mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     group.add(rig.bones[0], mesh); group.position.z = 5; group.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(rig.bones));

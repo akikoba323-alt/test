@@ -7,8 +7,8 @@ import { noise2 } from '../../core/rng.js';
 
 //               arm, shoulder, rise, vertical fov
 const MODES = {
-  walk: [1.92, 0.47, 0.04, 46], run: [2.3, 0.40, -0.02, 52], crouch: [1.62, 0.46, 0.06, 44], focus: [1.02, 0.44, 0.05, 33],
-  indoor: [1.62, 0.40, 0.02, 46], vista: [2.75, 0.72, 0.30, 52], talk: [1.55, 0.52, 0.0, 38],
+  walk: [1.80, 0.46, 0.04, 47], run: [2.3, 0.40, -0.02, 52], crouch: [1.62, 0.46, 0.06, 44], focus: [1.02, 0.44, 0.05, 33],
+  indoor: [1.62, 0.40, 0.02, 46], vista: [2.75, 0.72, 0.30, 52], squeeze: [1.25, 0.20, 0.10, 50], cage: [1.05, 0.34, 0.06, 50], talk: [1.55, 0.52, 0.0, 38],
 };
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 
@@ -22,6 +22,7 @@ export class ShoulderCam {
   shake(t) { this.trauma = Math.min(1, this.trauma + t); }
   // shortest free distance from o along d against the blockers grown by r
   ray(o, d, L, r) {
+    if (this.box.ray) return this.box.ray(o, d, L, r);
     let best = L;
     for (const [x0, x1, y0, y1, z0, z1] of this.box()) {
       let t0 = 0, t1 = best, hit = true;
