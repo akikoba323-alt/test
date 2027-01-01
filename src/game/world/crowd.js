@@ -64,6 +64,8 @@ export class Garrison extends Crowd {
   do(i, clip) { const m = this.M[i]; if (m.b !== m.a) { m.a = m.k > 0.5 ? m.b : m.a; m.ta = m.k > 0.5 ? m.tb : m.ta; m.b = m.a; m.k = 0; } m.aim = this.clips[clip].aim; this.take(m, clip, this.clips[clip].go ? 0 : R()); }
   // one round out of his rifle
   shot(i, k = 1) { const m = this.M[i], r = (0.8 + 0.4 * R()) * k; m.kickv += 3.2 * r; m.upv += 2.3 * r; m.heelv += 0.85 * r; m.ywv += (R() - 0.35) * 1.1; }
+  // he puts his weight behind the rifle and pushes somebody off with it. side: 1 to his left
+  thrust(i, side) { const m = this.M[i], r = 0.85 + 0.3 * R(); m.leanv += 5.0 * r; m.upv += 1.8 * r; m.ywv += side * 2.2 * r; m.lookAt = null; }
   // he keeps his sights on something: f gives where it is, null to let go
   track(i, f) { const m = this.M[i]; m.track = f; if (!f) m.yv = 0; }
   // k: 1 something bursting two metres away. He folds up first and looks after
@@ -72,7 +74,7 @@ export class Garrison extends Crowd {
     this.T += dt; const T = this.T;
     for (let i = 0; i < this.n; i++) { const m = this.M[i], c = this.clips[m.b !== m.a ? m.b : m.a], a = this.clips[m.a], rate = (q) => (q.go ? (m.v || 0) / (q.go.v * q.go.per) * this.F / this.fps : m.base * (0.8 + 0.4 * noise2(T * 0.3 + m.s, 2)));
       if (m.b !== m.a) m.tb = (m.tb + dt * this.fps * (rate(c) - rate(a)) + this.F) % this.F; this.run(m, dt, rate(a), 0.34);                          // each clip on its own clock; the legs go as far as he does
-      for (const q of m.q) if (!q.on && T > q.t) { q.on = true; m.foldT = 0; m.foldK = Math.max(q.k, m.foldK * 0.5); if (q.at) { m.lookAt = { ...q.at, a: T + 0.25 + 0.25 * R(), b: T + 1.4 + 1.5 * R() }; } } if (m.q.length) m.q = m.q.filter((q) => !q.on); m.foldT += dt; m.fold = m.foldK * (m.foldT < 0.09 ? smooth(0, 0.09, m.foldT) : Math.pow(0.5, (m.foldT - 0.09) / 0.26));
+      for (const q of m.q) if (!q.on && T > q.t) { q.on = true; m.foldT = 0; m.foldK = Math.max(q.k, m.foldK * 0.5); if (q.at) { m.lookAt = { ...q.at, a: T + 0.25 + 0.25 * R(), b: T + 1.4 + 1.5 * R() }; } } if (m.q.length) m.q = m.q.filter((q) => !q.on); m.foldT += dt; m.fold = m.foldK * (m.foldT < 0.13 ? smooth(0, 0.13, m.foldT) : Math.pow(0.5, (m.foldT - 0.13) / 0.26));
       { const p = m.track?.(); let up = 0; if (p) { const dx = p.x - A[i * 4], dz = p.z - A[i * 4 + 2], e = wrap(Math.atan2(dx, dz) - A[i * 4 + 3] + noise2(T * 0.7 + m.s, 8) * 0.03); m.yv += clamp(clamp(e * 7, -3.2, 3.2) - m.yv, -16 * dt, 16 * dt); A[i * 4 + 3] = wrap(A[i * 4 + 3] + m.yv * dt); m.head = e; up = clamp(Math.atan2(p.y - 1.45, Math.hypot(dx, dz)), -0.5, 0.35); } m.rise += (up - m.rise) * (1 - Math.exp(-dt * 7)); }
       m.look -= dt; if (m.look < 0) { m.look = 0.8 - 2.6 * Math.log(1 - R() * 0.98); m.gy = (R() - 0.5) * 0.6; m.gx = (R() - 0.5) * 0.16; } let gy = m.gy, gx = m.gx; if (m.aim) { gy = gx = 0; } const L = m.lookAt; if (L && T > L.a) { if (T > L.b) m.lookAt = null; else { gy = clamp(wrap(Math.atan2(L.x - A[i * 4], L.z - A[i * 4 + 2]) - A[i * 4 + 3]), -1.1, 1.1); gx = clamp(-(L.y - 1.6) * 0.3, -0.5, 0.35); } } else if (m.head !== undefined) gy = clamp(m.head, -1.1, 1.1);
       spring(m, 'turn', 'turnv', gy, 2.0, 0.75, dt); spring(m, 'nod', 'nodv', gx, 2.0, 0.75, dt); spring(m, 'kick', 'kickv', 0, 6.0, 0.7, dt); spring(m, 'up', 'upv', 0, 4.2, 0.62, dt); spring(m, 'yw', 'ywv', 0, 4.0, 0.6, dt); spring(m, 'heel', 'heelv', 0, 1.1, 0.7, dt); spring(m, 'lean', 'leanv', 0, 1.1, 0.5, dt); m.pitch = -m.heel * 0.25 + m.lean * 0.5;

@@ -6,17 +6,22 @@ import jonah0 from './assets/jonah0.bin';
 import marcus0 from './assets/marcus0.bin';
 import man from './assets/man.bin';
 import woman from './assets/woman.bin';
+import man1 from './assets/man1.bin';
+import man2 from './assets/man2.bin';
+import woman1 from './assets/woman1.bin';
 import soldier from './assets/soldier.bin';
 import soldier1 from './assets/soldier_lod1.bin';
 import zombie from './assets/zombie.bin';
 import zombie1 from './assets/zombie_lod1.bin';
 
 const RAW = { jonah, marcus, jonah0, marcus0, man, woman, irena: woman, woman1: woman, holt: man, man1: man, man2: man, soldier, soldier1, zombie, zombie1 };
+const FACE = { man1, man2, woman1 };   // another face for the same triangles: how far each point of the head moves (tools/game/bake.mjs, reface)
+const open = (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 export async function loadGeometry(name) {
-  const s = new Blob([RAW[name]]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const buf = await new Response(s).arrayBuffer(), dv = new DataView(buf);
+  const buf = await open(RAW[name]), dv = new DataView(buf), other = FACE[name] && new Uint8Array(await open(FACE[name]), 4);
   const n = dv.getUint32(0, true), ni = dv.getUint32(4, true), is = dv.getUint32(8, true), sc = dv.getFloat32(12, true);
   const S = 32, base = 16;
+  if (other) for (let v = 0, o = base; v < n; v++, o += S) for (let a = 0; a < 3; a++) { dv.setInt16(o + a * 2, dv.getInt16(o + a * 2, true) + ((other[a * n + v] | other[(3 + a) * n + v] << 8) << 16 >> 16), true); dv.setInt8(o + 8 + a, dv.getInt8(o + 8 + a) + (other[(6 + a) * n + v] << 24 >> 24)); }
   const pos = new Float32Array(n * 3), ao = new Float32Array(n);
   for (let v = 0, o = base; v < n; v++, o += S) { for (let a = 0; a < 3; a++) pos[v * 3 + a] = dv.getInt16(o + a * 2, true) * sc; ao[v] = dv.getInt16(o + 6, true) / 16384; }
   const g = new THREE.BufferGeometry();

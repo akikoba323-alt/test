@@ -19,7 +19,7 @@ export function bakeClips(clips) {
   const none = new THREE.BufferGeometry(), nm = new THREE.MeshBasicMaterial();
   clips.forEach((c, ci) => {
     const b = new Body(none, nm, c.style, c.seed ?? ci + 1); b.place(0, 0, 0, 0);
-    const go = (dt) => { c.pose(b, b.t, dt); b.pos.addScaledVector(b.vel, dt); b.update(dt); c.after?.(b, b.t); }; for (let i = 0; i < (c.warm ?? 90); i++) go(1 / FPS);
+    const go = (dt) => { c.pose(b, b.t, dt); b.pos.addScaledVector(b.vel, dt); b.update(dt); c.after?.(b, b.t); }; for (let i = 0; i < (c.warm ?? (b.vel.lengthSq() > 0.1 ? 90 : 45)); i++) go(1 / FPS);
     let per = c.secs || FRAMES / FPS; const walks = Math.hypot(b.vel.x, b.vel.z) > 0.3; if (walks) { const P = b.phase; let n = 0, t = 0, last = P; while (n < 2 && t < 8) { go(1 / 60); t += 1 / 60; const d = (b.phase - P + 1) % 1; if ((last - P + 1) % 1 > 0.5 && d < 0.5 && ++n === 2) t -= d / ((b.phase - last + 1) % 1) / 60; last = b.phase; } per = t; } info.push({ per, aim: !!c.aim, go: walks ? { v: Math.hypot(b.vel.x, b.vel.z), per } : null });
     const rec = [], N = FRAMES + 14, sub = Math.max(1, Math.round(per / FRAMES * FPS));
     for (let f = 0; f < N; f++) {

@@ -38,7 +38,7 @@ export class Sfx {
   have(n, i) { const b = this.S[n] ||= []; if (b[i]) return b[i]; const d = this.bank.got[n]?.[i]; if (!d) return null; const a = this.c.createBuffer(d.ch.length, d.ch[0].length, d.rate); d.ch.forEach((o, k) => a.getChannelData(k).set(o)); return b[i] = a; }
   // any of them but the one before
   one(n) { const k = this.bank.got[n]?.length || 0; if (!k) return null; let i = (Math.random() * k) | 0; if (k > 1 && i === this.last[n]) i = (i + 1 + ((Math.random() * (k - 1)) | 0)) % k; this.last[n] = i; return this.have(n, i) || this.have(n, 0); }
-  async build(tick, all = true) { while (this.bank.share(all) < 1) { await tick?.(this.bank.share(all)); await new Promise((r) => setTimeout(r, 50)); } for (const n of ['office', 'drift']) this.rooms(n); }
+  async build(tick, all = true) { this.bank.hurry = true; while (this.bank.share(all) < 1) { await tick?.(this.bank.share(all)); await new Promise((r) => setTimeout(r, 50)); } this.bank.hurry = false; for (const n of ['office', 'drift']) this.rooms(n); }
   rooms(n) { const v = this.room[n], d = this.bank.got[n][0]; if (v.buffer || !d) return; const sr = this.c.sampleRate, k = d.rate / sr, N = Math.floor(d.ch[0].length / k) - 1, b = this.c.createBuffer(2, N, sr); d.ch.forEach((o, q) => { const x = b.getChannelData(q); if (k === 1) x.set(o.subarray(0, N)); else for (let i = 0; i < N; i++) { const p = i * k, j = p | 0; x[i] = (o[j] + (o[j + 1] - o[j]) * (p - j)) * k; } }); v.buffer = b; }
 
   // ---- running, and not running
@@ -82,13 +82,15 @@ export class Sfx {
   press(db, hold, rel, all) { const t = this.c.currentTime; if (t < this.pr.until && db > this.pr.db + 1) return; this.pr = { db, until: t + hold }; for (const q of all ? [this.step1, this.step2, this.step3] : [this.step1]) for (const n of [q.dry, q.wet]) { n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(dB(db), t, 0.008); n.gain.setTargetAtTime(1, t + hold, rel); } }
   // noise shaped by hand, kept for odd jobs
   nz(f0, f1, q, dur, gain, o = {}) { const b = this.have('pink', 0); if (!b || !this.on) return; const c = this.c, t = c.currentTime + (o.delay ?? 0), s = c.createBufferSource(), f = this.flt('bandpass', f0, q), g = this.g(0), B = this.bus.world; s.buffer = b; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * 0.4, t + (o.a ?? 0.005)); g.gain.setTargetAtTime(0, t + (o.a ?? 0.005), dur / 5); s.connect(f); f.connect(g); g.connect(B.dry); s.start(t, Math.random() * 3, dur + 0.1); this.live.push({ s, G: g, end: [g], loud: -40, until: t + dur + 0.2 }); }
-  play(k, gain, p, o = {}) { const n = k?.n; if (!n) return null; const l = lin(gain); if (n === 'song') return this.sing(k.i, l, p, o); if (n === 'snarl') return this.snarl(l, p); if (n === 'bite') return this.die(); if (n === 'slam') return this.put('slam', -21 + l, p, { rate: clamp(0.72, 1.06, (o.rate ?? 0.6) * 1.4), delay: o.delay, wet: -2, vary: 1 }); if (n === 'bolt') return this.put('bolt', -24 + l, p, { wet: -3, delay: o.delay }); if (n === 'lattice') return this.put('lattice', -31 + l, p, { wet: -2, delay: o.delay, rate: U(0.7, 1) }); return this.put(n, -28 + l, p, { delay: o.delay }); }
+  // a sound another part of the game has made for itself: brought to the same loudness as the rest, without a step at either end
+  buf(f, sec) { const c = this.c, n = Math.floor(sec * c.sampleRate), d = f(n), b = c.createBuffer(1, n, c.sampleRate), k = dB(-20 - this.bank.M.weigh([d])), e = Math.min(240, n >> 2); for (let i = 0; i < e; i++) { d[i] *= i / e; d[n - 1 - i] *= i / e; } for (let i = 0; i < n; i++) d[i] *= k; b.getChannelData(0).set(d); return b; }
+  play(k, gain, p, o = {}) { const n = k?.n, l = lin(gain); if (!n) return k?.duration ? this.put(k, -20 + l, p, { delay: o.delay, rate: o.rate, wet: -4 }) : null; if (n === 'song') return this.sing(k.i, l, p, o); if (n === 'snarl') return this.snarl(l, p); if (n === 'bite') return this.die(); if (n === 'slam') return this.put('slam', -21 + l, p, { rate: clamp(0.72, 1.06, (o.rate ?? 0.6) * 1.4), delay: o.delay, wet: -2, vary: 1 }); if (n === 'bolt') return this.put('bolt', -24 + l, p, { wet: -3, delay: o.delay }); if (n === 'lattice') return this.put('lattice', -31 + l, p, { wet: -2, delay: o.delay, rate: U(0.7, 1) }); return this.put(n, -28 + l, p, { delay: o.delay, rate: o.rate ? clamp(0.78, 1.2, o.rate * 1.3) : undefined }); }
 
   // ---- feet
   // how: 'dead' drags them, 'boot' belongs to somebody in armour, 'shoe' to somebody from the office
   step(p, sp, steel, own, wood, how) {
     const run = sp > 2.3, kind = wood ? 'wood' : steel ? 'steel' : run ? 'saltRun' : 'salt', soft = sp < 1.05 ? 9 : 0, l = (own ? -34 : how === 'shoe' ? -33 : how === 'boot' ? -28 : -30) + clamp(-3, 7, (sp - 1.55) * 4.2) - soft, o = { to: own ? 'foley' : 'world', wet: own ? -5 : -2 };
-    if (how === 'dead') { this.put('drag', l + 3, p, { ...o, rate: U(0.85, 1.05) }); if (run) this.put('saltRun', l - 2, p, { ...o, rate: U(0.82, 0.95) }); return; }
+    if (how === 'dead') { if (wood) { this.put('wood', l - 1, p, { ...o, rate: U(0.78, 0.88) }); this.put('scuff', l, p, { ...o, delay: 0.06, rate: U(0.95, 1.15) }); return; } this.put('drag', l + 3, p, { ...o, rate: U(0.85, 1.05) }); if (run) this.put('saltRun', l - 2, p, { ...o, rate: U(0.82, 0.95) }); return; }
     this.put(kind, l, p, { ...o, rate: how === 'boot' ? U(0.82, 0.92) : how === 'shoe' ? U(1.02, 1.14) : undefined }); if (how === 'boot') this.put('gear', l - 7, p, { ...o, delay: U(0.02, 0.08) });
   }
   swish(p, sp, own, suit) { this.put(suit ? 'suit' : 'cloth', (own ? -45 : -42) + clamp(-3, 9, (sp - 1.5) * 5) - (suit ? 0 : 5), p, { to: own ? 'foley' : 'world', wet: -12, rate: U(0.9, 1.15) + (sp > 2.3 ? 0.15 : 0) }); }
@@ -98,7 +100,11 @@ export class Sfx {
 
   // ---- guns. The blast is short; the tunnel makes the rest of it, and then the ears close
   deafen(to, hold) { const t = this.c.currentTime, f = this.ears.frequency; f.cancelScheduledValues(t); f.setTargetAtTime(to, t + 0.05, 0.05); f.setTargetAtTime(3200, t + hold, 0.9); f.setTargetAtTime(20000, t + hold + 1.9, 0.9); }
-  gun(p) { this.press(-26, 0.75, 1.1, true); this.put('round', -15, p, { to: 'big', vary: 0.5, wet: 15, plain: true, ear3d: false }); this.deafen(850, 0.9); this.put('brass', -36, p, { delay: U(0.38, 0.55), to: 'big', wet: -3 }); this.ring5k(0.9); }
+  gun(p) {
+    const t = this.c.currentTime, more = t - (this.shot ?? -9) < 0.45; this.shot = t; this.press(-26, more ? 0.4 : 0.75, 1.1, true); this.put('round', more ? -18 : -15, p, { to: 'big', vary: more ? 1.2 : 0.5, wet: more ? 11 : 15, plain: true, ear3d: false, rate: more ? U(0.96, 1.05) : undefined }); if (!more) { this.deafen(850, 0.9); this.ring5k(0.9); }
+    // emptied in one go: most of it goes into the rock
+    if (more && Math.random() < 0.7) this.put('spall', -22, { x: p.x + U(-1.5, 0.5), y: U(0.6, 2), z: p.z - U(0.8, 2.4) }, { to: 'big', delay: 0.01, wet: -3 }); if (!more || Math.random() < 0.5) this.put('brass', -36, p, { delay: U(0.38, 0.55), to: 'big', wet: -3 });
+  }
   ring5k(k) { const c = this.c, t = c.currentTime; if (t < (this.rung ?? 0) || !this.on) return; this.rung = t + 3; for (const [f, a] of [[5150, 0.006], [5193, 0.004]]) { const o = c.createOscillator(), g = this.g(0, this.sum); o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * k, t + 0.25); g.gain.setTargetAtTime(0, t + 0.3, 1.9); o.connect(g); o.start(t); o.stop(t + 11); this.live.push({ s: o, G: g, end: [g], loud: 0, until: t + 11.2 }); } }
   // what it hits, as well as what it says
   heavy(p) { const big = this.tripod; this.press(-24, 0.30, 0.8, true); this.put(big ? 'roundBig' : 'round', big ? -12 : -15, p, { to: 'big', vary: 1, wet: big ? 3 : 5, plain: true, ear3d: false, rate: U(0.95, 1.05) }); const q = { x: p.x + U(-1.4, 1.4), y: U(0.5, 2.2), z: p.z + (big ? (this.L.z > p.z ? 1 : -1) * U(2.5, 6) : U(-2.4, -1)) }; this.put('spall', -21, q, { to: 'big', delay: 0.012, wet: -3 }); if (Math.random() < 0.55) this.put('brass', -39, p, { to: 'big', delay: U(0.3, 0.6), wet: -3 }); if (big && (this.belt = (this.belt || 0) + 1) % 6 === 1) this.deafen(2600, 0.5); }
@@ -115,9 +121,9 @@ export class Sfx {
   // which door it is, and when its leaf stops, only the scene knows: around.js answers in the same frame
   door() { this.doorAsk = this.c.currentTime; }
   // n blows from inside (k about 1: one of them, with one hand; 3: all of them at once)
-  knock(p, n = 3, k = 1, gap = 0.42) { const hard = k > 1.35, mine = p.z < 0 && p.z > -40, deep = (p.y ?? 0) < -5 ? 7 : 0, inner = this.ear > 0.3 && !hard; let t = 0; if (k > 1.8) this.press(-18, 0.55, 0.8, true); for (let i = 0; i < n; i++) { this.put(mine ? 'rap' : hard || deep ? 'bangH' : 'bangS', (mine ? -27 : inner ? -25 : -22) + deep + lin(k) * 1.25, p, { delay: t, wet: inner ? -12 : -1, rate: U(0.9, 1.1), to: inner ? 'inner' : k > 2.5 ? 'big' : 'world', lp: inner ? 2600 : undefined, vary: 2, ear3d: !inner }); if (hard && Math.random() < 0.5) this.put('crumbs', -40, p, { delay: t + 0.08 }); t += gap * U(0.55, 1.5); } }
-  gate(p) { const t0 = this.gated; this.gated = this.c.currentTime; if (t0 !== undefined && this.gated - t0 < 0.3) return; for (let i = 1; i < 15; i++) this.put('lattice', -31 - i * 0.35, p, { delay: -Math.log(1 - i / 15.2) / 3.2 * U(0.94, 1.06), rate: U(0.8, 1.25) - i * 0.01 }); this.put('bolt', -27, p, { wet: -3 }); this.put('bangS', -27, p, { delay: 0.86, rate: 1.15, wet: -2 }); }
-  cage(on) { if (on) { this.put('relay', -33, null, {}); this.put('slam', -23, null, { rate: 0.92, wet: -3, delay: 0.12 }); } else this.put('bolt', -29, null, { wet: -3 }); this.riding = on; }
+  knock(p, n = 3, k = 1, gap = 0.42) { const hard = k > 1.35, deep = (p.y ?? 0) > -5 ? 0 : Math.abs(p.y - this.L.y) > 5 ? 20 : 3, mine = p.z < 0 && p.z > -40 && deep < 9, inner = this.ear > 0.3 && !hard; let t = 0; if (k > 1.8) this.press(-18, 0.55, 0.8, true); else if (deep > 9) this.press(-7, 0.5, 0.7, true); for (let i = 0; i < n; i++) { this.put(mine ? 'rap' : hard || deep ? 'bangH' : 'bangS', (mine ? -27 : inner ? -25 : -22) + deep + lin(k) * 1.25, p, { delay: t, wet: inner ? -12 : -1, rate: U(0.9, 1.1), to: inner ? 'inner' : k > 2.5 ? 'big' : 'world', lp: inner ? 2600 : undefined, vary: 2, ear3d: !inner }); if (hard && Math.random() < 0.5) this.put('crumbs', -40, p, { delay: t + 0.08 }); t += gap * U(0.55, 1.5); } }
+  gate(p) { const t0 = this.gated; this.gated = this.c.currentTime; if (t0 !== undefined && this.gated - t0 < 0.3) return; for (let i = 1; i < 15; i++) this.put('lattice', -33 - i * 0.35, p, { delay: -Math.log(1 - i / 15.2) / 3.2 * U(0.94, 1.06), rate: U(0.8, 1.25) - i * 0.01 }); this.put('bolt', -28, p, { wet: -3 }); this.put('bangS', -30, p, { delay: 0.86, rate: 1.15, wet: -2 }); }
+  cage(on) { if (on) { this.put('relay', -33, null, {}); this.put('slam', -26, null, { rate: 0.92, wet: -3, delay: 0.12 }); } else this.put('bolt', -29, null, { wet: -3 }); this.riding = on; }
   hinge(p) { this.put('squeak', -36, p, {}); this.put('relay', -35, p, {}); }
   click(p, k = 1) { this.put('relay', -33 + lin(k), p, { wet: -10 }); }
   ratchet(p) { this.put('jack', -28, p, {}); this.put('jack', -33, p, { delay: U(0.5, 0.9), rate: 1.1 }); }
@@ -128,7 +134,7 @@ export class Sfx {
   tearing(p) { this.press(-30, 0.9, 0.9, true); this.put('tear', -8, p, { to: 'big', wet: -1, vary: 0, rate: 1, plain: true }); this.torn = this.c.currentTime; }
 
   // ---- the ground, and what stands on it
-  thud() { this.press(-24, 1.5, 1.6, true); this.put('deep', -13, null, { to: 'big', wet: -6, vary: 0, rate: 1, plain: true }); const L = this.L; for (const [x, z, t] of [[-2, -1.5, 0], [1.8, 1, 0.07], [-1, 3, 0.15]]) this.put('answer', -23, { x: L.x + x, y: 1.5, z: L.z + z }, { to: 'big', delay: 0.03 + t, rate: U(0.9, 1.1), wet: -4 }); this.put('crumbs', -36, { x: L.x + 0.6, y: 2.6, z: L.z - 1.4 }, { to: 'big', delay: 1.3 }); this.put('crumbs', -40, { x: L.x - 1, y: 2.6, z: L.z + 0.8 }, { to: 'big', delay: 2.1 }); }
+  thud() { this.press(-24, 1.5, 1.6, true); this.put('deep', -15.5, null, { to: 'big', wet: -6, vary: 0, rate: 1, plain: true }); const L = this.L; for (const [x, z, t] of [[-2, -1.5, 0], [1.8, 1, 0.07], [-1, 3, 0.15]]) this.put('answer', -23, { x: L.x + x, y: 1.5, z: L.z + z }, { to: 'big', delay: 0.03 + t, rate: U(0.9, 1.1), wet: -4 }); this.put('crumbs', -36, { x: L.x + 0.6, y: 2.6, z: L.z - 1.4 }, { to: 'big', delay: 1.3 }); this.put('crumbs', -40, { x: L.x - 1, y: 2.6, z: L.z + 0.8 }, { to: 'big', delay: 2.1 }); }
   creak(p, k = 1) { const L = this.L, q = p || { x: L.x + 1.2, y: 2.9, z: L.z + 1.6 }; if (k > 1.6) { this.press(-16, 0.9, 1.1); this.put('giveway', -10, q, { to: 'big', wet: 0, vary: 0, plain: true }); return; } this.put('creak', -31 + lin(k) * 0.9, q, { wet: -3, rate: U(0.85, 1.1), vary: 1.5 }); if (k >= 0.9) this.put('crumbs', -38, q, { delay: U(0.9, 1.6) }); }
   sting(k = 1) { this.put('blow', -14 + lin(k), null, { to: 'big', wet: -9, vary: 0, plain: true }); }
   klaxon(n = 1) { const L = this.L; this.horned = this.c.currentTime + n * 1.1; for (let i = 0; i < n; i++) for (const [z, d] of [[9, 0], [-11, 0.012]]) this.put('horn', -18, { x: L.x + 1.4, y: 2.7, z: L.z + z }, { delay: i * 1.1 + d, wet: 2, rate: 1, vary: 0, plain: true, ear3d: false }); }
@@ -138,6 +144,8 @@ export class Sfx {
   // sec given: a line of writing that long. Without: one stroke
   pen(sec, p) { if (!sec) { this.put('pen', -41, p || null, { wet: -12 }); return; } for (let t = 0; t < sec; t += U(0.09, 0.26) + (Math.random() < 0.15 ? 0.22 : 0)) this.put('pen', -40, p || null, { delay: t, wet: -12, rate: U(0.85, 1.2), vary: 3 }); }
   thing(p, k = 1) { const n = this.what?.(p) || 'shoe'; this.put(n, (n === 'keys' ? -33 : n === 'glasses' ? -36 : n === 'paper' ? -34 : -32) + lin(k), p, { wet: -7 }); }
+  // v metres a second: a box of papers pulled over the boards. It is the only thing that says where the one who pulls it is
+  haul(p, v) { const now = this.c.currentTime; if (v < 0.06 || now < (this.hauled ?? 0)) return; const e = this.put('haul', -22 + clamp(-7, 3, 16 * Math.log10(v / 0.5)), p, { wet: -1, rate: U(0.86, 1.1), vary: 2, ear3d: true }); this.hauled = now + (e ? e.s.buffer.duration * U(0.50, 0.72) : 0.3); }
   board(p, k = 1) { this.put('lid', -28 + lin(k), p, { wet: -6 }); this.put('cloth', -40 + lin(k), p, { wet: -10 }); }
   zip() { this.put('zip', -31, null, { wet: -12 }); this.put('suit', -35, null, { wet: -12, delay: 0.2 }); }
   cloth(k = 1) { this.put('cloth', -35 + lin(k), null, { wet: -12 }); }
@@ -150,15 +158,15 @@ export class Sfx {
   tap(k = 1, delay = 0) { this.put('earpiece', -34 + lin(k), null, { delay, wet: -24, vary: 1.5, rate: U(0.96, 1.04), pan: 0.2 }); }
   // the open line itself
   line(on) { this.lineOn = on; }
-  // for so long, nothing but what was asked for
-  lull(sec) { this.lulled = sec; }
+  // for so long, nothing but what was asked for. What is still ringing is let go as well, and the first half is as near to silence as it gets
+  lull(sec) { this.lulled = sec; const t = this.c.currentTime, a = this.sum.gain; a.cancelScheduledValues(t); a.setTargetAtTime(dB(-34), t + 0.03, 0.07); a.setTargetAtTime(dB(-1.5), t + sec / 2 - 0.01, 0.004); }
 
   // ---- every frame. s: { L, zone 0 office .. 1 drift, ear 0..1, tense 0..1 }
   update(dt, s) {
     if (!this.on) return; const c = this.c, t = c.currentTime; if (s.L) this.L = s.L; this.purge(t); for (const n of ['office', 'drift']) if (!this.room[n].buffer) this.rooms(n);
     const to = (k, a, v, tau, tol) => { const m = this.was ||= {}; if (m[k] !== undefined && Math.abs(m[k] - v) < tol) return; m[k] = v; a.setTargetAtTime(v, t, tau); };
     const z = s.zone ?? 0; to('zo', this.into.office.gain, Math.cos(z * Math.PI / 2) * 0.64, 0.25, 0.01); to('zd', this.into.drift.gain, Math.sin(z * Math.PI / 2) * 0.88, 0.25, 0.01);
-    const q = s.tense ?? 1; to('lift', this.lift.gain, dB(3.5 * (1 - q)), 1.6, 0.01); to('top', this.top.gain, dB(-5 * (1 - q)), 1.6, 0.01);
+    const q = s.tense ?? 1; to('lift', this.lift.gain, dB(7 * (1 - q)), 1.6, 0.01); to('top', this.top.gain, dB(-5 * (1 - q)), 1.6, 0.01);
     const e = this.ear = s.ear ?? 0; to('muf', this.muf.frequency, 20000 * (900 / 20000) ** e, 0.06, 20); to('mufG', this.mufG.gain, dB(-13 * e), 0.06, 0.004);
     this.hum('brown', { to: 'inner', lp: 320, wet: -60 })?.set(e > 0.02 ? -50 + 8 * Math.log10(e) : -99, null); this.hum('pink', { to: 'foley', bp: 1700, q: 0.9, wet: -60 })?.set(this.lineOn ? -47 : -99, null, { tau: 0.03 });
   }

@@ -10,7 +10,7 @@ import { lampU } from './render/lamps.js';
 import { skinMaterial, TABLES } from './render/skin.js';
 import { Stage } from './world/stage.js';
 import { Geo, MAT } from './world/geo.js';
-import { cx, CELLS } from './mine/drift.js';
+import { cx } from './mine/drift.js';
 import { loadGeometry } from './assets.js';
 import { loadCloth } from './render/fold.js';
 import { addHair, layers } from './render/hair.js';
@@ -23,12 +23,13 @@ import { Story } from './play/story.js';
 import { Attack, clinch, Duct } from './play/attack.js';
 import { Person, face } from './play/people.js';
 import { DUCT_UP, ductUp } from './mine/upper.js';
-import { UP } from './mine/line.js';
+import { UP, AIR } from './mine/line.js';
 import { Fx } from './play/fx.js';
 import { Sfx } from './play/sfx.js';
 import { Bank } from './play/sound/bank.js';
 import { Around } from './play/sound/around.js';
 import { Ui } from './play/ui.js';
+import { PadMenu } from './play/padmenu.js';
 import { damp, smooth } from './actor/ik.js';
 
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -37,7 +38,7 @@ const NONE = { x: 0, y: 0, yaw: 0, pitch: 0, run: false, focus: false, crouch: f
 
 class Game {
   constructor(canvas) {
-    this.canvas = canvas; this.opt = { sens: 1, invert: false, shake: 1, hold: false }; this.inp = NONE;
+    this.canvas = canvas; this.opt = { sens: 1, invert: false, shake: 1, hold: false, dist: 0, wide: 0, assist: 'auto', dash: false, dot: false }; this.inp = NONE;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: __DEV__ });
     r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.07, 120); this.input = new Input(canvas, this.opt); this.ui = new Ui(this); this.time = 0; this.scale = 1; this.lamp = { p: V(), d: V(0, 0, 1), on: 0 }; this.state = 'load';
@@ -51,8 +52,8 @@ class Game {
     this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; lampU.uKN.value = q.taps ?? 9; await tick('岩の表面を貼っています', 0.05); const noise = this.noise = noiseVolume(); buildSurfaces(this.r, q.tex); await loadLight(); await tick('岩の表面を貼っています', 0.14); await loadScans(q.tex); await loadCloth();
     this.stage = new Stage(); await this.stage.init(this.r, sc, noise, q, tick); const lv = this.stage.lv; await tick('人を配置しています', 0.72);
     const [gj, gm] = await Promise.all(['jonah', 'marcus'].map(loadGeometry)), S = (t, o) => skinMaterial(t, noise, o); this.ground = new Ground(lv, this.stage.up); this.ground.measure(lv.root);
-    this.hero = new Hero(gj, S(TABLES.jonah, { live: 1, seed: 1 }), this.ground); this.mate = new Mate(gm, S(TABLES.marcus, { live: 1, seed: 2 }), this.ground); for (const b of [this.hero, this.mate]) sc.add(b.b.group); const [j0, m0, gw, gn] = await Promise.all(['jonah0', 'marcus0', 'woman', 'man'].map(loadGeometry)), dress = (w, g0, name, seed) => { const a = w.b.mesh, m = new THREE.SkinnedMesh(g0, S(TABLES[name], { live: 1, seed })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; w.b.group.add(m); m.bind(w.b.skeleton, new THREE.Matrix4()); w.outfit([m, a]); return m.material.userData.u.uCut.value; }; this.uCut = this.mate.b.mesh.material.userData.u.uCut.value; dress(this.hero, j0, 'jonah0', 1); this.uCut0 = dress(this.mate, m0, 'marcus0', 2);
-    this.people = {}; for (const [n, geo, seed, st] of [['irena', gw, 5, { armOut: 5, toeOut: 5 }], ['woman1', gw, 6, { armOut: 5, toeOut: 5 }], ['man1', gn, 7, {}], ['man2', gn, 8, {}], ['holt', gn, 9, { sway: 0.7 }]]) { const p = this.people[n] = new Person(geo, S(TABLES[n], { live: 1, seed }), st, seed); sc.add(p.b.group); }
+    this.hero = new Hero(gj, S(TABLES.jonah, { live: 1, seed: 1 }), this.ground); this.mate = new Mate(gm, S(TABLES.marcus, { live: 1, seed: 2 }), this.ground); for (const b of [this.hero, this.mate]) sc.add(b.b.group); const [j0, m0, gw, gh, g1, g2, g3] = await Promise.all(['jonah0', 'marcus0', 'irena', 'holt', 'man1', 'man2', 'woman1'].map(loadGeometry)), dress = (w, g0, name, seed) => { const a = w.b.mesh, m = new THREE.SkinnedMesh(g0, S(TABLES[name], { live: 1, seed })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; w.b.group.add(m); m.bind(w.b.skeleton, new THREE.Matrix4()); w.outfit([m, a]); return m.material.userData.u.uCut.value; }; this.uCut = this.mate.b.mesh.material.userData.u.uCut.value; dress(this.hero, j0, 'jonah0', 1); this.uCut0 = dress(this.mate, m0, 'marcus0', 2);
+    this.people = {}; for (const [n, geo, seed, st] of [['irena', gw, 5, { armOut: 5, toeOut: 5 }], ['woman1', g3, 6, { armOut: 5, toeOut: 5 }], ['man1', g1, 7, {}], ['man2', g2, 8, {}], ['holt', gh, 9, { sway: 0.7 }]]) { const p = this.people[n] = new Person(geo, S(TABLES[n], { live: 1, seed }), st, seed); sc.add(p.b.group); }
     this.hairs = []; { const H = (m, n, seed) => { const h = addHair(m, n, TABLES[n].who, seed); if (h) { h.userData.at = m; this.hairs.push(h); } }; H(this.hero.fits[0], 'jonah0', 1); H(this.hero.fits[1], 'jonah', 1); H(this.mate.fits[0], 'marcus0', 2); H(this.mate.fits[1], 'marcus', 2); for (const n in this.people) H(this.people[n].b.mesh, n, this.people[n].b.seed); }
     this.stage.keys.actors = [...this.hero.fits, ...this.mate.fits, ...Object.values(this.people).map((p) => p.b.mesh)]; this.pen = this.stage.up.pen; { const tail = new THREE.Vector3(-0.46, 0.86, 0.215).normalize(); this.pen.position.set(0.057, -0.0779, 0.0331).addScaledVector(tail, -0.030); this.pen.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tail); } this.hero.b.b.handR.add(this.pen); this.bulb = this.stage.keys.carry(this.stage.cage.root, { at: [0.3, 2.23, -0.3], c: [4.4, 3.7, 2.55], range: 3.9, cos: -0.25 }); this.ductUp = new Duct(sc, lv.mat, { z0: DUCT_UP[0], z1: DUCT_UP[1], y: ductUp, r: 0.245, seam: (z) => Math.abs(((-z - 1.5 + 1.2) % 2.4) - 1.2) }); const gz = await loadGeometry('zombie');
     { // the board he writes on
@@ -61,7 +62,7 @@ class Game {
     { // dim surroundings for highlights on helmets, glass and wet things
       const s = new THREE.Scene(), box = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.05, 0.047, 0.042), side: THREE.BackSide })); s.add(box); for (const [x, y, z, w, h, c] of [[0, 1.5, 0, 0.3, 1.3, [5, 5.4, 5]], [0, 1.5, 6, 0.3, 1.3, [5, 5.4, 5]], [0, 1.5, -6, 0.3, 1.3, [5, 5.4, 5]], [2.6, 0.4, 3, 0.3, 0.4, [6, 4, 2]]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) })); m.position.set(x, y, z); s.add(m); } const p = new THREE.PMREMGenerator(this.r); sc.environment = p.fromScene(s, 0.02).texture; sc.environmentIntensity = 0.32; }
     this.fx = new Fx(sc, () => 0); this.post = new Post(this.r, q); this.cam = new ShoulderCam(this.camera, this.ground, this.opt); this.attack = new Attack(this, gz, (seed) => S(TABLES.zombie, { dead: seed })); this.story = new Story(this); this.resize();
-    await tick('灯りをつけています', 0.86); const c = this.camera; for (const z of [17, 42, 1, -34, -12]) { c.position.set(cx(z), 1.6, z); c.lookAt(cx(z + 4 * Math.sign(z)), 1.3, z + 4 * Math.sign(z)); c.updateMatrixWorld(true); this.stage.update(0.016, c); this.stage.dead.cull(c, true); this.stage.troops.cull(c, true); this.stage.shadows(c); try { await this.r.compileAsync(sc, c); } catch { /* compiled on demand */ } if (z > 1) await tick('灯りをつけています', 0.95); }
+    await tick('灯りをつけています', 0.86); const c = this.camera; for (const z of [17, 42, 1, -34, -87.5, -12]) { c.position.set(cx(z), 1.6, z); c.lookAt(cx(z + 4 * Math.sign(z)), 1.3, z + 4 * Math.sign(z)); c.updateMatrixWorld(true); this.stage.update(0.016, c); this.stage.dead.cull(c, true); this.stage.troops.cull(c, true); this.stage.shadows(c); try { await this.r.compileAsync(sc, c); } catch { /* compiled on demand */ } if (z > 1) await tick('灯りをつけています', 0.95); }
     this.draw(); this.titleView(); await tick('準備ができました', 1);
   }
   titleView() { this.state = 'title'; this.story.black = this.story.fade = 0; const h = this.hero.b, m = this.mate.b; h.group.visible = m.group.visible = false; for (const p of Object.values(this.people)) p.b.group.visible = false; for (const i of Object.values(this.stage.up.items)) i.visible = true; this.stage.up.box.visible = true; this.stage.up.box.position.set(cx(-5) + 0.28, 0.931, -5.10); this.pen.visible = false; }
@@ -93,11 +94,11 @@ class Game {
   things() { if (this.tgs) return this.tgs; const U = this.stage.up, L = this.tgs = []; for (const o of [this.clip, this.pen, U.handset, U.box, U.fallen, ...this.stage.cage.gate, ...Object.values(U.doors).map((d) => d.o), ...Object.values(U.items)]) o.traverse((m) => { if (m.isMesh && !m.material.transparent) L.push(m); }); return L; }
 
   step(dt, inp) {
-    const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }
+    const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; mate.lens = cam.sideS; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }
     story.update(dt); const C = story.clinch; if (C) { clinch(hero, C.z, Math.max(0, Math.min(1, C.k)), C.t, dt, this.ground); hero.b.effort = damp(hero.b.effort, 1, 1.4, dt); } else hero.update(dt, story.noRun ? { ...inp, run: false } : inp, cam, this.around(hero), { slow: story.slow }); mate.update(dt, hero, [hero]); this.attack.update(dt, hero, C?.z); const above = hero.pos.z < 0 || this.camera.position.z < 0; if (above) { for (const p of Object.values(this.people)) if (p.b.group.visible) p.update(dt, hero); this.ductUp.update(dt); } this.ductUp.mesh.visible = above; face(hero.b, hero.b.mesh.material.userData.u, dt, { talk: hero.talk, ...(hero.b.faceO || {}) }); face(mate.b, mate.b.mesh.material.userData.u, dt, { talk: mate.talk });
     const sp = Math.hypot(hero.b.vel.x, hero.b.vel.z), z = hero.pos.z; stage.sounds.push(sp < 0.2 ? { x: hero.pos.x, z, r: 1.6, k: 0.3 } : { x: hero.pos.x, z, r: hero.crouch ? 3.5 : 5 + sp * 2, k: hero.crouch ? 0.35 : 0.5 + sp * 0.14 }); if (mate.talk > 0) stage.sounds.push({ x: mate.pos.x, z: mate.pos.z, r: 7, k: 0.7 });
-    const mode = story.mode || ((z > 0 && z < 2.9) || z < UP + 2.9 ? 'cage' : z < 0 ? (inp.focus && !hero.locked ? 'focus' : z < -49.5 ? 'walk' : 'indoor') : hero.sq > 0.4 ? 'squeeze' : hero.crouch ? 'crouch' : inp.focus && !hero.locked ? 'focus' : hero.running && sp > 2 ? 'run' : 'walk');
-    this.ground.me = hero.pos; cam.update(dt, hero.b, mode, story.shot && cam.stage > 0.6 ? { ...inp, yaw: inp.yaw * 0.15, pitch: inp.pitch * 0.15 } : inp, { release: 1.7, folk: this.folk(), shot: story.shot, lookAt: story.lookAt, lookK: 0.9, follow: Math.max(story.follow, this.input.device === 'kb' ? 0 : 1) }); hero.b.mesh.visible = this.camera.position.distanceTo(hero.b.boneWorld('neck', _a)) > 0.22;
+    const mode = story.mode || ((z > 0 && z < 2.9) || (z < UP + 2.9 && z > AIR) ? 'cage' : z < 0 ? (inp.focus && !hero.locked ? 'focus' : z < -49.5 && z > AIR ? 'walk' : 'indoor') : hero.sq > 0.4 ? 'squeeze' : hero.crouch ? 'crouch' : inp.focus && !hero.locked ? 'focus' : hero.running && sp > 2 ? 'run' : 'walk');
+    this.ground.me = hero.pos; cam.update(dt, hero.b, mode, story.shot && cam.stage > 0.6 ? { ...inp, yaw: inp.yaw * 0.15, pitch: inp.pitch * 0.15 } : inp, { release: 1.7, folk: this.folk(), shot: story.shot, lookAt: story.lookAt, lookK: 0.9, follow: Math.max(story.follow, this.opt.assist === 'on' || (this.opt.assist !== 'off' && this.input.device === 'touch') ? 1 : 0) }); hero.b.mesh.visible = true; this.gone = damp(this.gone ?? 0, cam.stage > 0.35 && story.shot ? 0 : 1 - smooth(0.34, 0.56, this.camera.position.distanceTo(hero.b.boneWorld('neck', _a))), 14, dt); for (const q of hero.fits) { q.material.userData.u.uGone.value = this.gone; if (q.userData.hair) q.userData.hair.userData.u.uGone.value = this.gone; } { const x = this.stage.up.box, far = this.gone > 0.5 && x.position.distanceTo(hero.pos) < 1.6; if (far !== !!this.boxOff) { this.boxOff = far; x.traverse((o) => o.layers.set(far ? 1 : 0)); } }   // he dissolves when the lens comes too close, and what he carries with him; his shadow stays
     stage.update(dt, this.camera); lampU.uNear.value = cam.stage > 0.35 && story.shot ? 0 : 1; this.fx.update(dt, this.camera, this.h, this.lamp, []); this.grains(dt); this.ui.update(dt); this.lights(dt);
     // a fault in the sound must never stop the picture
     if (S && !this.deaf) { try { if (this.hears?.S !== S) this.hears = new Around(this, S); this.hears.update(dt); } catch (e) { console.error(e); this.deaf = true; } }
@@ -127,8 +128,8 @@ const _a = V(), _b = V();
 async function boot() {
   const qs = new URLSearchParams(location.search), canvas = $('view');
   if (__DEV__) { for (const n of ['preview', 'gait', 'drift']) if (qs.has(n)) { document.querySelector('#menu').hidden = true; const m = await (n === 'preview' ? import('./dev/preview.js') : n === 'gait' ? import('./dev/gait.js') : import('./dev/drift.js')); return m[n](canvas, qs); } }
-  const bank = new Bank(), g = new Game(canvas), go = $('go'), O = { oq: 'auto', ov: matchMedia('(pointer: coarse)').matches ? '0.85' : '0.7', os: '1', ok: matchMedia('(prefers-reduced-motion: reduce)').matches ? '0.3' : '1', oi: '', oh: '' };
-  const read = () => { g.opt.sens = +$('os').value; g.opt.shake = +$('ok').value; g.opt.invert = $('oi').checked; g.opt.hold = $('oh').checked; g.opt.volume = +$('ov').value; g.sfx?.volume(g.opt.volume); for (const k in O) store.set(k, $(k).type === 'checkbox' ? ($(k).checked ? '1' : '') : $(k).value); };
+  const bank = new Bank(), g = new Game(canvas), go = $('go'), O = { oq: 'auto', ov: matchMedia('(pointer: coarse)').matches ? '0.85' : '0.7', os: '1', ok: matchMedia('(prefers-reduced-motion: reduce)').matches ? '0.3' : '1', oi: '', oh: '', od: '0', ow: '0', oa: 'auto', ot: '', oc: '' };
+  const read = () => { g.opt.sens = +$('os').value; g.opt.shake = +$('ok').value; g.opt.invert = $('oi').checked; g.opt.hold = $('oh').checked; g.opt.dist = +$('od').value; g.opt.wide = +$('ow').value; g.opt.assist = $('oa').value; g.opt.dash = $('ot').checked; g.opt.dot = $('oc').checked; g.opt.volume = +$('ov').value; g.sfx?.volume(g.opt.volume); for (const k in O) store.set(k, $(k).type === 'checkbox' ? ($(k).checked ? '1' : '') : $(k).value); };
   for (const k in O) { const v = store.get(k) ?? O[k]; if ($(k).type === 'checkbox') $(k).checked = !!v; else $(k).value = v; $(k).addEventListener('input', read); } read(); g.input.bindTouch($('hud')); if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); g.input.device = 'touch'; }
   const tick = async (m, f) => { go.textContent = `${m}　${Math.round(f * 100)}%`; await new Promise((r) => setTimeout(r, 0)); };
   await g.init(qs.get('q') || $('oq').value, tick); go.textContent = 'はじめる'; go.disabled = false; const cont = $('cont'), cp = store.get('cp'), PARTS = ['racks', 'check', 'suits', 'ride', 'lower', 'fall', 'run']; let from = 'start'; if (PARTS.includes(cp)) { cont.hidden = false; go.textContent = '最初から'; cont.onclick = () => { from = cp; go.onclick(); }; } $('oq').addEventListener('change', () => { const n = g.pickQuality($('oq').value); g.auto = $('oq').value === 'auto'; const c = QUALITY[n]; Object.assign(g.q, { ...c, crowdGap: g.q.crowdGap }); g.qn = n; g.scale = 1; g.post.setQuality(g.q); g.resize(); });
@@ -137,6 +138,13 @@ async function boot() {
   let last = performance.now(), slowN = 0, fastN = 0, busy = false;
   const pause = () => { if (g.state !== 'play') return; g.state = 'pause'; document.body.classList.remove('playing'); g.input.on = false; g.input.unlock(); g.sfx?.pause(); $('lead').textContent = '一時停止中'; go.textContent = '再開'; $('menu').classList.remove('off'); };
   g.input.onUnlock = pause; $('tpause').onclick = pause; document.addEventListener('visibilitychange', () => { if (!document.hidden) return; pause(); g.sfx?.pause(); }); for (const n of ['pointerdown', 'touchend', 'keydown']) addEventListener(n, () => { if (g.state === 'play') g.sfx?.wake(); }, true); addEventListener('keydown', (e) => { if (e.code === 'Escape') pause(); });
+  // another window in front, or the address bar: nothing goes on behind his back
+  addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) pause(); }, 60));
+  // the mouse is asked for inside the click itself, not after the sound has been made: a click is only good for a few seconds
+  const grab = (e) => { const I = g.input, k = e.pointerType; if (k === 'mouse') I.device = 'kb'; else if (k === 'touch') I.device = 'touch'; if (k) document.body.classList.remove('pad'); if (I.device === 'touch') wide(); else if (I.device !== 'pad') I.lock(); }; go.addEventListener('click', grab); cont.addEventListener('click', grab); g.input.onLock = () => { if (g.state !== 'play' && !busy) g.input.unlock(); };
+  // a telephone held upright: full screen and lying down where the browser lets us, and the page asks for it where not
+  const wide = async () => { if (innerHeight <= innerWidth) return; try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* asked for in words */ } };
+  const padMenu = new PadMenu(g.input, $('menu'), (e) => { const u = navigator.userActivation; if (u && !u.hasBeenActive && !g.sfx) { $('lead').textContent = 'キーボードかマウスを一度押すと始められます'; return; } e.click(); });
   const hold = (v) => () => { g.input.touchHold = v; }; $('tact').addEventListener('pointerdown', hold(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('tact').addEventListener(n, hold(false));
   go.onclick = async () => {
     if (busy) return; busy = true; go.disabled = true; const word = go.textContent;
@@ -144,7 +152,8 @@ async function boot() {
     try { if (!g.sfx) { g.sfx = new Sfx(null, bank); g.sfx.onlost = pause; } g.sfx.volume(g.opt.volume); const up = g.sfx.resume(), all = g.state === 'title' && from !== 'start'; await g.sfx.build((k) => { go.textContent = `音を用意しています　${Math.round(k * 100)}%`; }, all); await up; g.sfx.start(); } catch (e) { console.warn(e); g.sfx = null; } finally { busy = false; go.disabled = false; go.textContent = word; }
     if (g.state === 'end' || g.state === 'title') { g.play(from); from = 'start'; } cont.hidden = true; $('menu').classList.add('off'); $('view').focus?.(); g.state = 'play'; document.body.classList.add('playing'); g.input.on = true; if (g.input.device !== 'touch') g.input.lock(); last = performance.now(); };
   let tt = 0; const loop = (now) => {
-    requestAnimationFrame(loop); const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
+    requestAnimationFrame(loop); if (g.state === 'play') padMenu.open = false; else { if (!padMenu.open) { padMenu.open = true; padMenu.settle(); } padMenu.step(now, go); }
+    const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
     if (g.state === 'play') { const inp = g.input.read(dt); if (inp.pause) pause(); const n = Math.max(1, Math.ceil(dt / 0.024)); for (let i = 0; i < n; i++) g.step(dt / n, i ? { ...inp, yaw: 0, pitch: 0, act: false, light: false, crouch: false, swap: false } : inp); } else if (g.state === 'title') { tt += dt; lampU.uTime.value += dt; const c = g.camera; c.position.set(cx(-4) + 0.95 + Math.sin(tt * 0.12) * 0.05, 1.42 + Math.sin(tt * 0.17) * 0.02, -3.35 + Math.sin(tt * 0.07) * 0.1); c.lookAt(cx(-5) - 0.35, 1.18, -5.6); if (c.fov !== 42) { c.fov = 42; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); g.stage.update(dt, c); g.ductUp.update(dt); g.fx.update(dt, c, g.h, g.lamp, []); } else if (g.state !== 'end' && g.state !== 'pause') return; if (g.state === 'pause') return; g.draw();
     // keep the frame rate by trading resolution
     if (g.auto) g.pace(ms);

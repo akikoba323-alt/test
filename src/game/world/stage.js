@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { buildLevel, LAMPS, CELLS, cx } from '../mine/drift.js';
 import { buildUpper, buildCage, LAMPS_UP } from '../mine/upper.js';
+import { buildAir, LAMPS_AIR } from '../mine/air.js';
+import { lightOf } from '../render/gi.js';
 import { openMaterial } from './mats.js';
-import { yawAt, UP, CAGE } from '../mine/line.js';
+import { yawAt, UP, CAGE, AIR } from '../mine/line.js';
 import { KeyLights } from '../render/keylights.js';
 import { Horde, bakeClips } from './horde.js';
 import { CAGE_CLIPS, TROOP_CLIPS, GO, rifleForHorde, withRifle } from '../actor/moves.js';
@@ -19,16 +21,18 @@ const OPEN = CELLS.filter((c) => c.open), fr = (v) => v - Math.floor(v), ROW = n
 const muzzle = (r) => { const h = makeRig().J.handR, P = r.p; let far = 0; for (let i = 0; i < P.length; i += 3) far = Math.max(far, Math.hypot(P[i] - h.x, P[i + 1] - h.y, P[i + 2] - h.z)); const o = [0, 0, 0]; let n = 0; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - h.x, P[i + 1] - h.y, P[i + 2] - h.z) > far - 0.02) { o[0] += P[i]; o[1] += P[i + 1]; o[2] += P[i + 2]; n++; } return o.map((v) => v / n); };
 export class Stage {
   async init(r, scene, noise, q, step) {
-    await step('坑道を掘っています', 0.28); const lv = this.lv = buildLevel(noise); this.t = 0; await step('会社を建てています', 0.40); const up = this.up = buildUpper(lv.mat, noise, lv), cage = this.cage = buildCage(lv.mat, openMaterial(noise, 'mesh')); const all = this.all = new THREE.Group(); all.add(lv.root, up.root, up.deep, cage.root); scene.add(all); this.ps = [...lv.posts.map((p, i) => [p, lv.solid[lv.men0 + i]]), ...up.posts.map((p, i) => [p, up.solid[up.men0 + i]])]; this.nLow = lv.posts.length; this.home(CAGE, 0);
+    await step('坑道を掘っています', 0.28); const lv = this.lv = buildLevel(noise); this.t = 0; await step('会社を建てています', 0.40); const up = this.up = buildUpper(lv.mat, noise, lv), air = this.air = up.air = buildAir(lv.mat, noise), cage = this.cage = buildCage(lv.mat, openMaterial(noise, 'mesh')); Object.assign(up.doors, air.doors); const all = this.all = new THREE.Group(); all.add(lv.root, up.root, up.deep, air.root, cage.root); scene.add(all); this.ps = [...lv.posts.map((p, i) => [p, lv.solid[lv.men0 + i]]), ...up.posts.map((p, i) => [p, up.solid[up.men0 + i]])]; this.nLow = lv.posts.length; this.home(CAGE, 0);
     const rail = hangSuits(up.root, await loadGeometry('jonah'), noise); this.suits = rail.suits;
     await step('部屋に運び込んでいます', 0.5); const [z0, z1, s0, s1] = await Promise.all(['zombie', 'zombie1', 'soldier', 'soldier1'].map(loadGeometry)), rf = rifleForHorde(makeRig(), BONE_INDEX.handR);
     const D = this.dead = new Horde(lv.dead.length, bakeClips(CAGE_CLIPS), TABLES.zombie, [{ geo: z0, max: q.deadNear, dist: 3.6, frag: true }, { geo: z1, max: 200, dist: 1e9, frag: true }], { pack: 0, vary: 1, rows: lv.dead.length / OPEN.length });
     lv.dead.forEach(([x, y, z, yaw, c, sd], i) => D.set(i, x, y, z, yaw, c, 0.94 + fr(sd) * 0.12, sd)); D.hide = (x, z, e, cam) => { const c = Math.abs(z - OPEN[0].z) < 6 ? OPEN[0] : OPEN[1]; return Math.abs(cam.position.z - c.z) > 12; };
     await step('見張りを立てています', 0.62); const T = this.troops = new Horde(this.ps.length, bakeClips(TROOP_CLIPS), TABLES.soldier, [{ geo: withRifle(s0, rf), max: q.troopNear, dist: 4.2, frag: true }, { geo: withRifle(s1, rf), max: 30, dist: 1e9, frag: true }], { pack: 0, vary: 0, army: 1 });
     T.hide = (x, z, e, cam, y) => (z < 0) !== (cam.position.z < 0.2) || Math.abs(y - cam.position.y) > 7; this.ps.forEach(([[x, y, z, yaw, c]], i) => T.set(i, x, y, z, yaw, c, 1.0 + fr(i * 0.47) * 0.05, i * 17.3)); this.tip = muzzle(rf); scene.add(D.group, T.group);
-    this.keys = new KeyLights(r, [...LAMPS, ...LAMPS_UP], q.shadow); this.keys.cast(all, lv.mat, [D, T]); for (const o of rail.all) this.keys.still.push({ o, s: this.keys.sign(o) }); this.sounds = []; this.flick = 0; this.power = 1; this.gateT = 0; this.gateK = 0; this.off = []; this.alarm = 0; lampU.uDeckI.value = 0; lampU.uAlarm.value = 0;
-    { const o = this.up.fallen, k = this.keys.make({ p: [0, 0, 0], c: [6.6, 6.2, 4.7], range: 6.5, d: [0.80, -0.42, 0.43], cos: -0.05, glow: 0.1, lift: 0 }), mine = new Set(); o.traverse((q) => mine.add(q)); k.spare = true; k.on = 0; this.keys.lamps.push(k); this.keys.still = this.keys.still.filter((q) => !mine.has(q.o)); this.fallen = { o, k, on: 0, x: 0, z: 0, vx: 0, vz: 0, n: 0, dip: 0, next: 1 }; this.hang(0); }
+    this.keys = new KeyLights(r, [...LAMPS, ...LAMPS_UP, ...LAMPS_AIR], q.shadow); this.keys.cast(all, lv.mat, [D, T]); for (const o of rail.all) this.keys.still.push({ o, s: this.keys.sign(o) }); this.sounds = []; this.flick = 0; this.power = 1; this.gateT = 0; this.gateK = 0; this.off = []; this.alarm = 0; lampU.uDeckI.value = 0; lampU.uAlarm.value = 0;
+    { const o = this.up.fallen, k = this.keys.make({ p: [0, 0, 0], c: [6.6, 6.2, 4.7], range: 6.5, d: [0.80, -0.42, 0.43], cos: -0.05, glow: 0.1, lift: 0 }), mine = new Set(); o.traverse((q) => mine.add(q)); k.spare = true; k.on = 0; this.keys.lamps.push(k); this.keys.still = this.keys.still.filter((q) => !mine.has(q.o)); this.fallen = { o, k, on: 0, x: 0, z: 0, vx: 0, vz: 0, n: 0, dip: 0, next: 1 }; this.hang(0); } this.lively();
   }
+  // cloth changes its shape without moving: its shadow has to be asked for every time
+  lively() { const K = this.keys, A = this.air, mine = new Set(A.live); K.still = K.still.filter((q) => !mine.has(q.o)); K.moving.push(...A.live); const k = K.lamps.find((q) => q.l.n === 'arm'); A.arm.light = (p, tilt) => K.place(k, p, new THREE.Vector3(0, -Math.cos(tilt), -Math.sin(tilt)).normalize()); A.arm.dirty = true; }
   // the light that hangs by one end: it swings when something brushes it, and its tube is going
   knock(x, z) { this.fallen.vx += x; this.fallen.vz += z; }
   hang(dt) {
@@ -37,7 +41,7 @@ export class Stage {
     F.next -= dt; if (F.next < 0) { F.dip = F.dip ? 0 : 1; F.next = F.dip ? 0.04 + Math.random() * 0.10 : Math.random() < 0.45 ? 0.05 + Math.random() * 0.12 : 1.2 + Math.random() * 3.5; this.onDip?.(p, F.dip); } F.now = F.on * (F.dip ? 0.18 : 0.94 + 0.06 * Math.sin(this.t * 61));
   }
   // the lamp nearest z stutters; power 0..1 dims the whole level
-  lamps(dt) { const t = this.t, K = this.keys.lamps; K.forEach((k, i) => { let on = this.power; if (i % 7 === 3) on *= fr(Math.sin(Math.floor(t * 13) * 12.9 + i) * 43758) < 0.06 ? 0.25 : 1; if (this.flick > 0) on *= fr(Math.sin(Math.floor(t * 21) * 7.7 + i * 3) * 9631) < this.flick ? 0.04 : 1; const z = k.l.p[2]; for (const [a, b, v, y0, side] of this.off) if (z > a && z < b && k.l.p[1] > (y0 ?? 0) && !(side && side * (k.l.p[0] - cx(z)) < 0)) on *= v; if (this.alarm > 0.01 && k.l.range === 8.5) { k.c0 ||= [...k.l.c]; const red = i % 2, pu = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.6 - z * 0.2)); k.l.c = k.c0.map((v, j) => v + ((red ? [7.5 * pu, 0.5 * pu, 0.3 * pu][j] : v * 0.45) - v) * this.alarm); } else if (k.c0) { k.l.c = k.c0; k.c0 = null; } if (k.l.p[1] < 0.6 && this.boost) on *= this.boost; if (k.spare) on = this.power * (this.fallen.now || 0); k.on = on; }); lampU.uFloodI.value = this.power * (1 - this.flick * 0.45); }
+  lamps(dt) { const t = this.t, K = this.keys.lamps; K.forEach((k, i) => { let on = this.power; if (i % 7 === 3) on *= fr(Math.sin(Math.floor(t * 13) * 12.9 + i) * 43758) < 0.06 ? 0.25 : 1; if (this.flick > 0) on *= fr(Math.sin(Math.floor(t * 21) * 7.7 + i * 3) * 9631) < this.flick ? 0.04 : 1; const z = k.l.p[2]; for (const [a, b, v, y0, side] of this.off) if (z > a && z < b && k.l.p[1] > (y0 ?? 0) && !(side && side * (k.l.p[0] - cx(z)) < 0)) on *= v; if (this.alarm > 0.01 && k.l.range === 8.5) { k.c0 ||= [...k.l.c]; const red = i % 2, pu = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.6 - z * 0.2)); k.l.c = k.c0.map((v, j) => v + ((red ? [7.5 * pu, 0.5 * pu, 0.3 * pu][j] : v * 0.45) - v) * this.alarm); } else if (k.c0) { k.l.c = k.c0; k.c0 = null; } if (k.l.p[1] < 0.6 && this.boost) on *= this.boost; if (k.spare) on = this.power * (this.fallen.now || 0); k.on = on * (k.l.gain ?? 1); }); lampU.uFloodI.value = this.power * (1 - this.flick * 0.45); }
   // send a man somewhere: he looks, turns and goes, up to v metres a second, then settles into clip c facing yaw.
   // o.back: he keeps facing yaw and goes backwards; o.wait: seconds before he sets off
   walk(i, x, z, v, c, yaw, o = {}) { (this.going ||= {})[i] = { x, z, v, c, yaw, t: -(o.wait || 0), back: !!o.back }; }
@@ -54,7 +58,7 @@ export class Stage {
   shot(i) { const T = this.troops, v = new THREE.Vector3(); T.mind.write(i, ROW, 0); T.mind.point(ROW, 0, 'handR', this.tip, T.A, i, T.B[i * 4 + 2], v); T.mind.shot(i); return v; }
   // something bursts or goes off at p: the men start, and those behind the bars have heard it
   bang(p, loud, reach = 14) { const T = this.troops, D = this.dead; for (let i = 0; i < T.n; i++) { const k = loud * clamp(1.25 - Math.hypot(p.x - T.A[i * 4], p.z - T.A[i * 4 + 2]) / reach, 0, 1); if (k > 0.1 && Math.abs(p.y - T.A[i * 4 + 1] - 1) < 4) T.mind.fright(i, k, p); } if (p.z > 0 && !this.quiet) for (let i = 0; i < D.n; i++) if (Math.hypot(p.x - D.A[i * 4], p.z - D.A[i * 4 + 2]) < reach * 1.6) D.mind.hear(i, p.x, p.z, loud); }
-  reset() { const T = this.troops; this.going = {}; this.ps.forEach(([[x, , z, yaw, c], s], i) => { const q = i * 4; T.A[q] = x; T.A[q + 2] = z; T.A[q + 3] = yaw; T.mind.set(i, c); s[0] = x; s[1] = z; }); for (const d of Object.values(this.up.doors)) { d.t = d.k = 0; } this.off.length = 0; this.fallen.on = 0; this.fallen.now = 0; this.onDip = null; this.fallen.o.visible = false; this.boost = 0; this.alarm = 0; this.flick = 0; this.power = 1; this.quiet = 0; }
+  reset() { const T = this.troops; this.going = {}; this.ps.forEach(([[x, , z, yaw, c], s], i) => { const q = i * 4; T.A[q] = x; T.A[q + 2] = z; T.A[q + 3] = yaw; T.mind.set(i, c); s[0] = x; s[1] = z; }); for (const d of Object.values(this.up.doors)) { d.t = d.k = 0; } this.off.length = 0; this.air.set(1); this.fallen.on = 0; this.fallen.now = 0; this.onDip = null; this.fallen.o.visible = false; this.boost = 0; this.alarm = 0; this.flick = 0; this.power = 1; this.quiet = 0; }
   // put a man somewhere doing something
   man(i, o) { const T = this.troops, q = i * 4; if (o.x !== undefined) T.A[q] = o.x; if (o.z !== undefined) T.A[q + 2] = o.z; if (o.x !== undefined || o.z !== undefined) { const s = this.ps[i][1]; s[0] = T.A[q]; s[1] = T.A[q + 2]; } if (o.yaw !== undefined) T.A[q + 3] = o.yaw; if (o.clip !== undefined) { T.mind.do(i, o.clip); if (o.x !== undefined || o.z !== undefined) T.mind.M[i].k = 1; } if (this.going) delete this.going[i]; }
   hush(k) { this.quiet = k; }
@@ -63,7 +67,7 @@ export class Stage {
   update(dt, cam) {
     this.t += dt; this.hang(dt); this.lamps(dt); const lv = this.lv; this.gateK += ((this.gateT) - this.gateK) * (1 - Math.exp(-dt * 3.2)); this.cage.gate.forEach((m, i) => { const q = i ? 1 : -1, k = this.gateK; m.scale.x = 1 - k * 0.78; m.position.x = q * k * 0.80; }); void lv;
     for (const d of Object.values(this.up.doors)) { d.k += (d.t - d.k) * (1 - Math.exp(-dt * (d.rate ?? 2.6))); d.o.rotation.y = d.y0 + d.k * d.turn; { const r = d.o.rotation.y, w = d.hx, p = d.o.position; d.s[0] = p.x + Math.cos(r) * w; d.s[1] = p.z - Math.sin(r) * w; d.s[2] = w; d.s[4] = r; } }   // the leaf is there wherever it stands, for feet and for the camera
-    const low = cam.position.z > 0.2, sh = cam.position.z < -52; this.lv.root.visible = low; this.up.root.visible = !low && cam.position.y > -6.5; this.up.deep.visible = !low && sh;
+    const low = cam.position.z > 0.2, far = cam.position.z < AIR, sh = cam.position.z < -52; this.lv.root.visible = low; this.up.root.visible = !low && !far && cam.position.y > -6.5; this.up.deep.visible = !low && !far && sh; this.air.root.visible = far; lightOf(far ? 'air' : 'upper'); this.air.step(dt, far ? cam : null, this.px);
     for (const i in this.going || {}) this.march(i, this.going[i], dt); this.troops.mind.step(dt, this.troops.A);
     this.dead.hear(this.quiet ? [] : this.sounds, dt); this.sounds.length = 0; this.dead.cull(cam); this.troops.cull(cam);
   }
