@@ -87,6 +87,8 @@ class Game {
   }
   // the coarse doubles of everybody in the picture
   doubles() { const K = this.stage.keys, L = this.dbl ||= []; L.length = 0; for (const a of K.actors) { let v = a.visible; for (let o = a.parent; o && v; o = o.parent) v = o.visible; if (v) { const p = K.proxy(a); if (p !== a) L.push(p); } } return L; }
+  // what is moved as one piece: doors, the gate of the cage, what somebody holds
+  things() { if (this.tgs) return this.tgs; const U = this.stage.up, L = this.tgs = []; for (const o of [this.clip, this.pen, U.handset, U.box, ...this.stage.cage.gate, ...Object.values(U.doors).map((d) => d.o), ...Object.values(U.items)]) o.traverse((m) => { if (m.isMesh && !m.material.transparent) L.push(m); }); return L; }
 
   step(dt, inp) {
     const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }
@@ -114,7 +116,7 @@ class Game {
     lampU.uFr.value = (lampU.uFr.value + 0.61803399) % 1;
     const { story, hero } = this; this.r.info.reset(); this.comb(); this.stage.shadows(this.camera);
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
-    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), people: this.doubles(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
+    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), people: this.doubles(), things: this.things(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }
   finish() { this.state = 'end'; document.body.classList.remove('playing'); this.input.on = false; this.input.unlock(); $('ttl').textContent = '収容率97%'; $('lead').textContent = 'プロローグ　終わり'; $('go').textContent = 'もう一度'; $('cont').hidden = true; $('go').disabled = false; $('menu').classList.remove('off'); }
 }
