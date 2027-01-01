@@ -161,11 +161,11 @@ export function buildFan(ctx) {
   // ---- how it runs. on: what the board asks for; speed: what the wheel does. It takes its time, both ways
   const A = { on: 1, speed: 1, coast: 11, ang: 0, way: 0, hunt: 0, settle: 0 }; const grip = new THREE.Vector3(), q3 = new THREE.Vector3();
   const api = {
-    rot, blades, smear, belts, needle, lamps, lever: { o: lever, k: 1, hand: grip, stand: new THREE.Vector3(C - 1.43, 0, B.z + 0.06), yaw: -K / 2, arc: 0 }, wheels, state: A, thru: 1,
+    rot, blades, smear, belts, needle, lamps, lever: { o: lever, k: 1, hand: grip, stand: new THREE.Vector3(C - 1.36, 0, B.z + 0.06), back: 0.40, yaw: -K / 2, arc: 0 }, wheels, state: A, thru: 1,
     // put it somewhere at once
     set(k) { A.on = k > 0.5 ? 1 : 0; A.speed = k; api.lever.k = A.on; A.settle = 0; },
     step(dt, t) {
-      const Lv = api.lever, was = A.on; A.on = Lv.k > 0.62 ? 1 : 0; if (was && !A.on && A.speed > 0.3) Lv.arc = 1; Lv.arc = Math.max(0, Lv.arc - dt * 5.5); lever.rotation.z = -(1 - clamp(Lv.k, 0, 1)) * 1.95; q3.set(0.046, 0.655, 0).applyAxisAngle(ZAX, lever.rotation.z); grip.copy(lever.position).add(q3);
+      const Lv = api.lever, was = A.on; A.on = Lv.k > 0.62 ? 1 : 0; if (was && !A.on && A.speed > 0.3) Lv.arc = 1; Lv.arc = Math.max(0, Lv.arc - dt * 5.5); lever.rotation.z = -(1 - clamp(Lv.k, 0, 1)) * 1.62; q3.set(0.046, 0.655, 0).applyAxisAngle(ZAX, lever.rotation.z); grip.copy(lever.position).add(q3);
       if (A.on) A.speed += (1 - A.speed) * (1 - Math.exp(-dt * 0.34 * (0.25 + 1.6 * A.speed))) + (A.speed < 0.05 ? dt * 0.02 : 0); else A.speed = Math.max(0, A.speed - (1.9 * A.speed * A.speed + 0.55 * A.speed + 0.035) * dt * 11 / A.coast / 2.6);
       const w = A.speed < 0.002 && !A.on ? 0 : A.speed * 62, sm = w / 60 * 0.62;      // radians a second at the shaft; what it sweeps while the picture is taken
       A.ang += w * dt; A.way += A.speed * dt; if (!A.on && A.speed < 0.004) { A.settle += dt; A.rock = 0.05 * Math.sin(A.settle * 3.1) * Math.exp(-A.settle * 1.1); } else { A.settle = 0; A.rock = 0; }

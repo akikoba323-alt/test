@@ -13,8 +13,8 @@ export const CUTS = {
   holt: { len: 0.0120, side: 0.38, cell: 0.00095, lean: 1.15, flow: [0.35, 0.0, -1.0], curl: 0.25, lock: 0.7, tuft: 0.0058, round: 0.55 },
   man1: { len: 0.0060, side: 0.45, cell: 0.00100, lean: 0.25, flow: [0, 0, 0.3], curl: 1.4, lock: 0.9, tuft: 0.0050, round: 1.0 },
   man2: { len: 0.0150, side: 0.55, cell: 0.00100, lean: 0.95, flow: [0.5, -0.1, 0.8], curl: 0.7, lock: 0.85, tuft: 0.0062, round: 0.75 },
-  irena: { len: 0.0024, side: 1, cell: 0.00040, lean: 3.4, flow: [0, 0, -1], curl: 0.1, lock: 0.22, long: 1 },
-  woman1: { len: 0.0030, side: 1, cell: 0.00044, lean: 2.8, flow: [0, 0, -1], curl: 0.35, lock: 0.28, long: 1 },
+  irena: { len: 0.0017, side: 1, cell: 0.00040, lean: 3.4, flow: [0, 0, -1], curl: 0.1, lock: 0.22, long: 1 },
+  woman1: { len: 0.0022, side: 1, cell: 0.00044, lean: 2.8, flow: [0, 0, -1], curl: 0.35, lock: 0.28, long: 1 },
 };
 CUTS.jonah0 = CUTS.jonah; CUTS.marcus0 = CUTS.marcus; CUTS.jonah = { ...CUTS.jonah, len: 0.0045, side: 0.75, below: 1.742 }; CUTS.marcus = { ...CUTS.marcus, below: 1.742 };   // what shows under a helmet
 

@@ -26,7 +26,7 @@ vec3 faceMove(vec3 q, float lash) {
       // where the two edges are, as angles round the ball
       float mu = asin(clamp((0.0052 * uOpen * pow(max(1.0 - cu * cu, 0.0), 0.40) + e.x * 0.055) / h0, -0.9, 0.9)), lo = asin(clamp((-0.0042 * pow(max(1.0 - cl * cl, 0.0), 0.46) + e.x * 0.055) / h0, -0.9, 0.9)), gap = max(mu - lo, 0.0), cr = mu + 0.0080 / h0;
       float th = atan(e.y, e.z), th0 = th, h1 = length(e.yz), skin = mix((1.0 - fs(0.0172, 0.0270, r)) * fs(-0.004, 0.003, e.z), 1.0, lash) * inx, h = h1, mid = mix(lo, mu, 0.5);
-      if (th > mid) { float t = clamp((th - mu) / (cr - mu), 0.0, 1.0) * (1.0 - lash); float gs = mix(gap, 0.0090 * uOpen * (1.0 - cu * cu) / h0, fs(0.0, 0.5, t)); th += (-gs * 0.90 * lid * (1.0 - fs(0.12, 1.0, t)) + 0.13 * fs(0.0, 0.5, gap) * wide * (1.0 - t)) * skin; h *= 1.0 + 0.055 * lid * (1.0 - t) * skin; }
+      if (th > mid) { float t = clamp((th - mu) / (cr - mu), 0.0, 1.0) * (1.0 - lash); float gs = mix(gap, 0.0090 * uOpen * (1.0 - cu * cu) / h0, fs(0.0, 0.5, t)); th += (-gs * 0.90 * lid * (1.0 - fs(0.12, 1.0, t)) + 0.13 * fs(0.0, 0.5, gap) * wide * (1.0 - t)) * skin; h *= 1.0 + 0.055 * lid * (1.0 - t) * skin * sqrt(max(0.0, 1.0 - cu * cu)); h += 0.0010 * lid * fb(t - 0.42, 0.17) * (1.0 - cu * cu) * skin; /* a closed lid is stretched over the ball: its fold runs out */ }
       else { float t = clamp((lo - th) / 0.70, 0.0, 1.0) * (1.0 - lash); th += (gap * 0.10 * lid + 0.17 * fs(0.0, 0.5, gap) * sq) * (1.0 - t) * skin; h += 0.0006 * sq * skin * (1.0 - t); }
       d.y += h * sin(th) - h1 * sin(th0); d.z += h * cos(th) - h1 * cos(th0); } }
   { float w = fb(x - 0.054, 0.012) * fb(y - 0.084, 0.016) * front; d += w * A1.z * vec3(-s * 0.0012, -0.0004, 0.0); }

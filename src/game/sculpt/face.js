@@ -7,6 +7,7 @@
 import { V, off, SIDES, ellipsoid, roundCone, torus, sphere, basisEuler, custom, noise3 } from './forms.js';
 import { EYE as E0, lids, chain } from './deadhead.js';
 import { hole } from './features.js';
+import { BONE_INDEX } from './rig.js';
 export const EYE = [E0[0], E0[1], 0.0618, E0[3]];   // a living eye sits a little deeper in its socket
 
 const { exp, hypot, sin, cos, max, min, abs, atan2, sqrt, sign, PI } = Math;
@@ -42,10 +43,10 @@ const blurred = (R, rows, n) => { const K = [0.06, 0.24, 0.40, 0.24, 0.06]; for 
 
 export const LIP = 0.0185, GAP = 0.0016;   // where the lips meet; half the gap they are sculpted with (the jaw closes it)
 // the edge of the lips, in the shape the skin is painted with (render/live.js)
-const lipEdge = (x, lw, up) => { const wl = max(0, 1 - (x / lw) ** 2) ** 0.65; return up ? 18.6 + (9.8 + 1.0 * g1(x - 6.2, 3.2) - 0.8 * g1(x, 2.8)) * wl : 18.4 - 10.0 * wl; };
+const lipEdge = (x, lw, up, o) => { const u = min(1, abs(x) / lw), a = (1 - u * u) ** 0.65; return up ? 18.6 + o.lipU * (0.40 * a + 0.60 * (1 - u) ** 0.80) + (1.3 * g1(abs(x) - 5.8, 2.8) - 1.2 * g1(x, 2.6)) * a : 18.4 - o.lipL * a; };
 
 // Everyone starts from these and says what is different. Numbers are factors, or millimetres where they add
-const BASE = { fem: 0, age: 0.3, vault: [1, 1, 1], slope: 0, occiput: 0, brow: 1, browW: 1, temple: 1, cheek: 1, malar: 0, hollow: 1, zyg: 1, jaw: 1, gonY: 2, chinW: 1, chinF: 0, chinL: 1, chin: 1, cleft: 0, fat: 0, jowl: 0, sub: 0, masseter: 1, fold: 1, bag: 1, trough: 1, lips: 1, philtrum: 1, mid: 0, orbit: 0, hood: 0, neck: 1, neckF: 0, throat: 1, cords: 1, asym: 0.5, nose: {}, ear: {} };
+const BASE = { fem: 0, age: 0.3, vault: [1, 1, 1], slope: 0, occiput: 0, brow: 1, browW: 1, temple: 1, cheek: 1, malar: 0, hollow: 1, zyg: 1, jaw: 1, gonY: 2, chinW: 1, chinF: 0, chinL: 1, chin: 1, cleft: 0, fat: 0, jowl: 0, sub: 0, masseter: 1, fold: 1, bag: 1, trough: 1, lips: 1, lipU: 8.6, lipL: 10, philtrum: 1, mid: 0, orbit: 0, hood: 0, neck: 1, neckF: 0, throat: 1, cords: 1, asym: 0.5, nose: {}, ear: {} };
 const full = (o) => ({ ...BASE, ...o, fem: o.female ? 1 : o.fem ?? 0 });
 
 export function makeFace(o0) {
@@ -72,12 +73,12 @@ export function makeFace(o0) {
     // the chewing muscle, and the temple
     d += side * o.masseter * (1.9 - fem * 1.1) * exp(-(((z - 15) / 14) ** 2) - ((y - 15 - (z - 15) * 0.25) / 20) ** 2); d -= side * o.temple * (1.6 + a * 0.9) * exp(-(((z - 36) / 15) ** 2) - ((y - 120) / 19) ** 2);
     // from the wing of the nose to beside the mouth: the cheek hangs over the line. Then down from the corner
-    { const [q, u] = along(FOLD, x, y), w = sm(0, 0.22, u) * sm(1.0, 0.62, u), dp = o.fold * (0.25 + a * 1.35 - fem * 0.10) * (1 + as * 0.15 * s); d += w * dp * (-0.55 * g1(q, 1.5 + fem * 0.6) - 0.65 * g1(q + 1.2, 4.2) + 1.35 * (q > 0 ? g1(q - 6.5, 7.0) : 0) * sm(-1, 4.5, q)); }
+    { const [q, u] = along(FOLD, x, y), w = sm(0, 0.22, u) * sm(1.0, 0.62, u), dp = o.fold * (0.25 + a * 1.35 - fem * 0.10) * (1 + as * 0.15 * s); d += w * dp * (-0.36 * g1(q, 1.9 + fem * 0.5) - 0.70 * g1(q + 1.2, 4.4) + 1.20 * (q > 0 ? g1(q - 6.5, 7.0) : 0) * sm(-1, 4.5, q)); }
     { const [q, u] = along(MAR, x, y), w = sm(0, 0.25, u) * sm(1, 0.6, u); d -= w * max(0, a - 0.25) * 1.3 * o.fold * g1(q, 2.3); d += o.jowl * 2.4 * g2(x, y, 38, -7, 9.5, 12) + w * 0; d -= o.jowl * 1.1 * g2(x, y, 24, -19, 6, 7); }
     d -= (1.8 + a * 0.5) * g1(along(WING, x, y)[0], 2.0) * sm(61, 55, y);                                                                // the crease round the wing of the nose
     // ---- mouth: the two lips as they roll out and turn in, the edge that catches light, the groove above
     if (x < lw * 1.35 && y > -14 && y < 50) {
-      const u = x / lw, k = max(0, 1 - u * u), kA = k ** 0.55, yu = lipEdge(x, lw, 1), yl = lipEdge(x, lw, 0), L = o.lips * (1 + fem * 0.10); const ku = (y - 18.5) / max(0.6, yu - 18.5), kl = (18.5 - y) / max(0.6, 18.5 - yl);
+      const u = x / lw, k = max(0, 1 - u * u), kA = k ** 0.55, yu = lipEdge(x, lw, 1, o), yl = lipEdge(x, lw, 0, o), L = o.lips * (1 + fem * 0.10); const ku = (y - 18.5) / max(0.6, yu - 18.5), kl = (18.5 - y) / max(0.6, 18.5 - yl);
       if (ku >= 0) d += L * kA * 3.3 * (ku <= 1 ? sm(-0.10, 0.50, ku) * (1 - 0.46 * sm(0.42, 1.05, ku)) : 0.54 * exp(-(y - yu) / 4.2)) * (1 + 0.10 * g1(x, 3.5) * g1(ku - 0.3, 0.3)) + kA * 0.45 * g1(y - yu - 0.4, 1.15);
       else d += L * kA * 4.0 * (kl <= 1 ? sm(-0.10, 0.46, kl) * (1 - 0.50 * sm(0.48, 1.05, kl)) : 0.50 * exp(-(yl - y) / 2.6)) * (1 + 0.09 * g1(x - 6.5, 4.5) - 0.07 * g1(x, 2.2)) + kA * 0.25 * g1(y - yl + 0.3, 1.1);
       const ph = sm(29, 33, y) * sm(44, 37, y), px = mixf(5.2, 3.4, sm(30, 42, y)); d += o.philtrum * ph * (0.75 * g1(x - px, 1.7) - 0.75 * g1(x, 2.3));
@@ -101,11 +102,11 @@ export function makeFace(o0) {
     f = smax(f, (-14 - z + max(0, 46 - y) * 0.55) * 0.86, 14); f = smax(f, (y - 166) * 0.9, 22); return smin(f, sk, 11) / 1000;
   };
   // ---- neck: a front, a back and a half breadth at every height, then what runs under the skin
-  const nk = o.neck * (1 - fem * 0.115), NR = [[-130, 78, 27, -98], [-112, 69, 30, -92], [-90, 61.5, 33, -84], [-66, 58.0, 35, -76], [-40, 57.0, 35.5, -71.5], [-14, 56.5, 32, -71], [12, 55.5, 24, -75], [38, 53, 12, -83], [62, 49, -2, -90], [84, 38, -22, -84], [100, 22, -40, -74]], na = curve(NR, 1), nf = curve(NR, 2), nb = curve(NR, 3), N0 = -130, ND = 1.0, NN = 231, NG = new Float32Array(NN * NT), axis = (y) => mixf((nf(y) + nb(y)) / 2, -21, 1 - nk) - 1;
+  const nk = o.neck * (1 - fem * 0.115), NR = [[-130, 78, 27, -98], [-112, 69, 30, -92], [-90, 61.5, 33, -84], [-66, 58.0, 35, -76], [-40, 57.0, 35.5, -71.5], [-14, 56.5, 32, -71], [12, 55.5, 24, -75], [38, 53, 12, -83], [62, 49, -2, -90], [84, 38, -22, -84], [100, 22, -40, -74]], na = curve(NR, 1), nf = curve(NR, 2), nb = curve(NR, 3), N0 = -152, ND = 1.0, NN = 253, NG = new Float32Array(NN * NT), axis = (y) => mixf((nf(y) + nb(y)) / 2, -21, 1 - nk) - 1;
   for (let j = 0; j < NN; j++) { const y = N0 + j * ND, A = na(y) * nk, f = (nf(y) - nb(y)) / 2 * nk, zc = axis(y); for (let i = 0; i < NT; i++) { const t = (i / NT - 0.5) * TAU, at = abs(t), s = sin(t), c = cos(t), F = f + (c > 0 ? o.neckF * c : 0), n = 2.12; let r = (abs(s / A) ** n + abs(c / F) ** n) ** (-1 / n); const deg = at * 57.3, sd = 1 + as * 0.12 * (t < 0 ? -1 : 1);
     const ts = curveS(y); let d = o.cords * (2.6 - fem * 0.5) * sd * exp(-(((deg - ts) / mixf(8.5, 12, sm(-60, 20, y))) ** 2)) * sm(44, 20, y); d -= o.cords * (1.1 + a * 0.5) * exp(-(((deg - ts + 17) / 9) ** 2)) * sm(14, -12, y) * sm(-112, -90, y); d -= o.cords * 1.5 * exp(-(((deg - ts - 22) / 13) ** 2)) * sm(-20, -60, y);   // the cord from behind the ear to the breastbone, and the hollows on either side
     const xw = s * r; d += (1 - fem * 0.85) * o.throat * (4.0 * g1(y + 56, 7.5) * g1(xw, 6.0) + 1.8 * g2(abs(xw), y, 7, -51, 6, 9)) + (1 - fem * 0.4) * 1.3 * g1(y + 76, 6) * g1(xw, 12) * sm(70, 30, deg);   // larynx
-    d += 2.6 * exp(-(((deg - 146) / 17) ** 2)) * sm(-120, -30, y) * sm(70, 30, y) - 1.8 * exp(-(((180 - deg) / 11) ** 2)) * sm(-100, -40, y); d += o.sub * (4.5 * g2(xw, y, 0, -34, 26, 11) * sm(75, 40, deg) + 1.6 * a * g1(y + 49, 3.2) * sm(80, 30, deg)) - a * 0.8 * (g1(y + 42, 1.8) + g1(y + 62, 1.8)) * sm(85, 40, deg) * (1 - o.sub * 0.6);
+    d += 2.6 * exp(-(((deg - 146) / 17) ** 2)) * sm(-120, -30, y) * sm(70, 30, y) - 1.8 * exp(-(((180 - deg) / 11) ** 2)) * sm(-100, -40, y); d += o.sub * (4.5 * g2(xw, y, 0, -34, 26, 11) * sm(75, 40, deg) + 1.6 * a * g1(y + 49, 3.2) * sm(80, 30, deg)) - a * 0.50 * (g1(y + 42 + 3.5 * sin(t * 1.9 + 0.8), 2.8) * sm(-0.15, 0.35, noise3(t * 2.1, 1.3, as * 3)) + g1(y + 63 - 3.0 * sin(t * 2.3 + 0.4), 3.2) * sm(-0.10, 0.40, noise3(t * 1.8, 7.7, as * 3))) * sm(85, 40, deg) * (1 - o.sub * 0.6);
     if (a > 0.6) d += (a - 0.6) * 2.2 * o.cords * exp(-(((deg - 20 - (y + 30) * 0.06) / 4.5) ** 2)) * sm(-30, -42, y) * sm(-105, -80, y); NG[j * NT + i] = r + d; } } blurred(NG, NN, 1); const ng = sheet(NG, NN, N0, ND);
   head.neck = (X, Y, Z) => { const y = Y * 1000, x = X * 1000, z = Z * 1000 - axis(max(N0, min(100, y))); return max(ng(atan2(x, z), y, max(1e-3, hypot(x, z))) * 0.97, y - 97, N0 + 2 - y) / 1000; }; head.o = o; return head;
 }
@@ -113,7 +114,7 @@ const curveS = curve([[-112, 15], [-90, 23], [-60, 38], [-30, 56], [0, 78], [30,
 
 const LINE = [[0.20, 0.158], [0.062, 0.157], [0.052, 0.150], [0.043, 0.136], [0.035, 0.120], [0.025, 0.111], [0.012, 0.103], [0.004, 0.090], [0.000, 0.070], [-0.009, 0.066], [-0.012, 0.086], [-0.016, 0.108], [-0.026, 0.113], [-0.038, 0.104], [-0.043, 0.082], [-0.047, 0.060], [-0.056, 0.040], [-0.085, 0.029], [-0.20, 0.026]];
 // how far inside the hair a point of the head lies, below nothing outside it
-export function hairEdge(o, x, Y, Zz) { const X = abs(x), f0 = o.hairline ?? 0.158, rec = o.recede ?? 0; let q = 9, yl = 0; for (let i = 0; i + 1 < LINE.length; i++) { const [z0, y0] = LINE[i], [z1, y1] = LINE[i + 1], f = Zz > 0.03 ? f0 - 0.158 + 0.0030 * g1(X, 0.016) + rec * 0.016 * g1(X - 0.040, 0.016) * sm(0.03, 0.05, Zz) : 0, ax = Zz - z0, ay = Y - y0 - f, bx = z1 - z0, by = y1 - y0, t = max(0, min(1, (ax * bx + ay * by) / (bx * bx + by * by))); q = min(q, hypot(ax - bx * t, ay - by * t)); if (Zz <= z0 && Zz > z1) yl = y0 + f + (y1 - y0) * (z0 - Zz) / (z0 - z1); } return Y < yl ? -q : q; }
+export function hairEdge(o, x, Y, Zz) { const X = abs(x), f0 = o.hairline ?? 0.158, rec = o.recede ?? 0; let q = 9, yl = 0; for (let i = 0; i + 1 < LINE.length; i++) { const [z0, y0] = LINE[i], [z1, y1] = LINE[i + 1], f = (f0 - 0.158) * sm(0.006, 0.042, Zz) + (Zz > 0.03 ? 0.0030 * g1(X, 0.016) + rec * 0.016 * g1(X - 0.040, 0.016) * sm(0.03, 0.05, Zz) : 0), ax = Zz - z0, ay = Y - y0 - f, bx = z1 - z0, by = y1 - y0, t = max(0, min(1, (ax * bx + ay * by) / (bx * bx + by * by))); q = min(q, hypot(ax - bx * t, ay - by * t)); if (Zz <= z0 && Zz > z1) yl = y0 + f + (y1 - y0) * (z0 - Zz) / (z0 - z1); } return Y < yl ? -q : q; }
 const MEMO = new Map(); export const faceOf = (o) => { if (!MEMO.has(o)) MEMO.set(o, makeFace(o)); return MEMO.get(o); };
 
 // An ear: one thin sheet of gristle that stands off the head, folded at its rim. u: back from the ear canal, v: up, both mm.
@@ -140,17 +141,17 @@ export function marks(o) {
 // Head, neck, ears, eyes, mouth, hair. The skin under the jaw runs over into the neck in a soft bend. P: material slots. o.neckK: how softly the neck meets what is under it
 export function liveHead(p, rig, P, o) {
   const { J } = rig, H = J.head, F = (x, y, z) => off(H, x, y, z), sk = P.SKIN, hb = ['head'], face = faceOf(o.face || o), q0 = face.o, a = q0.age, fem = q0.fem, S = (k, bones = hb, mat = sk) => ({ k, mat, bones }), add = (q) => p.push(q);
-  add(custom([H.x - 0.088, H.y - 0.128, H.z - 0.110, H.x + 0.088, H.y + 0.100, H.z + 0.056], (x, y, z) => { const X = x - H.x, Y = y - H.y, Zz = z - H.z, n = face.neck(X, Y, Zz); if (n > 0.03 || Y > 0.085) return n; const h = face(X, Y, Zz), K = 0.0035 + 0.0095 * sm(0.055, -0.004, Y), e = max(0, K - abs(n - h)) / K; return min(n, h) - e * e * K * 0.25 + (h < n ? 0.0012 * (1 - e) + max(0, n - h - K) : 0); }, { k: o.neckK ?? 0.03, mat: sk, bones: ['neck', 'head', 'chest'] }));
+  add(custom([H.x - 0.088, H.y - 0.150, H.z - 0.110, H.x + 0.088, H.y + 0.100, H.z + 0.056], (x, y, z) => { const X = x - H.x, Y = y - H.y, Zz = z - H.z, n = face.neck(X, Y, Zz); if (n > 0.03 || Y > 0.085) return n; const h = face(X, Y, Zz), K = 0.0035 + 0.0095 * sm(0.055, -0.004, Y), e = max(0, K - abs(n - h)) / K; return min(n, h) - e * e * K * 0.25 + (h < n ? 0.0012 * (1 - e) + max(0, n - h - K) : 0); }, { k: o.neckK ?? 0.03, mat: sk, bones: ['neck', 'head', 'chest'] }));
   add(custom([H.x - 0.10, H.y - 0.055, H.z - 0.125, H.x + 0.10, H.y + 0.225, H.z + 0.115], (x, y, z) => face(x - H.x, y - H.y, z - H.z), S(0.013)));
   // ---- nose: a ridge with sloping sides, then the tip, the wings and what is between the nostrils
   const N = q0.nose, nb = (N.wide ?? 1) * (1 - fem * 0.13), br = (N.bridge ?? 1) * (1 - fem * 0.14), tw = (N.tip ?? 1) * (1 - fem * 0.14), ty = 52.5 + (N.up ?? 0) + fem * 1.2, pr = 106.0 + (N.out ?? 0) - fem * 2.4 + q0.mid * 0.6, hump = N.hump ?? 0, dev = N.bent ?? 0, root = 83.2 + (N.root ?? 0) - fem * 1.6;
   const ZR = curve([[38, 60], [43, pr - 24], [47, pr - 9], [ty - 1.5, pr - 2.6], [ty + 3.5, pr - 2.6], [64, mixf(pr - 2.5, root, 0.23) + hump * 0.4 - fem * 0.5], [72, mixf(pr - 2.5, root, 0.50) + hump - fem * 0.9], [80, mixf(pr - 2.5, root, 0.75) + hump * 0.9 - fem * 0.5], [88, root + 1.2 + hump * 0.35], [95, root + 0.2], [103, root + 1.5], [112, root - 4]]), RR = curve([[46, 7], [56, 8.0 * tw], [66, 7.2 * mixf(1, br, 0.6)], [76, 6.4 * br], [86, 5.4 * br], [96, 7.5 * br], [110, 11]]), SL = curve([[46, 2.5], [54, 2.3], [61, 1.85], [70, 1.5], [82, 1.35], [94, 1.05], [110, 0.6]]), bend = (y) => dev * (sm(84, 72, y) - 1.6 * sm(70, 54, y) * 0.5);
   add(custom([H.x - 0.034, H.y + 0.038, H.z + 0.050, H.x + 0.034, H.y + 0.114, H.z + 0.120], (x, y, z) => { const Y = (y - H.y) * 1000, X = (x - H.x) * 1000 - bend(Y), Zz = (z - H.z) * 1000, r = RR(Y), s = SL(Y); return max((Zz - ZR(Y) + (sqrt(X * X + r * r) - r) * s) / sqrt(1 + s * s * X * X / (X * X + r * r)), 39 - Y, Y - 112, abs(X) - 25 + max(0, 72 - Zz)) / 1000; }, S(0.011)));
   const mm = (x, y, z) => F((x + bend(y)) / 1000, y / 1000, z / 1000), E = (x, y, z, rx, ry, rz, e, k) => ellipsoid(mm(x, y, z), rx / 1000, ry / 1000, rz / 1000, e, k);
-  for (const [, m] of SIDES) add(E(m * 12.3 * nb, ty - 1.4, pr - 17.4, 5.4 * nb, 5.9, 11.5, basisEuler(11, m * -21, m * 10), S(0.0030)));   // little blending, so that the wing keeps its crease
+  for (const [, m] of SIDES) { add(E(m * 12.2 * nb, ty - 1.6, pr - 19.2, 5.0 * nb, 5.7, 9.0, basisEuler(11, m * -21, m * 10), S(0.0034))); add(roundCone(mm(m * 12.0 * nb, ty - 2.6, pr - 16.0), mm(m * 7.0 * nb, ty - 3.3, pr - 7.4), 0.0041 * nb, 0.0036, S(0.0056))); }   // the wing: round and creased at the back, running out into the rim of the nostril in front
   for (const [, m] of SIDES) add(E(m * 3.3 * tw, ty + 0.9, pr - 8.2, 6.5 * tw, 6.8, 8.2, null, S(0.0052)));
   add(roundCone(mm(0, ty - 3.4, pr - 8.0), mm(0, 43.0, 85.5 + q0.mid), 0.0044 * (1 - fem * 0.1), 0.0044, S(0.0052)));
-  for (const [, m] of SIDES) { add(E(m * 6.8 * nb, ty - 7.8 - fem * 0.9, pr - 16.0, 2.8 * nb, 4.0, 6.0, basisEuler(-10, m * -24, m * 8), { op: 'sub', k: 0.0020 })); add(E(m * 7.6 * nb, ty - 3.6 - fem * 0.9, pr - 17.5, 2.2 * nb, 4.2, 4.2, basisEuler(-8, m * -20, 0), { op: 'sub', k: 0.0014 })); }
+  for (const [, m] of SIDES) { add(E(m * 6.8 * nb, ty - 8.3 - fem * 0.9, pr - 16.6, (2.6 - fem * 0.3) * nb, 3.7, 5.6 - fem * 0.5, basisEuler(-10, m * -24, m * 8), { op: 'sub', k: 0.0020 })); add(E(m * 7.6 * nb, ty - 4.2 - fem * 0.9, pr - 17.8, 2.0 * nb, 3.8, 3.9, basisEuler(-8, m * -20, 0), { op: 'sub', k: 0.0014 })); }
   // ---- eyes
   for (const [, m] of SIDES) {
     const c = F(m * EYE[0], EYE[1], EYE[2]); if (o.exact) add(custom([c.x - 0.021, c.y - 0.018, H.z + 0.045, c.x + 0.021, c.y + 0.020, H.z + 0.12], (x, y, z) => max(hole((x - c.x) * m, y - c.y), H.z + 0.050 - z), { op: 'sub', k: 0.0030, tag: 'eyehole' })); else { add(lids(c, m, S(0.0046 + fem * 0.0026), o.open, 0.0020 - fem * 0.0005)); add(sphere(c, EYE[3], { k: 0.0004, mat: P.EYE, bones: hb, tag: 'eye' })); }
@@ -162,13 +163,21 @@ export function liveHead(p, rig, P, o) {
   // ---- hair grows out of the surface: nothing at the hairline, full depth a finger's breadth behind it
   const T = o.hair; add(custom([H.x - 0.115, H.y + 0.01, H.z - 0.155, H.x + 0.115, H.y + 0.245, H.z + 0.115], (x, y, z) => {
     const X = abs(x - H.x), Y = y - H.y, Zz = z - H.z, d = face(x - H.x, Y, Zz); if (d > 0.05) return d - 0.02;
-    const q = hairEdge(o, x - H.x, Y, Zz) + noise3(x * 75, y * 75, z * 75) * 0.0028; const crown = sm(0.10, 0.17, Y);
-    const th = T * (0.30 + 0.70 * crown) * (1 + fem * (0.35 * sm(0.0, -0.06, Zz) + 0.25 * g1(Zz - 0.035, 0.03) * crown)) * sm(-0.001, 0.014 + crown * 0.010, q) + 0.0008 * sm(0, 0.004, q) - 0.0040 * (1 - sm(-0.005, 0.001, q)), ph = atan2(x - H.x, Y - 0.095), lock = fem ? noise3(ph * 9, Zz * 5, 9) * 0.0016 + noise3(ph * 30, Zz * 8, 3) * 0.0012 : noise3(ph * 12, Zz * 26, Y * 20 + 9) * 0.0013 + noise3(ph * 34, Zz * 50, Y * 30) * 0.0008; return max(d - th - max(0, th) / max(T, 0.004) * lock, min(Zz - 0.020, 0.102 - Y));   // never inside the mouth or behind the eyes
+    const ov = fem * exp(-(((Y - 0.101) / 0.019) ** 2) - ((Zz + 0.021) / 0.024) ** 2), q = max(hairEdge(o, x - H.x, Y, Zz) + noise3(x * 75, y * 75, z * 75) * (0.0028 - fem * 0.0016), ov > 0.35 ? (ov - 0.35) * 0.03 : -1); const crown = sm(0.10, 0.17, Y);
+    const th = T * (0.30 + 0.70 * crown) * (1 + fem * (0.35 * sm(0.0, -0.06, Zz) + 0.55 * g1(Zz - 0.030, 0.045) * crown + 0.60 * sm(0.085, 0.13, Y) * sm(0.045, 0.01, Zz))) * sm(-0.001, 0.014 + crown * 0.010, q) + 0.0008 * sm(0, 0.004, q) - 0.0040 * (1 - sm(-0.005, 0.001, q)) + 0.0100 * ov * sm(0, 0.004, q), ph = atan2(x - H.x, Y - 0.095), lock = fem ? noise3(ph * 9, Zz * 5, 9) * 0.0007 + noise3(ph * 30, Zz * 8, 3) * 0.0003 : noise3(ph * 12, Zz * 26, Y * 20 + 9) * 0.0013 + noise3(ph * 34, Zz * 50, Y * 30) * 0.0008; return max(d - th - max(0, th) / max(T, 0.004) * lock, min(Zz - 0.020, 0.102 - Y));   // never inside the mouth or behind the eyes
   }, { k: 0.0006, mat: P.HAIR, bones: hb }));
   if (fem) { // gathered behind; a strand or two that got away
     const W = { k: 0.004, mat: P.HAIR, bones: hb }; add(ellipsoid(F(0, 0.1020, -0.1190), 0.0330, 0.0300, 0.0250, null, { k: 0.008, mat: P.HAIR, bones: hb })); for (let i = 0; i < 3; i++) add(torus(F(0, 0.1020 + (i - 1) * 0.004, -0.1230 - i * 0.0015), 0.0215 - i * 0.004, 0.0085, basisEuler(90 + (i - 1) * 16, (i - 1) * 20, 0), { ...W, k: 0.0025 }));
   }
   void chain; void a; void sign;
 }
+// Which bone holds the skin of the neck. In the game the head sits lower on it than it was modelled, and it turns and bends:
+// the whole length of the neck shares that, from the edge of the jaw to the pit of the throat, or it would gather in one line.
+// Cloth round the neck stays with the chest. m: materials, W: weights as they are
+export function neckHold(x, y, z, m, W, J, skin = 0, hair = 4) {
+  const H = J.head.y, N = BONE_INDEX.neck; if (y < 1.44 || y > H + 0.05 || abs(x) > 0.16) return null; if (m[skin] + m[hair] < 0.5) { const k = W[N] * 0.62; W[N] -= k; W[BONE_INDEX.chest] += k; return null; } if (abs(x) > 0.10) return null;
+  const Z = z * 1000, top = H - 0.004 + curveJ(Z) / 1000, low = 1.482 + 0.040 * sm(0.02, -0.07, z), u = (y - low) / (top - low), head = sm(0.10, 1.0, u), chest = (1 - sm(-0.30, 0.62, u)) * (1 - head); return [sm(1.452, 1.478, y) * sm(0.10, 0.082, abs(x)), { head, chest, neck: 1 - head - chest }];
+}
+const curveJ = curve([[-90, 48], [-20, 46], [-12, 30], [3, 4], [20, -7], [34, -14], [50, -18], [70, -22]]);
 // how far each point of the lower face follows the jaw
 export function jawWeight(x, y, z) { x = abs(x); if (z < -0.02 || y > 0.06) return 0; const s = 0.0010 + max(0, x - 0.0205) * 0.62 + max(0, 0.070 - z) * 0.05, up = sm(s, -s, y - LIP + max(0, x - 0.024) * 0.10); return up * sm(-0.015, 0.022, z) * sm(-0.075, -0.034, y + max(0, 0.060 - z) * 0.25); }
