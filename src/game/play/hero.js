@@ -78,7 +78,7 @@ export class Hero {
     if (this.auto) { const A = this.auto, dx = A.x - b.pos.x, dz = A.z - b.pos.z, d = Math.hypot(dx, dz), k = arrive(d, 1.25); A.t += dt; drive(b, d > 0.05 ? dx / d * k : 0, d > 0.05 ? dz / d * k : 0, d > 0.45 ? Math.atan2(dx, dz) : A.yaw, dt, AUTO); this.g.move(b, dt, this.radius - sq * 0.07, []); } else if (!this.locked) { drive(b, wx, wz, face, dt); this.g.move(b, dt, this.radius - sq * 0.07, others); } else b.vel.multiplyScalar(Math.exp(-dt * 9));
     // eyes: the thing of interest if there is one in front, else where the camera points
     let ly = wrap(a - b.yaw), lp = cam.pitch; const L = this.lookAt;
-    if (L) { b.boneWorld('head', v); w.copy(L).sub(v); const y = wrap(Math.atan2(w.x, w.z) - b.yaw); if (Math.abs(y) < 1.6) { ly = y; lp = -Math.atan2(w.y, Math.hypot(w.x, w.z)); } }
+    if (L) { b.boneWorld('head', v); w.copy(L).sub(v); const y = wrap(Math.atan2(w.x, w.z) - b.yaw); if (Math.abs(y) < (this.far ? 2.1 : 2.3)) { ly = y; lp = -Math.atan2(w.y, Math.hypot(w.x, w.z)); this.far = false; } else this.far = true; } else this.far = false;
     b.look.yaw = Math.abs(ly) > 2.3 ? 0 : ly; b.look.pitch = lp; { const r = this.pr ||= new Ramp(this.pk), w = this.pose ? 1 : 0; if (r.x !== this.pk) r.set(this.pk); if (r.to !== w) r.go(w, w ? 0.95 : 1.05); this.pk = clamp(r.step(dt), 0, 1); } if (this.pose) this.last = this.pose;
     const sp = Math.hypot(b.vel.x, b.vel.z); b.effort = damp(b.effort, o.strain ?? (sp > 2.6 ? 0.85 : 0.12), sp > 2.6 || o.strain ? 0.35 : 0.16, dt);
     if (b.al) b.al.quiet = 0; for (const n in b.add) b.add[n] = Z0; b.stand.L[0] = b.stand.L[1] = b.stand.R[0] = b.stand.R[1] = 0; b.hipOff.set(0, 0, 0);
