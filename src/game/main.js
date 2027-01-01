@@ -89,6 +89,8 @@ class Game {
   }
   // the coarse doubles of everybody in the picture
   doubles() { const K = this.stage.keys, L = this.dbl ||= []; L.length = 0; for (const a of K.actors) { let v = a.visible; for (let o = a.parent; o && v; o = o.parent) v = o.visible; if (v) { const p = K.proxy(a); if (p !== a) L.push(p); } } return L; }
+  // what is moved as one piece: doors, the gate of the cage, what somebody holds
+  things() { if (this.tgs) return this.tgs; const U = this.stage.up, L = this.tgs = []; for (const o of [this.clip, this.pen, U.handset, U.box, ...this.stage.cage.gate, ...Object.values(U.doors).map((d) => d.o), ...Object.values(U.items)]) o.traverse((m) => { if (m.isMesh && !m.material.transparent) L.push(m); }); return L; }
 
   step(dt, inp) {
     const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }
@@ -105,7 +107,7 @@ class Game {
   lights(dt) {
     // the lamp is on his helmet: in a staged view it lights what he is looking at, otherwise where the player looks
     const { hero, cam, story } = this, b = hero.b.b, U = lampU, L = this.lamp; { const t = hero.lookAt, near = story.shot && hero.locked && t?.isVector3 ? Math.max(0.07, Math.min(1, (t.distanceTo(L.p) / 3.4) ** 2)) : 1; L.on = damp(L.on, hero.light ? (story.clinch ? 0.085 : near) : 0, near < L.on ? 22 : 6, dt); } L.p.set(0, 0.165, 0.14).applyMatrix4(b.head.matrixWorld); { const t = hero.lookAt, staged = story.shot && hero.locked && t?.isVector3; if (staged && t.distanceToSquared(L.p) > 0.04) _a.copy(t).sub(L.p).normalize(); else cam.forward(_a); L.d.lerp(_a, 1 - Math.exp(-dt * (staged ? 5 : 11))).normalize(); }
-    const pe = story.pen, cg = this.stage.cage.root.position, lift = Math.abs(cg.y), ck = (cg.z < 0 ? 1 : smooth(0.1, 2, lift)) * (0.9 + 0.1 * Math.sin(this.time * 31) * Math.sin(this.time * 7.3)); { const fl = this.stage.flick, on = this.bulb.on = ck * this.stage.power * (fl > 0 && Math.sin(Math.floor(this.time * 21) * 91.7) * 0.5 + 0.5 < fl ? 0.08 : 1); U.uFireP.value[7].set(cg.x, cg.y + 0.35, cg.z, 2.8); U.uFireC.value[7].set(0.34 * on, 0.30 * on, 0.24 * on); }   /* the bulb itself throws shadows (keylights.js); this is what comes back from the floor of the cage */ if (pe && pe.on) { L.p.copy(pe.p); L.d.copy(pe.d); L.on = 0.10; }
+    const pe = story.pen, cg = this.stage.cage.root.position, lift = Math.abs(cg.y), ck = (cg.z < 0 ? 1 : 0.6 + 0.4 * smooth(0.1, 2, lift)) * (0.9 + 0.1 * Math.sin(this.time * 31) * Math.sin(this.time * 7.3)); { const fl = this.stage.flick, on = this.bulb.on = ck * this.stage.power * (fl > 0 && Math.sin(Math.floor(this.time * 21) * 91.7) * 0.5 + 0.5 < fl ? 0.08 : 1); U.uFireP.value[7].set(cg.x, cg.y + 0.35, cg.z, 2.8); U.uFireC.value[7].set(0.60 * on, 0.53 * on, 0.43 * on); }   /* the bulb itself throws shadows (keylights.js); this is what comes back from the floor of the cage */ if (pe && pe.on) { L.p.copy(pe.p); L.d.copy(pe.d); L.on = 0.10; }
     this.lFlash.visible = L.on > 0.01; this.lFlash.position.copy(L.p); this.lFlash.target.position.copy(L.p).addScaledVector(L.d, 5); this.lFlash.target.updateMatrixWorld(); this.lFlash.intensity = 46 * L.on; hero.b.mesh.material.userData.u.uEmit.value.setRGB(0.25 + 9 * L.on, 0.24 + 8 * L.on, 0.2 + 6.2 * L.on); this.mate.b.mesh.material.userData.u.uEmit.value.setRGB(5, 4.6, 3.8);
     U.uSpotP.value[4].set(L.p.x, L.p.y, L.p.z, 26); U.uSpotD.value[4].set(L.d.x, L.d.y, L.d.z, Math.cos(0.40)); U.uSpotC.value[4].set(3.4 * L.on, 3.1 * L.on, 2.6 * L.on);
   }
@@ -116,7 +118,7 @@ class Game {
     lampU.uFr.value = (lampU.uFr.value + 0.61803399) % 1;
     const { story, hero } = this; this.r.info.reset(); this.comb(); this.stage.shadows(this.camera);
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
-    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), people: this.doubles(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
+    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), people: this.doubles(), things: this.things(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }
   finish() { this.state = 'end'; this.sfx?.pause(1.6); document.body.classList.remove('playing'); this.input.on = false; this.input.unlock(); $('ttl').textContent = '収容率97%'; $('lead').textContent = 'プロローグ　終わり'; $('go').textContent = 'もう一度'; $('cont').hidden = true; $('go').disabled = false; $('menu').classList.remove('off'); }
 }
