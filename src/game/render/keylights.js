@@ -19,6 +19,10 @@ export class KeyLights {
   // its map stays good while everything rides along
   carry(root, l) { const k = this.make({ ...l, p: [0, 0, 0], d: [0, -1, 0] }); k.root = root; k.at = new THREE.Vector3(...l.at); k.own = []; root.traverse((o) => { if (o.isMesh && !o.material.transparent) k.own.push(o); }); k.on = 0; this.lamps.push(k); this.follow(k); return k; }
   follow(k) { const { c, p } = k; p.copy(k.at).applyMatrix4(k.root.matrixWorld); k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; c.position.copy(p); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); }
+  // a lamp that swings (k.spare; whoever moves it sets k.p). Everything around it has to be drawn again to follow, so that is
+  // done every second or third frame and only when it has gone three millimetres; in between, its map and the place the map
+  // was drawn from stay together, or the shadows would tremble
+  sway(k) { const c = k.c, t = this.turn; if (c.position.distanceToSquared(k.p) < 9e-6 || (k.drawn && t - k.drawn < (this.size < 1024 ? 3 : 2))) return false; k.drawn = t; c.position.copy(k.p); c.far = k.l.range * 0.8; c.updateProjectionMatrix(); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (k.slot >= 0) lampU.uKM.value[k.slot].copy(k.m); k.kept = -1; return true; }
   // root: set pieces drawn with the set material; crowds: Horde instances
   cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat) this.solid.push(o); }); this.crowd = crowds; this.still = this.solid.map((o) => ({ o, s: this.sign(o) })); this.moving = []; }
   // where a piece stands and whether it is there at all; a piece that ever changes stops being part of the still set
@@ -49,7 +53,7 @@ export class KeyLights {
   people(k) { const S = this.scene, r = this.r; S.children.length = 0; for (const a of this.actors) { let v = a.visible || a.userData.ghost; for (let o = a.parent; o; o = o.parent) if (!o.visible) v = false; if (v && a.skeleton.bones[0].position.distanceTo(k.p) < k.l.range) S.children.push(this.proxy(a)); } if (S.children.length) { S.overrideMaterial = this.skin; r.render(S, k.c); S.overrideMaterial = null; } S.children.length = 0; }
   update(cam, every = false) {
     this.sift();
-    const [fresh, near] = this.pick(cam), r = this.r, t = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; const todo = new Set(every ? near : fresh); if (!every) { const n = near.length, t = this.turn++; todo.add(near[0]); todo.add(near[1 + t % Math.min(3, n - 1)]); if (n > 4) todo.add(near[4 + t % (n - 4)]); }
+    const [fresh, near] = this.pick(cam), r = this.r, t = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; const todo = new Set(every ? near : fresh); if (!every) { const n = near.length, t = this.turn++; todo.add(near[0]); todo.add(near[1 + t % Math.min(3, n - 1)]); if (n > 4) todo.add(near[4 + t % (n - 4)]); for (const k of near) if (k.spare && this.sway(k)) todo.add(k); }
     for (const k of todo) if (k) this.draw(k); r.autoClear = ac; r.setRenderTarget(t);
   }
 }
