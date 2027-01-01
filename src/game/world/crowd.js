@@ -18,11 +18,11 @@ function bend(out, o, set, at, x, y, z) {
 const CALM = [[0, 1, 2, 0, 3], [1, 2, 0, 1, 3], [2, 0, 1, 2, 2], [3, 0, 3, 1], [4, 7], [5, 6], [6, 5], [7, 4]], ROUSED = [[0, 2, 1], [1, 2, 0], [2, 1, 2], [0, 1, 2], [4, 7, 2], [2, 7, 5], [2, 7, 6], [7, 4, 2]];
 
 class Crowd {
-  constructor(n, baked) { this.n = n; this.D = baked.data; this.F = baked.frames; this.fps = baked.fps; this.clips = baked.clips; this.T = 0; this.W = []; this.np = 3; this.M = Array.from({ length: n }, (_, i) => this.born(i)); }
+  constructor(n, baked) { this.n = n; this.D = baked.data; this.F = baked.frames; this.fps = baked.fps; this.clips = baked.clips; this.len = this.clips.map((c) => (c.go ? 1 : this.F / this.fps / c.per)); this.T = 0; this.W = []; this.np = 3; this.M = Array.from({ length: n }, (_, i) => this.born(i)); }
   born() { return { a: 0, b: 0, ta: 0, tb: 0, k: 0, s: R() * 997, nod: 0, nodv: 0, turn: 0, turnv: 0, lean: 0, leanv: 0, side: 0, sidev: 0, gx: 0, gy: 0, pitch: 0 }; }
   // over to another clip, at a place of its own in it
   take(m, c, at = R()) { if (m.b !== m.a || c === m.a) return; m.b = c; m.tb = at * this.F; m.k = 0; }
-  run(m, dt, rate, over) { m.ta = (m.ta + dt * this.fps * rate) % this.F; if (m.b !== m.a) { m.tb = (m.tb + dt * this.fps * rate) % this.F; m.k += dt / over; if (m.k >= 1) { m.a = m.b; m.ta = m.tb; m.k = 0; } } }
+  run(m, dt, rate, over) { m.ta = (m.ta + dt * this.fps * rate * this.len[m.a]) % this.F; if (m.b !== m.a) { m.tb = (m.tb + dt * this.fps * rate * this.len[m.b]) % this.F; m.k += dt / over; if (m.k >= 1) { m.a = m.b; m.ta = m.tb; m.k = 0; } } }
   blend(m, out, o) {
     const D = this.D, F = this.F, put = (c, t, w, add) => { const f = t | 0, u = (t - f) * w, v = w - u, p = (c * F + f) * N, q = (c * F + (f + 1) % F) * N; if (add) for (let j = 0; j < N; j++) out[o + j] += D[p + j] * v + D[q + j] * u; else for (let j = 0; j < N; j++) out[o + j] = D[p + j] * v + D[q + j] * u; };
     const k = smooth(0, 1, sat(m.k)); put(m.a, m.ta, 1 - k, false); if (k > 0) put(m.b, m.tb, k, true);

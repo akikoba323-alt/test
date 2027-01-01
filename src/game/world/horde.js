@@ -20,10 +20,10 @@ export function bakeClips(clips) {
   clips.forEach((c, ci) => {
     const b = new Body(none, nm, c.style, c.seed ?? ci + 1); b.place(0, 0, 0, 0);
     const go = (dt) => { c.pose(b, b.t, dt); b.pos.addScaledVector(b.vel, dt); b.update(dt); c.after?.(b, b.t); }; for (let i = 0; i < (c.warm ?? 90); i++) go(1 / FPS);
-    let per = FRAMES / FPS; const walks = Math.hypot(b.vel.x, b.vel.z) > 0.3; if (walks) { const P = b.phase; let n = 0, t = 0, last = P; while (n < 2 && t < 8) { go(1 / 240); t += 1 / 240; if ((last - P + 1) % 1 > 0.5 && (b.phase - P + 1) % 1 < 0.5) n++; last = b.phase; } per = t; } info.push({ per, aim: !!c.aim, go: walks ? { v: Math.hypot(b.vel.x, b.vel.z), per } : null });
-    const rec = [], N = FRAMES + 14;
+    let per = c.secs || FRAMES / FPS; const walks = Math.hypot(b.vel.x, b.vel.z) > 0.3; if (walks) { const P = b.phase; let n = 0, t = 0, last = P; while (n < 2 && t < 8) { go(1 / 60); t += 1 / 60; const d = (b.phase - P + 1) % 1; if ((last - P + 1) % 1 > 0.5 && d < 0.5 && ++n === 2) t -= d / ((b.phase - last + 1) % 1) / 60; last = b.phase; } per = t; } info.push({ per, aim: !!c.aim, go: walks ? { v: Math.hypot(b.vel.x, b.vel.z), per } : null });
+    const rec = [], N = FRAMES + 14, sub = Math.max(1, Math.round(per / FRAMES * FPS));
     for (let f = 0; f < N; f++) {
-      go(per / FRAMES);
+      for (let i = 0; i < sub; i++) go(per / FRAMES / sub);
       const a = new Float32Array(NB * 12);
       b.rig.bones.forEach((bo, i) => { m.multiplyMatrices(bo.matrixWorld, b.skeleton.boneInverses[i]); const e = m.elements; const tx = e[12] - b.pos.x, tz = e[14] - b.pos.z; a.set([e[0], e[4], e[8], tx, e[1], e[5], e[9], e[13], e[2], e[6], e[10], tz], i * 12); });
       rec.push(a);
