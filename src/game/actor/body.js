@@ -364,10 +364,15 @@ export class Body {
   aim(x, y, z, k) {
     const B = this.b, c = qi.copy(B.hips.quaternion).multiply(B.sp1.quaternion).multiply(B.sp2.quaternion).multiply(B.chest.quaternion), up = 1 - 2 * (c.x * c.x + c.z * c.z); k *= smooth(0.15, 0.5, up);
     if (k > 0.001) {
-      eu.setFromQuaternion(q1.copy(c).invert().multiply(q2.setFromEuler(eu.set(x * DEG, y * DEG, z * DEG, 'YXZ'))), 'YXZ'); const X = soft(eu.x / DEG, eu.x < 0 ? 54 : 48), Y = soft(eu.y / DEG, 78), Z = soft(eu.z / DEG, 38);
-      q1.setFromEuler(eu.set(X * 0.45 * DEG, Y * 0.42 * DEG, Z * 0.40 * DEG, 'YXZ')); q2.setFromEuler(eu.set(X * DEG, Y * DEG, Z * DEG, 'YXZ')); q2.premultiply(qy.copy(q1).invert()); B.neck.quaternion.slerp(q1, k); B.head.quaternion.slerp(q2, k);
+      q1.copy(c).invert().multiply(q2.setFromEuler(eu.set(x * DEG, y * DEG, z * DEG, 'YXZ'))); this.bow(q1, k);
     }
     c.multiply(B.neck.quaternion).multiply(B.head.quaternion); v4.set(0, 0, 1).applyQuaternion(c); this.lookS[0].x = Math.atan2(v4.x, v4.z); this.lookS[1].x = -Math.asin(clamp(v4.y, -1, 1));
+  }
+  // the head turned q against the chest, shared out between neck and head, as far as they go. Bent over and looking to the side the neck goes over sideways: that is a limit too
+  bow(q, k) {
+    const B = this.b; eu.setFromQuaternion(q, 'YXZ'); const X = soft(eu.x / DEG, eu.x < 0 ? 54 : 48); let Y = soft(eu.y / DEG, 78), Z = soft(eu.z / DEG, 38);
+    const u = Math.cos(Z * DEG) * Math.cos(X * DEG), w = Math.cos(Z * DEG) * Math.sin(X * DEG) * Math.sin(Y * DEG) - Math.sin(Z * DEG) * Math.cos(Y * DEG), a = Math.acos(clamp(u, -1, 1)) / DEG * w / Math.max(0.01, Math.sqrt(1 - Math.min(1, u * u))); if (Math.abs(a) > 20) { const f = soft(a, 42) / a; Y *= f; Z *= f; }
+    q1.setFromEuler(eu.set(X * 0.45 * DEG, Y * 0.42 * DEG, Z * 0.40 * DEG, 'YXZ')); q2.setFromEuler(eu.set(X * DEG, Y * DEG, Z * DEG, 'YXZ')); q2.premultiply(qy.copy(q1).invert()); B.neck.quaternion.slerp(q1, k); B.head.quaternion.slerp(q2, k);
   }
   // how far the body gets in t seconds if it goes on like this; slowing down it comes to rest, it does not turn back. less: metres short of that
   coast(t, less, out) {
@@ -464,7 +469,7 @@ export class Body {
     if (W.lengthSq() > 1e-7) {
       worldQuat(B.head, q2); const a = W.length(); v1.copy(W).applyAxisAngle(UP, this.yaw).divideScalar(a);
       for (const [n, k] of [['hips', 0.34], ['sp1', 0.30], ['sp2', 0.36], ['chest', 0.34]]) { worldQuat(B[n], q1); setWorldQuat(B[n], qy.setFromAxisAngle(v1, a * k).multiply(q1)); B[n].updateMatrixWorld(true); }
-      worldQuat(B.head, q1); setWorldQuat(B.head, q1.slerp(q2, 0.75)); B.head.updateMatrixWorld(true);
+      worldQuat(B.head, q1).slerp(q2, 0.75); worldQuat(B.chest, qy).invert(); this.bow(q1.premultiply(qy), 1); B.neck.updateMatrixWorld(true);
     }
     const P = v3.setFromMatrixPosition(B.sp2.matrixWorld), add = sv.set(0, 0, 0);
     for (const s of ['L', 'R']) { const h = E[s]; if (h.w < 0.05) continue; v1.copy(h.p); if (h.qw > 0.002) v1.addScaledVector(sw.set(0, 0.075, 0).applyQuaternion(h.q), h.qw); const S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld); v1.sub(S0); const l = v1.length(), e = clamp(l - full, 0, 0.3) * h.w; if (e <= 0) continue; S0.sub(P); const r2 = Math.max(0.05, S0.lengthSq()); add.add(S0.cross(v1.multiplyScalar(e / l)).divideScalar(r2)); }
