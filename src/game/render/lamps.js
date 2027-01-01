@@ -18,7 +18,7 @@ export const lampU = {
   tKey: { value: noKey }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) },
   // baked light volumes: A = the hall, B = everything indoors (offices are stored behind the lower level)
   tGA0: { value: null }, tGA1: { value: null }, tGB0: { value: null }, tGB1: { value: null },
-  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uStill: { value: 0 }, uGBz: { value: 0 }, uKN: { value: 6 }, uQuad: { value: 0 }, uFr: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
+  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uStill: { value: 0 }, uGBz: { value: 0 }, uKN: { value: 6 }, uQuad: { value: 0 }, uFr: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 }, uBounce: { value: 0.5 },   // uBounce: how strongly a face is lit from the side it is looked at (post.js sets it from the exposure)
 };
 export const PIT = -9.5;
 // Shaders are worked out for two by two points at a time, and a point may ask how a value differs from its neighbours'. Some
@@ -38,6 +38,7 @@ uniform vec4 uSpotP[5]; uniform vec4 uSpotD[5]; uniform vec3 uSpotC[5]; uniform 
 precision highp sampler3D;
 uniform sampler3D tGA0, tGA1, tGB0, tGB1; uniform vec3 uGA0, uGA1, uGB0, uGB1; uniform float uGBz, uOffice, uCorr; uniform vec3 uTone;
 precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex, uFr; uniform int uKN; uniform float uQuad; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8];
+uniform float uBounce; float gAmb = 0.0; vec3 gDom = vec3(0.0), gTint = vec3(1.0);
 #ifdef SSS
 vec3 gSoftN; float gSoft = 0.0;
 #endif
@@ -54,6 +55,10 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
   // the body that casts is coarse and its face does not move: on skin it must not draw blobs of itself. What is left are
   // the shadows of things a hand's breadth away, hat, chin, other people; the small ones come from the picture (post.js)
   Pk += (gSoftN * 0.016 + normalize(uKP[i].xyz - P) * 0.030) * gSoft;
+#endif
+#ifdef HAIRKK
+  // hair lies on a coarse head that casts for it: without this it stands in its own shadow and turns black
+  Pk += N * 0.008 + normalize(uKP[i].xyz - P) * 0.034;
 #endif
   vec4 q = uKM[i] * vec4(Pk, 1.0); if (q.w <= 0.0) return 1.0; vec3 nd = q.xyz / q.w; q.xyz = nd * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return 1.0;
   vec2 tile = vec2(float(i % 4), float(i / 4)); float s = 0.0;
@@ -80,7 +85,7 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
 }
 #ifdef SSS
 // light that enters skin comes out again a little further on, red furthest
-vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.145, 0.115, 0.100); return mix(vec3(max(nl, 0.0)), max((vec3(dot(gSoftN, L)) * 0.8 + nl * 0.2 + w) / (1.0 + w) / (1.0 + w * 0.5), 0.0), gSoft); }
+vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.145, 0.115, 0.100); return mix(vec3(max(nl, 0.0)), max((mix(vec3(nl), vec3(dot(gSoftN, L)), vec3(0.78, 0.48, 0.36)) + w) / (1.0 + w) / (1.0 + w * 0.5), 0.0), gSoft); }   /* red travels far and hides the grain, blue stays where it fell and shows it */
 #endif
 #ifdef HAIRKK
 // a strand is a thin thread: one narrow pale highlight drawn towards the root, one wide one in the colour of the hair
@@ -113,7 +118,7 @@ void giAt(vec3 P, vec3 N, out vec3 R0, out vec3 D) {
   D = g1.xyz * 2.0 - 1.0;
 }
 void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spec) {
-  diff = vec3(0.022, 0.023, 0.024); spec = vec3(0.0); vec3 R0, D; giAt(P, N, R0, D);
+  diff = vec3(0.022, 0.023, 0.024); spec = vec3(0.0); vec3 R0, D; giAt(P, N, R0, D); gDom = D; gAmb = dot(R0, vec3(0.3, 0.6, 0.1)); gTint = R0;
 #ifdef KEYROT
   { vec3 f = cross(dFdx(P), dFdy(P)); float l = dot(f, f); gFace = l > 1e-26 ? f * inversesqrt(l) : N; if (dot(gFace, Vd) < 0.0) gFace = -gFace; }
 #endif
@@ -143,7 +148,7 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
       for (int i = 0; i < 8; i++) ks8[i] = mix(ks8[i], i < 4 ? a[i & 3] : b[i & 3], kw8[i]); }
 #endif
     for (int i = 0; i < 8; i++) { // the fixtures themselves, each with its shadow
-      if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk), cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w;
+      if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk), cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w; gAmb += dot(uKC[i].rgb, vec3(0.3, 0.6, 0.1)) * I * 0.12; gTint += uKC[i].rgb * I * 0.12;
 #ifdef SSS
       // what the lamp throws on chest, table and floor comes back to a face from the other side
       diff += uKC[i].rgb * vec3(1.0, 0.94, 0.86) * I * gSoft * 0.065 * (0.55 - 0.45 * dot(gSoftN, Lk));
@@ -202,9 +207,15 @@ ${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 
   ${o.hair ? 'gHair = diffuseColor.rgb;' : ''}
   vec3 ld, ls; hallLight(vWPl, wN, wV, roughnessFactor, ld, ls);
   float aoL = ${o.ao || '1.0'};
+  ${o.sss || o.hair ? `{ // a face is never left to one lamp: the light in the room comes back to it from walls, floor and clothes on the side one
+    // stands on, a little above the eyes and from the side the strongest lamp is on. Only as much as there is light around
+    vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), wV) + vec3(1e-4, 0.0, 0.0)), Lf = normalize(wV * 0.72 + rt * clamp(dot(gDom, rt) * 3.0, -1.0, 1.0) * 0.60 + vec3(0.0, 0.40, 0.0)); float nf = dot(wN, Lf);
+    vec3 E = mix(vec3(1.0), gTint / max(dot(gTint, vec3(0.3, 0.6, 0.1)), 1e-4), 0.55) * uBounce * gAmb / (gAmb + 0.035);
+    ${o.sss ? `float m = max(gSoft, min(1.0, gEye * 2.0)); ld += E * m * skinN(nf, Lf); float a = max(roughnessFactor * roughnessFactor, 0.10), nh = max(dot(wN, normalize(Lf + wV)), 0.0), a2 = a * a, dn = nh * nh * (a2 - 1.0) + 1.0; ls += E * m * max(nf, 0.0) * min(a2 / (3.1416 * dn * dn), 6.0) * 0.045; ls += E * gEye * 2.2 * smoothstep(0.962, 0.985, dot(reflect(-wV, wN), Lf));   /* the spark in the eye */`
+    : `ld += E * clamp((nf + 0.4) / 1.4, 0.0, 1.0) * 0.8; ls += E * 0.55 * smoothstep(-0.2, 0.4, nf) * strand(Lf, wV, wN);`} }` : ''}
   ${o.fill ? `{ vec3 R0, D; giAt(vWPl, wV, R0, D); ld += (vec3(0.060) + mix(R0, vec3(dot(R0, vec3(0.3, 0.5, 0.2))), 0.5) * 0.85) * (0.35 + 0.65 * max(dot(wN, wV), 0.0)) * ${o.fill.toFixed(2)}; }` : ''}   // what comes back from the walls on the side you look from, too fine for the baked light
   reflectedLight.indirectDiffuse += ld * material.diffuseColor * aoL * ${(o.gain ?? 1).toFixed(2)};
-  ${o.sss ? 'ls *= mix(1.0, 0.66, gSoft);' : ''}
+  ${o.sss ? 'ls *= mix(1.0, 0.54, gSoft);' : ''}
   reflectedLight.indirectSpecular += ls * aoL * ${(o.shine ?? 1).toFixed(2)};
 }`);
 }

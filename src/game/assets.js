@@ -58,6 +58,8 @@ export async function loadGeometry(name) {
   const T = is === 4 ? Uint32Array : Uint16Array; let o = base + n * S; const list = (c) => { const a = new T(buf.slice(o, o + c * is)); o += Math.ceil(c * is / 4) * 4; return a; }; g.setIndex(new THREE.BufferAttribute(list(ni), 1));
   const L = []; if (o + 4 <= buf.byteLength) { let c = dv.getUint32(o, true); o += 4; while (c--) { const k = dv.getUint32(o, true); o += 4; L.push(list(k)); } }
   if (L[0]) g.userData.shade = L[0]; if (L[2]?.length) g.userData.hair = L[2]; if (L[1]?.length) { const f = g.userData.far = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(new THREE.BufferAttribute(L[1], 1)); f.userData.shade = L[0]; }
+  if (L[2]?.length) hairline(g);
+  if (L[3]?.length) { const f = g.userData.off = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(new THREE.BufferAttribute(L[3], 1)); f.userData.shade = L[4]; }   // for the back of a crowd (tools/game/squeeze.mjs, further)
   g.computeBoundingSphere();
   if (g.userData.far) g.userData.far.boundingSphere = g.boundingSphere; return g;
 }

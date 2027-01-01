@@ -28,7 +28,7 @@ export const TABLES = {
 const slot = Array.from({ length: 8 }, () => ({ c: [0.2, 0.2, 0.2], r: 0.6, k: 0 }));
 TABLES.jonah = slot.map((t) => ({ ...t })); TABLES.marcus = slot.map((t) => ({ ...t }));
 // who he is: age, suit, helmet, skin, hair, iris, number
-TABLES.jonah.who = { old: 0.15, suit: [0.086, 0.118, 0.122], hat: [0.50, 0.49, 0.45], skin: [0.300, 0.190, 0.138], hair: [0.030, 0.024, 0.020], iris: [0.060, 0.030, 0.014], no: '31' };
+TABLES.jonah.who = { old: 0.15, suit: [0.086, 0.118, 0.122], hat: [0.50, 0.49, 0.45], skin: [0.300, 0.190, 0.138], hair: [0.058, 0.040, 0.029], iris: [0.060, 0.030, 0.014], no: '31' };
 TABLES.marcus.who = { old: 1.0, suit: [0.118, 0.140, 0.132], hat: [0.42, 0.135, 0.030], skin: [0.400, 0.235, 0.172], hair: [0.155, 0.148, 0.138], iris: [0.070, 0.105, 0.115], no: '08' };
 { // above ground. Same two faces, plus the people who stay up there
   const W = (o) => slot.map((t) => ({ ...t })), mk = (n, who) => { TABLES[n] = W(); TABLES[n].who = { mouth: 1, coat: n !== 'jonah0', ...who }; }; const J = TABLES.jonah.who, K = TABLES.marcus.who;
@@ -173,7 +173,7 @@ ${who?.civil ? '' : 'totalEmissiveRadiance += uEmit * vEx.r;'}`)
 reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
 reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.10, 0.04, 0.03);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');   // tells the frame builder that this moves by itself
+    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${who ? 'gFine > 0.5 ? 0.42 : 0.5' : '0.5'};`);   // tells the frame builder that this moves by itself
     sh.fragmentShader = dissolve(sh.fragmentShader);
     patchLamps(sh, { ao: 'gAO', fade: true, sss: !!who, fill: who ? 0.38 : dead ? 0.15 : 0.30 });
   };
