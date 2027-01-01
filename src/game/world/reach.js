@@ -133,7 +133,7 @@ export class Reachers {
   // the one they do not want lays the back of his left hand on it: k 0..1 how far he has got. Goes where the pose of a person is made (mate.pose)
   lay(b, k) {
     const H = b.hand.L, sn = Math.sin(b.yaw), c = Math.cos(b.yaw), put = (o, l, y, f) => o.set(c * l + sn * f, y, -sn * l + c * f);
-    put(X, 1, 0, 0.15).normalize(); put(Y, 0.1, -0.2, -1); Y.addScaledVector(X, -Y.dot(X)).normalize(); Z.crossVectors(X, Y); (H.q ||= new THREE.Quaternion()).setFromRotationMatrix(m.makeBasis(X, Y, Z)); H.p.copy(this.touch); H.pole = put(H.pole || V(), 0.05, -0.8, -0.6); H.w = smooth(0, 1, k); H.on = H.w > 0.01; H.free = 1; H.grip = 0.12;
+    put(X, 0.74, 0.66, 0.12).normalize(); put(Y, 0.12, 0.22, -1); Y.addScaledVector(X, -Y.dot(X)).normalize(); Z.crossVectors(X, Y); (H.q ||= new THREE.Quaternion()).setFromRotationMatrix(m.makeBasis(X, Y, Z)); H.p.copy(this.touch); H.pole = put(H.pole || V(), 0.05, -0.8, -0.6); H.w = smooth(0, 1, k); H.on = H.w > 0.01; H.free = 1; H.grip = 0.30;
   }
   get meshes() { return this.arms.map((q) => q.mesh); }
   reset() { this.on = this.k = 0; this.want = this.ignore = null; this.slit.set?.(0); this.update(0); }
@@ -142,6 +142,6 @@ export class Reachers {
     const b0 = this.ignore && this.ignore.group.visible !== false ? this.ignore : null, man = b0 ? this.man.read(b0, this.slit, this.want, this.touch, dt) : this.man.leave(dt); let push = 0; for (const q of this.arms) push += q.push * q.m; this.slit.set?.(smooth(0.02, 0.75, this.k), clamp(this.shake.step(push * 0.5, dt), -1.5, 1.5));
     for (const q of this.arms) q.step(dt, this.slit, this.k, this.want, man, !!b0, this.arms);
     // the back of the dead hand beside him, on the side where he is; a palm's half thickness away from it
-    const q0 = this.arms.find((o) => o.past?.by === 1); d.copy(q0.W).addScaledVector(q0.H, 0.125); if (man) d.addScaledVector(man.side, -0.044); this.touch.lerp(d, 1 - Math.exp(-dt * 8));
+    const q0 = this.arms.find((o) => o.past?.by === 1); d.copy(q0.W).addScaledVector(q0.H, 0.125); if (man) { d.addScaledVector(man.side, -0.034); d.y -= 0.030; } this.touch.lerp(d, 1 - Math.exp(-dt * 8));
   }
 }
