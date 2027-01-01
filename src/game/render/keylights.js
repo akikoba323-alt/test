@@ -3,7 +3,7 @@
 // samples. The baked volume keeps only what has bounced.
 import * as THREE from 'three';
 import { lampU, quadTest } from './lamps.js';
-const _p = new THREE.Vector3(), COLS = 4, ROWS = 2, N = COLS * ROWS, FOV = 140;
+const ONE = { x: 1, y: 1, z: 1 }, _p = new THREE.Vector3(), COLS = 4, ROWS = 2, N = COLS * ROWS, FOV = 140;
 export class KeyLights {
   constructor(renderer, lamps, size = 1024) {
     quadTest(renderer); this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
@@ -39,7 +39,7 @@ export class KeyLights {
   pick(cam) {
     const e = cam.matrixWorld.elements, P = cam.position; for (const k of this.lamps) if (k.root) this.follow(k); const all = this.lamps.filter((k) => !(k.root || k.spare) || k.on > 0.01).map((k) => { const dx = k.p.x - P.x, dy = k.p.y - P.y, dz = k.p.z - P.z, d = Math.hypot(dx, dy, dz), f = -(dx * e[8] + dy * e[9] + dz * e[10]); return [d + ((k.p.z > 0) !== (P.z > 0.2) ? 400 : 0) + (f < -k.l.range * 0.8 ? 40 : 0) - Math.min(4, k.lum), k, d]; }).sort((a, b) => a[0] - b[0]).slice(0, N), want = new Set(all.map((a) => a[1]));
     const fresh = []; this.slots.forEach((k, i) => { if (k && !want.has(k)) { k.slot = -1; this.slots[i] = null; } }); for (const [, k] of all) if (k.slot < 0) { const i = this.slots.indexOf(null); this.slots[i] = k; k.slot = i; fresh.push(k); }
-    this.slots.forEach((k, i) => { if (!k) { lampU.uKC.value[i].w = 0; return; } const d = k.p.distanceTo(P); lampU.uKP.value[i].set(k.p.x, k.p.y, k.p.z, k.l.range); lampU.uKD.value[i].set(...k.l.d, k.l.cos); lampU.uKC.value[i].set(...k.l.c, THREE.MathUtils.smoothstep(46 - d, 0, 10) * (k.on ?? 1)); lampU.uKM.value[i].copy(k.m); });
+    this.slots.forEach((k, i) => { if (!k) { lampU.uKC.value[i].w = 0; return; } const d = k.p.distanceTo(P); lampU.uKP.value[i].set(k.p.x, k.p.y, k.p.z, k.l.range); lampU.uKD.value[i].set(...k.l.d, k.l.cos); { const t = k.p.z > 0.2 && !k.src ? lampU.uTone.value : ONE, c = k.l.c; lampU.uKC.value[i].set(c[0] * t.x, c[1] * t.y, c[2] * t.z, THREE.MathUtils.smoothstep(46 - d, 0, 10) * (k.on ?? 1)); } lampU.uKM.value[i].copy(k.m); });
     return [fresh, all.map((a) => a[1])];
   }
   draw(k) {

@@ -26,7 +26,7 @@ export function setMaterial(noise) {
 {
   vec3 P = vOP, N = normalize(vWN), dx = dFdx(P), dy = dFdy(P); int k = int(vSurf.z + 0.5); float wear = vSurf.w, bend = min(1.0, length(fwidth(N)) / max(length(dx) + length(dy), 1e-5) * 0.012);
   vec3 alb = vCol; gR = vSurf.x; gM = vSurf.y; gE = vec3(0.0); gN = N;
-  if (k == 4) { gE = vCol * wear * uLampGain; alb = vec3(0.02); }
+  if (k == 4) { gE = vCol * wear * uLampGain * (vWPl.z > 0.2 ? uTone : vec3(1.0)); alb = vec3(0.02); }
   else if (k == 10) { vec4 a = nz(P * 1.7); gR = clamp(gR + (a.g - 0.5) * 0.25 * wear, 0.04, 1.0); alb *= 0.9 + 0.2 * a.r; }
   else {
     float up = clamp(N.y, 0.0, 1.0), side = 1.0 - abs(N.y), dist = length(cameraPosition - vWPl);

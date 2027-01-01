@@ -103,7 +103,7 @@ export class Sfx {
   step(p, sp, steel, own, wood, how) {
     const run = sp > 2.3, kind = typeof wood === 'string' ? wood : wood ? 'wood' : steel ? 'steel' : run ? 'saltRun' : 'salt', soft = sp < 1.05 ? 9 : 0, l = (own ? -34 : how === 'shoe' ? -33 : how === 'boot' ? -28 : -30) + clamp(-3, 7, (sp - 1.55) * 4.2) - soft, o = { to: own ? 'foley' : 'world', wet: own ? -5 : -2 };
     if (how === 'dead') { if (wood) { this.put(kind, l - 1, p, { ...o, rate: U(0.78, 0.88) }); this.put('scuff', l, p, { ...o, delay: 0.06, rate: U(0.95, 1.15) }); return; } this.put('drag', l + 3, p, { ...o, rate: U(0.85, 1.05) }); if (run) this.put('saltRun', l - 2, p, { ...o, rate: U(0.82, 0.95) }); return; }
-    this.put(kind, l, p, { ...o, rate: how === 'boot' ? U(0.82, 0.92) : how === 'shoe' ? U(1.02, 1.14) : undefined }); if (how === 'boot') this.put('gear', l - 7, p, { ...o, delay: U(0.02, 0.08) });
+    this.put(kind, l - (kind === 'lino' ? 3.5 : kind === 'earth' ? 1.5 : 0), p, { ...o, rate: how === 'boot' ? U(0.82, 0.92) : how === 'shoe' ? U(1.02, 1.14) : undefined }); if (how === 'boot') this.put('gear', l - 7, p, { ...o, delay: U(0.02, 0.08) });
   }
   swish(p, sp, own, suit) { this.put(suit ? 'suit' : 'cloth', (own ? -45 : -42) + clamp(-3, 9, (sp - 1.5) * 5) - (suit ? 0 : 5), p, { to: own ? 'foley' : 'world', wet: -12, rate: U(0.9, 1.15) + (sp > 2.3 ? 0.15 : 0) }); }
   // ---- lungs. e: 0 resting .. 1 finished. Inside the mask there is no room around it
@@ -155,7 +155,7 @@ export class Sfx {
   // ---- things in hands
   // sec given: a line of writing that long. Without: one stroke
   pen(sec, p) { if (!sec) { this.put('pen', -41, p || null, { wet: -12 }); return; } for (let t = 0; t < sec; t += U(0.09, 0.26) + (Math.random() < 0.15 ? 0.22 : 0)) this.put('pen', -40, p || null, { delay: t, wet: -12, rate: U(0.85, 1.2), vary: 3 }); }
-  thing(p, k = 1) { const n = this.what?.(p) || 'shoe'; this.put(n, (n === 'keys' ? -33 : n === 'glasses' ? -36 : n === 'paper' ? -34 : -32) + lin(k), p, { wet: -7 }); }
+  thing(p, k = 1) { const m = this.what?.(p) || 'shoe', n = m === 'lighter' ? 'glasses' : m === 'tape' ? 'shoe' : m; if (n !== m) { this.put(n, -38 + lin(k), p, { wet: -7, rate: m === 'lighter' ? 0.78 : 1.4 }); return; } this.put(n, (n === 'keys' ? -33 : n === 'glasses' ? -36 : n === 'paper' ? -34 : -32) + lin(k), p, { wet: -7 }); }
   // v metres a second: a box of papers pulled over the boards. It is the only thing that says where the one who pulls it is
   haul(p, v) { const now = this.c.currentTime; if (v < 0.06 || now < (this.hauled ?? 0)) return; const e = this.put('haul', -22 + clamp(-7, 3, 16 * Math.log10(v / 0.5)), p, { wet: -1, rate: U(0.86, 1.1), vary: 2, ear3d: true }); this.hauled = now + (e ? e.s.buffer.duration * U(0.50, 0.72) : 0.3); }
   board(p, k = 1) { this.put('lid', -28 + lin(k), p, { wet: -6 }); this.put('cloth', -40 + lin(k), p, { wet: -10 }); }
@@ -164,7 +164,7 @@ export class Sfx {
   tape() { this.put('tape', -27, null, { wet: -12, vary: 1, rate: U(0.97, 1.03) }); }
 
   // one turn of tape coming away; a tube of glass back into its rack; something steel laid in a dish; paper under a hand
-  peel(p, k = 1) { return this.put('peel', -31 + lin(k), p || null, { wet: p ? -4 : -10, vary: 1.5, rate: U(0.92, 1.06) }); }
+  peel(p, k = 1) { return this.put('peel', -34 + lin(k), p || null, { wet: p ? -4 : -10, vary: 1.5, rate: U(0.92, 1.06) }); }
   vial(p, k = 1) { this.put('vial', -33 + lin(k), p || null, { wet: p ? -3 : -10, vary: 1.5 }); }
   tray(p, k = 1) { this.put('tray', -32 + lin(k), p || null, { wet: p ? -2 : -9, vary: 2 }); }
   paper(k = 1, p) { this.put('crinkle', -36 + lin(k), p || null, { wet: p ? -4 : -12, vary: 2 }); }
