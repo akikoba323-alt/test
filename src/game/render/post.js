@@ -13,7 +13,7 @@ class Pass {
 }
 const V2 = () => new THREE.Vector2(), V3 = () => new THREE.Vector3(), M4 = () => new THREE.Matrix4();
 const LIN = 'float lz(float d, vec2 nf) { return nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }\nfloat ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }\n';
-const NL = 16, NS = 5;
+const NL = 16, NS = 5, WB = 0.52, smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const HALF = `uniform sampler2D tD; uniform vec2 nf; void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2; float a = texelFetch(tD, p, 0).r, b = texelFetch(tD, p + ivec2(1, 1), 0).r; float d = (int(gl_FragCoord.x + gl_FragCoord.y) & 1) == 0 ? min(a, b) : max(a, b); gl_FragColor = vec4(nf.x * nf.y / (nf.y - d * (nf.y - nf.x))); }`;
 
@@ -107,7 +107,7 @@ const HAL = Array.from({ length: 32 }, (_, i) => [2, 3].map((b) => { let f = 1, 
 const PRE = `uniform sampler2D t; uniform vec2 px; uniform float th; void main() { vec3 s = vec3(0.0); float W = 0.0; for (int j = -1; j <= 1; j += 2) for (int i = -1; i <= 1; i += 2) { vec3 c = texture2D(t, uvv + vec2(i, j) * px).rgb; float w = 1.0 / (1.0 + max(c.r, max(c.g, c.b))); s += c * w; W += w; } s /= W; float b = max(s.r, max(s.g, s.b)); gl_FragColor = vec4(s * max(0.0, b - th) / max(b, 1e-3), 1.0); }`;
 const DOWN = `uniform sampler2D t; uniform vec2 px; void main() { vec3 s = texture2D(t, uvv).rgb * 4.0; for (int j = -1; j <= 1; j += 2) for (int i = -1; i <= 1; i += 2) s += texture2D(t, uvv + vec2(i, j) * px).rgb; gl_FragColor = vec4(s / 8.0, 1.0); }`;
 const UP = `uniform sampler2D t, b; uniform vec2 px; uniform float k; void main() { vec3 s = vec3(0.0); s += texture2D(t, uvv + vec2(-2, 0) * px).rgb + texture2D(t, uvv + vec2(2, 0) * px).rgb + texture2D(t, uvv + vec2(0, 2) * px).rgb + texture2D(t, uvv + vec2(0, -2) * px).rgb; s += 2.0 * (texture2D(t, uvv + px).rgb + texture2D(t, uvv - px).rgb + texture2D(t, uvv + vec2(px.x, -px.y)).rgb + texture2D(t, uvv + vec2(-px.x, px.y)).rgb); gl_FragColor = vec4(texture2D(b, uvv).rgb + s / 12.0 * k, 1.0); }`;
-const FIN = LIN + `uniform sampler2D t, b; uniform float time, ev, bl, fade, vig, hurt, sat, ar, grain; uniform vec3 fadeC;
+const FIN = LIN + `uniform sampler2D t, b; uniform float time, ev, bl, fade, vig, hurt, sat, ar, grain; uniform vec3 fadeC, wb;
 vec3 film(vec3 x) { // filmic curve with a soft toe and a long shoulder, applied on a slightly desaturated basis so sodium light stays orange
   mat3 A = mat3(0.842, 0.0424, 0.0424, 0.0784, 0.878, 0.0784, 0.0792, 0.0792, 0.879), B = mat3(1.197, -0.053, -0.053, -0.098, 1.152, -0.098, -0.099, -0.099, 1.151);
   x = A * x; x = clamp((log2(max(x, 1e-6)) + 11.2) / 15.2, 0.0, 1.0); vec3 x2 = x * x, x4 = x2 * x2;
@@ -115,7 +115,7 @@ vec3 film(vec3 x) { // filmic curve with a soft toe and a long shoulder, applied
 void main() {
   vec2 c = uvv - 0.5; float r2 = dot(c * vec2(ar, 1.0), c * vec2(ar, 1.0)); vec2 ca = c * r2 * 0.0020;
   vec3 x = vec3(texture2D(t, uvv + ca).r, texture2D(t, uvv).g, texture2D(t, uvv - ca).b) + texture2D(b, uvv).rgb * bl;
-  x = film(x * ev); x = pow(max(x, 0.0), vec3(2.2)); { x = max(x, 0.0); float l0 = dot(x, vec3(0.30, 0.59, 0.11)) + 1e-5, l1 = pow(l0 * 1.17, 1.42); x = mix(pow(x * 1.17, vec3(1.42)), x * (l1 / l0), 0.62); } /* more contrast without more colour */ float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, sat * 1.02);
+  x = film(x * ev * wb); x = pow(max(x, 0.0), vec3(2.2)); { x = max(x, 0.0); float l0 = dot(x, vec3(0.30, 0.59, 0.11)) + 1e-5, l1 = pow(l0 * 1.17, 1.42); x = mix(pow(x * 1.17, vec3(1.42)), x * (l1 / l0), 0.62); } /* more contrast without more colour */ float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, sat * 1.02);
   x = mix(x, x * vec3(0.84, 1.00, 1.08) , (1.0 - smoothstep(0.0, 0.14, l)) * 0.8);           // cool, slightly green shadows
   x = x * x * 0.25 + x * 0.86; x = max(x - 0.0006, 0.0);
   x *= 1.0 - vig * smoothstep(0.16, 0.95, r2); x = mix(x, x * vec3(0.62, 0.05, 0.04), hurt * smoothstep(0.05, 0.6, r2));
@@ -148,7 +148,9 @@ void main() {
 const SHARP = `uniform sampler2D t; uniform vec2 px; uniform float k, grain, time; float L(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main() { vec3 m = texture2D(t, uvv).rgb, a = texture2D(t, uvv + vec2(0.0, px.y)).rgb, b = texture2D(t, uvv - vec2(0.0, px.y)).rgb, c = texture2D(t, uvv + vec2(px.x, 0.0)).rgb, d = texture2D(t, uvv - vec2(px.x, 0.0)).rgb; vec3 lo = min(m, min(min(a, b), min(c, d))), hi = max(m, max(max(a, b), max(c, d))), w = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, 1e-4), 0.0, 1.0)) * -k; vec3 x = clamp((m + (a + b + c + d) * w) / (1.0 + 4.0 * w), 0.0, 1.0);
   float g = fract(sin(dot(gl_FragCoord.xy + fract(time) * 517.0, vec2(12.9898, 78.233))) * 43758.5453) + fract(sin(dot(gl_FragCoord.xy + fract(time) * 311.0, vec2(39.346, 11.135))) * 24634.6345) - 1.0; gl_FragColor = vec4(x + g * grain * (1.0 - L(x) * 0.7), 1.0); }`;
-const LUM = `uniform sampler2D t; uniform vec2 px; void main() { float s = 0.0; for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec3 c = texture2D(t, uvv + (vec2(float(x), float(y)) / 4.0 - 0.375) * px).rgb; s += log2(clamp(dot(c, vec3(0.3, 0.6, 0.1)), 0.002, 8.0)); } gl_FragColor = vec4(clamp((s / 16.0 + 9.0) / 12.0, 0.0, 1.0)); }`;
+// how bright the picture is (r) and the colour of the light in it (gba), on a small grid; people count for little in the
+// second, or a face that fills the picture would be taken for the colour of the lamp
+const LUM = `uniform sampler2D t; uniform vec2 px; void main() { float s = 0.0; vec3 m = vec3(0.0); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec4 c = texture2D(t, uvv + (vec2(float(x), float(y)) / 4.0 - 0.375) * px); s += log2(clamp(dot(c.rgb, vec3(0.3, 0.6, 0.1)), 0.002, 8.0)); float S = dot(c.rgb, vec3(1.0)), w = (c.a < 0.9 ? 0.25 : 1.0) * S / (0.06 + S); m += c.rgb / max(S, 1e-4) * w; } gl_FragColor = vec4(clamp((s / 16.0 + 9.0) / 12.0, 0.0, 1.0), m / 16.0); }`;
 export class Post {
   constructor(r, q) {
     this.r = r; this.q = q;
@@ -166,8 +168,8 @@ export class Post {
     this.pLens = new Pass(LENS, { tC: null, tD: null, nf: V2(), focus: 3, ap: 0, maxR: 8, px: V2() });
     this.pMB = new Pass(MB, { tC: null, tD: null, ip: M4(), pv: M4(), hero: V3(), k: 0.4, ar: 1.7 });
     this.pPre = new Pass(PRE, { t: null, px: V2(), th: 1.1 }); this.pDown = new Pass(DOWN, { t: null, px: V2() }); this.pUp = new Pass(UP, { t: null, b: null, px: V2(), k: 1 });
-    this.pFin = new Pass(FIN, { t: null, b: null, time: 0, ev: 1, bl: 0.1, fade: 0, vig: 0.4, hurt: 0, sat: 1, ar: 1.7, grain: 0.05, fadeC: V3() }); this.pSh = new Pass(SHARP, { t: null, px: V2(), k: 0.14, grain: 0.026, time: 0 }); this.pT = new Pass(TAA, { tC: null, tD: null, tH: null, ip: M4(), pv: M4(), inS: V2(), outS: V2(), jit: V2(), fresh: 1, still: 0, cp: V3(), cd: V3(), mp: Array.from({ length: 6 }, () => new THREE.Vector4()), md: v3(6) }); this.still = 0;
-    this.pLum = new Pass(LUM, { t: null, px: V2() }); this.lum = new THREE.WebGLRenderTarget(24, 14, { depthBuffer: false }); this.ev = 1; this.evT = 1; this.evN = 0; this.evBusy = false; this.evTime = 0;
+    this.pFin = new Pass(FIN, { t: null, b: null, time: 0, ev: 1, bl: 0.1, fade: 0, vig: 0.4, hurt: 0, sat: 1, ar: 1.7, grain: 0.05, fadeC: V3(), wb: V3() }); this.pSh = new Pass(SHARP, { t: null, px: V2(), k: 0.14, grain: 0.026, time: 0 }); this.pT = new Pass(TAA, { tC: null, tD: null, tH: null, tV: null, nf: V2(), ip: M4(), pv: M4(), inS: V2(), outS: V2(), jit: V2(), fresh: 1, still: 0, cp: V3(), cd: V3(), mp: Array.from({ length: 6 }, () => new THREE.Vector4()), md: v3(6) }); this.still = 0;
+    this.pLum = new Pass(LUM, { t: null, px: V2() }); this.lum = new THREE.WebGLRenderTarget(24, 14, { depthBuffer: false }); this.ev = 1; this.evT = 1; this.evN = 0; this.evBusy = false; this.evTime = 0; this.wb = [1, 1, 1]; this.wbT = [1, 1, 1];
     this.pv = M4(); this.vp = M4(); this.ip = M4(); this.n = 0;
   }
   setQuality(q) { this.q = q; if (this.w) this.size(this.ow, this.oh, this.w, this.h); }
@@ -177,11 +179,14 @@ export class Post {
     this.scene.setSize(w, h); this.a.setSize(w, h); this.z.setSize(hw, hh); this.f.setSize(hw, hh); this.ao.setSize(hw, hh); if (grown) { this.h0.setSize(ow, oh); this.h1.setSize(ow, oh); this.ldr.setSize(ow, oh); this.n = 0; } this.p1.setSize(big ? ow : 2, big ? oh : 2); this.p2.setSize(big ? ow : 2, big ? oh : 2);
     let a = ow >> 1, b = oh >> 1; for (let i = 0; i < 6; i++) { this.mips[i].setSize(Math.max(2, a), Math.max(2, b)); this.ups[i].setSize(Math.max(2, a), Math.max(2, b)); a >>= 1; b >>= 1; }
   }
-  // the eye opens in the dark and narrows in the light, slowly and only so far
+  // the eye opens in the dark and narrows in the light, slowly and only so far; and after a while it takes half of the
+  // colour of the lamps for white. Light that is nearly one colour (the alarm) stays what it is
   adapt(t, f) {
-    const r = this.r, dt = Math.min(0.1, Math.max(0, f.time - this.evTime)); this.evTime = f.time; const set = (B) => { let s = 0, w = 0; for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) { const k = Math.exp(-(((x - 11.5) / 9) ** 2) - ((y - 6.5) / 5.5) ** 2); s += k * B[(y * 24 + x) * 4] / 255; w += k; } const L = Math.pow(2, s / w * 12 - 9); this.evT = Math.max(0.88, Math.min(1.95, Math.pow(0.085 / L, 0.42))); };
-    if (this.sync || (!this.evBusy && this.evN++ % 10 === 0)) { this.pLum.go(r, this.lum, { t, px: V2().set(1 / 24, 1 / 14) }); this.evB ||= new Uint8Array(24 * 14 * 4); if (this.sync) { r.readRenderTargetPixels(this.lum, 0, 0, 24, 14, this.evB); set(this.evB); this.ev = this.evT; } else { this.evBusy = true; r.readRenderTargetPixelsAsync(this.lum, 0, 0, 24, 14, this.evB).then((B) => { set(B); this.evBusy = false; }, () => { this.evBusy = true; }); } }
-    if (f.cut) this.ev = this.evT; this.ev += (this.evT - this.ev) * (1 - Math.exp(-dt * (this.evT > this.ev ? 0.9 : 2.2))); return this.ev;
+    const r = this.r, dt = Math.min(0.1, Math.max(0, f.time - this.evTime)); this.evTime = f.time; if (f.cut) { this.evCut = true; this.evN = 0; }
+    const set = (B, snap) => { let s = 0, w = 0; const a = [0, 0, 0]; for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) { const o = (y * 24 + x) * 4, k = Math.exp(-(((x - 11.5) / 9) ** 2) - ((y - 6.5) / 5.5) ** 2); s += k * B[o] / 255; w += k; for (let c = 0; c < 3; c++) a[c] += B[o + 1 + c]; }
+      const L = Math.pow(2, s / w * 12 - 9), g = (a[0] + a[1] + a[2]) / 3, lo = Math.max(1, Math.min(...a)), k = WB * (1 - smooth(2.4, 5.5, Math.max(...a) / lo)); this.evT = Math.max(0.88, Math.min(1.95, Math.pow(0.085 / L, 0.42))); if (g > 6) this.wbT = a.map((v) => Math.max(0.80, Math.min(1.36, Math.pow(g / Math.max(v, 1), k)))); if (snap) { this.ev = this.evT; this.wb = [...this.wbT]; } };
+    if (this.sync || (!this.evBusy && this.evN++ % 10 === 0)) { const snap = this.evCut; this.evCut = false; this.pLum.go(r, this.lum, { t, px: V2().set(1 / 24, 1 / 14) }); this.evB ||= new Uint8Array(24 * 14 * 4); if (this.sync) { r.readRenderTargetPixels(this.lum, 0, 0, 24, 14, this.evB); set(this.evB, true); } else { this.evBusy = true; r.readRenderTargetPixelsAsync(this.lum, 0, 0, 24, 14, this.evB).then((B) => { set(B, snap); this.evBusy = false; }, () => { this.evBusy = true; }); } }
+    this.ev += (this.evT - this.ev) * (1 - Math.exp(-dt * (this.evT > this.ev ? 0.9 : 2.2))); for (let c = 0; c < 3; c++) this.wb[c] += (this.wbT[c] - this.wb[c]) * (1 - Math.exp(-dt * 0.7)); return this.ev;
   }
   // depth of the big still pieces first, so nothing hidden is ever shaded
   first(list, cam) {
@@ -209,7 +214,7 @@ export class Post {
     this.pPre.go(r, this.mips[0], { t: c.texture, px, th: 0.9 });
     const L = q.bloom ?? 6; for (let i = 1; i < L; i++) this.pDown.go(r, this.mips[i], { t: this.mips[i - 1].texture, px: V2().set(0.75 / this.mips[i].width, 0.75 / this.mips[i].height) });
     let u = this.mips[L - 1]; for (let i = L - 2; i >= 0; i--) { this.pUp.go(r, this.ups[i], { t: u.texture, b: this.mips[i].texture, px: V2().set(0.5 / u.width, 0.5 / u.height), k: 0.9 }); u = this.ups[i]; }
-    this.pFin.go(r, this.ldr, { t: c.texture, b: u.texture, time: f.time, ev: (f.exposure ?? 1) * this.adapt(c.texture, f), bl: 0.10, fade: f.fade ?? 0, vig: f.vig ?? 0.42, hurt: f.hurt ?? 0, sat: f.sat ?? 1, ar: cam.aspect });
+    const ev = (f.exposure ?? 1) * this.adapt(this.a.texture, f); this.pFin.go(r, this.ldr, { t: c.texture, b: u.texture, time: f.time, ev, wb: V3().fromArray(this.wb), bl: 0.10, fade: f.fade ?? 0, vig: f.vig ?? 0.42, hurt: f.hurt ?? 0, sat: f.sat ?? 1, ar: cam.aspect });
     this.pSh.go(r, out, { t: this.ldr.texture, px, time: f.time });
     this.pv.copy(this.vp); this.n++;
   }
