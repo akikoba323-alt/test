@@ -15,6 +15,7 @@ import { loadGeometry } from '../assets.js';
 import { hangSuits } from './suits.js';
 import { makeRig, BONE_INDEX } from '../sculpt/rig.js';
 import { TABLES } from '../render/skin.js';
+import { Poise } from './posts.js';
 import { lampU } from '../render/lamps.js';
 import { clamp, smooth, wrap } from '../actor/ik.js';
 
@@ -51,7 +52,7 @@ export class Stage {
     F.next -= dt; if (F.next < 0) { F.dip = F.dip ? 0 : 1; F.next = F.dip ? 0.04 + Math.random() * 0.10 : Math.random() < 0.45 ? 0.05 + Math.random() * 0.12 : 1.2 + Math.random() * 3.5; this.onDip?.(p, F.dip); } F.now = F.on * (F.dip ? 0.18 : 0.94 + 0.06 * Math.sin(this.t * 61));
   }
   // the lamp nearest z stutters; power 0..1 dims the whole level
-  lamps(dt) { const t = this.t, K = this.keys.lamps; K.forEach((k, i) => { let on = this.power; if (i % 7 === 3 && k.name !== 'arm') on *= fr(Math.sin(Math.floor(t * 13) * 12.9 + i) * 43758) < 0.06 ? 0.25 : 1; if (this.flick > 0) on *= fr(Math.sin(Math.floor(t * 21) * 7.7 + i * 3) * 9631) < this.flick ? 0.04 : 1; const z = k.l.p[2]; for (const [a, b, v, y0, side] of this.off) if (z > a && z < b && k.l.p[1] > (y0 ?? 0) && !(side && side * (k.l.p[0] - cx(z)) < 0)) on *= v; if (this.alarm > 0.01 && k.l.range === 8.5) { k.c0 ||= [...k.l.c]; const red = i % 2, pu = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.6 - z * 0.2)); k.l.c = k.c0.map((v, j) => v + ((red ? [7.5 * pu, 0.5 * pu, 0.3 * pu][j] : v * 0.45) - v) * this.alarm); } else if (k.c0) { k.l.c = k.c0; k.c0 = null; } if (k.l.p[1] < 0.6 && this.boost) on *= this.boost; if (k.spare) on = k.src ? k.src.now : this.power * (this.fallen.now || 0); k.on = on * (k.l.gain ?? 1); }); lampU.uFloodI.value = this.power * (1 - this.flick * 0.45); }
+  lamps(dt) { const t = this.t, K = this.keys.lamps; K.forEach((k, i) => { let on = this.power; if (i % 7 === 3 && k.l?.n !== 'arm') on *= fr(Math.sin(Math.floor(t * 13) * 12.9 + i) * 43758) < 0.06 ? 0.25 : 1; if (this.flick > 0) on *= fr(Math.sin(Math.floor(t * 21) * 7.7 + i * 3) * 9631) < this.flick ? 0.04 : 1; const z = k.l.p[2]; for (const [a, b, v, y0, side] of this.off) if (z > a && z < b && k.l.p[1] > (y0 ?? 0) && !(side && side * (k.l.p[0] - cx(z)) < 0)) on *= v; if (this.alarm > 0.01 && k.l.range === 8.5) { k.c0 ||= [...k.l.c]; const red = i % 2, pu = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.6 - z * 0.2)); k.l.c = k.c0.map((v, j) => v + ((red ? [7.5 * pu, 0.5 * pu, 0.3 * pu][j] : v * 0.45) - v) * this.alarm); } else if (k.c0) { k.l.c = k.c0; k.c0 = null; } if (k.l.p[1] < 0.6 && this.boost) on *= this.boost; if (k.spare) on = k.src ? k.src.now : this.power * (this.fallen.now || 0); k.on = on * (k.l.gain ?? 1); }); lampU.uFloodI.value = this.power * (1 - this.flick * 0.45); }
   // send a man somewhere: he looks, turns and goes, up to v metres a second, then settles into clip c facing yaw.
   // o.back: he keeps facing yaw and goes backwards; o.wait: seconds before he sets off; o.gait: another clip to walk with (SLUMP.walk, made for 0.6)
   walk(i, x, z, v, c, yaw, o = {}) { (this.going ||= {})[i] = { x, z, v, c, yaw, t: -(o.wait || 0), back: !!o.back, gait: o.gait }; this.fits(i, GO.walk); }
@@ -79,6 +80,8 @@ export class Stage {
   face(i, f) { this.man(i, { clip: f ? SLUMP.look : SLUMP.sit }); this.troops.mind.watch(i, f); }
   wave(i) { this.troops.mind.once(i, SLUMP.wave, SLUMP.look); }
   hush(k) { this.quiet = k; }
+  // what the guards do while they only stand there (posts.js)
+  get poise() { return this._poise ||= new Poise(this.troops.mind); }
   // where the cage is: z of its middle, height of its floor
   home(z, y) { const c = this.cage.root; c.position.set(cx(z), y, z); c.rotation.y = yawAt(z); c.updateMatrixWorld(true); }
   update(dt, cam) {

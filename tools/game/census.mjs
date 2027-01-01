@@ -1,0 +1,6 @@
+// Counts the triangles of the set, piece by piece: node tools/game/census.mjs [most]
+const g = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : g), apply: () => g, set: () => true }); globalThis.document = { createElement: () => ({ getContext: () => g, width: 0, height: 0 }) };
+const THREE = await import('three'), { buildLevel } = await import('../../src/game/mine/drift.js'), { buildUpper } = await import('../../src/game/mine/upper.js'), { buildAir } = await import('../../src/game/mine/air.js');
+const lv = buildLevel(null), up = buildUpper(lv.mat, null, null), air = buildAir(lv.mat, null), P = [], box = new THREE.Box3();
+for (const [n, r] of [['lower', lv.root], ['upper', up.root], ['deep', up.deep], ['air', air.root]]) { r.updateMatrixWorld(true); let t = 0, c = 0; r.traverse((o) => { if (!o.isMesh || !o.geometry.index) return; const k = o.geometry.index.count / 3 * (o.isInstancedMesh ? o.count : 1); t += k; c++; if (o.material === lv.mat) { box.setFromObject(o); P.push([k, n, ['x', 'y', 'z'].map((a) => `${box.min[a].toFixed(1)}..${box.max[a].toFixed(1)}`).join(' '), o.geometry.attributes.position.count]); } }); console.log(n, t, 'triangles in', c, 'pieces'); }
+P.sort((a, b) => b[0] - a[0]); for (const p of P.slice(0, +(process.argv[2] || 40))) console.log(String(p[0]).padStart(7), p[1].padEnd(6), p[2], p[3]);
