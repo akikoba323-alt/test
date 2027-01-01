@@ -8,6 +8,7 @@ import { lampU } from '../render/lamps.js';
 import { loadScans } from '../render/scanload.js';
 import { loadCloth } from '../render/fold.js';
 import { addHair } from '../render/hair.js';
+import { bite } from '../render/bite.js';
 import { ACT, setFace } from '../render/facerig.js';
 import { MOOD } from '../actor/faceact.js';
 
@@ -30,7 +31,7 @@ export async function preview(canvas, q) {
     const mesh = new THREE.SkinnedMesh(g, q.has("flat") ? new THREE.MeshNormalMaterial({ side: q.get("flat") === "2" ? THREE.BackSide : THREE.FrontSide }) : skinMaterial(TABLES[base], noise, { live: !!TABLES[base].who, blood: base === 'zombie' ? 1 : 0, dead: base === 'zombie' ? +(q.get('seed') || 3.7) : 0, emit: TABLES[base].who ? [4, 3.7, 3] : [0, 0, 0] }));
     mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     group.add(rig.bones[0], mesh); group.position.z = 5; group.updateMatrixWorld(true);
-    mesh.bind(new THREE.Skeleton(rig.bones)); if (TABLES[base].who && !q.has('bald')) addHair(mesh, base, TABLES[base].who); const jb = rig.bones.find((b) => b.name === 'jaw'); if (TABLES[base].who?.mouth && jb) { jb.rotation.x = (q.has('talk') ? 5 : -2.35) * Math.PI / 180; jb.updateMatrixWorld(true); }
+    mesh.bind(new THREE.Skeleton(rig.bones)); if (TABLES[base].who && !q.has('bald')) addHair(mesh, base, TABLES[base].who); if (q.has('cut') && mesh.material.userData.u?.uCut) { mesh.material.userData.u.uCut.value.set(...q.get('cut').split(':').map(Number)); bite(mesh); } const jb = rig.bones.find((b) => b.name === 'jaw'); if (TABLES[base].who?.mouth && jb) { jb.rotation.x = (q.has('talk') ? 5 : -2.35) * Math.PI / 180; jb.updateMatrixWorld(true); }
     if (q.has('act')) { const a = new Float32Array(20); for (const s of q.get('act').split(',')) { const [n, v] = s.split(':'); if (n === 'jaw') jb.rotation.x = +v * 16 * Math.PI / 180 - 2.35 * Math.PI / 180; else if (MOOD[n]) { for (const m in MOOD[n]) a[ACT.indexOf(m)] += MOOD[n][m] * +(v || 1); } else a[ACT.indexOf(n)] += +(v ?? 1); } jb.updateMatrixWorld(true); if (mesh.material.userData.u?.uFace) setFace(mesh.material.userData.u, a); }
     const d = Math.max(4.6 / zoom, 1.7), cam = new THREE.PerspectiveCamera(Math.atan(Math.tan(12 * Math.PI / 180) * (4.6 / zoom) / d) * 360 / Math.PI, W / H, 0.05, 50), a = ang * Math.PI / 180;
     cam.position.set(Math.sin(a) * d + cx, cy + 0.12 * d, 5 + Math.cos(a) * d); cam.lookAt(cx, cy, 5);

@@ -201,4 +201,6 @@ function* record(st) {
 }
 
 const SCENES = { up: stuck, undress, gate, mess, shelves, record, fan, med, down, below, call };
-export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }
+// how unwell he is by then
+const ILL = { up: 0.08, undress: 0.12, gate: 0.14, mess: 0.18, shelves: 0.18, record: 0.20, fan: 0.24, med: 0.30, down: 0.38, below: 0.46, call: 0.60 };
+export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; st.g.mate.ill = ILL[n] ?? 0; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }

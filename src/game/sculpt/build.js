@@ -13,6 +13,7 @@ function segDist(x, y, z, a, b) {
 }
 
 const step3 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const FINGER = /^(f\d|th)[ab]([LR])$/;
 export function buildMesh(def, rig, lod = 0) {
   const { J, tip } = rig;
   const prims = def.sculpt(rig);
@@ -69,10 +70,12 @@ export function buildMesh(def, rig, lod = 0) {
     for (let i = 0; i < near.length; i += 2) if (near[i] < dmin + 0.02 && near[i + 1].bones) for (const b of near[i + 1].bones) allowed.add(b);
     if (given[v]) for (const b of given[v].bones) allowed.add(b);
     if (!allowed.size) allowed.add('chest');
+    // a finger follows its own bones only: its neighbours lie a finger's breadth away, and would pull it into a mitten
+    let own = null; for (let i = 0; i < near.length; i += 2) if (near[i + 1].bones) for (const b of near[i + 1].bones) { const f = FINGER.exec(b); if (!f) continue; const k = f[1] + f[2]; own ||= new Map(); if (!(own.get(k) <= near[i])) own.set(k, near[i]); } const dig = own ? Math.min(...own.values()) : 0;
     let tot = 0;
     for (const b of allowed) {
       const d = segDist(x, y, z, J[b], tip[b]);
-      let w = 1 / Math.pow(d * d + 0.0003, 2);   // a waistband stays on the hips whatever the thighs and the spine do, the top of a shoulder on the collarbone
+      const fg = own && FINGER.exec(b); let w = 1 / Math.pow(d * d + (fg ? 0.00008 : 0.0003), 2); if (fg && own.has(fg[1] + fg[2])) w *= Math.exp(-((own.get(fg[1] + fg[2]) - dig) / 0.0022));   // a waistband stays on the hips whatever the thighs and the spine do, the top of a shoulder on the collarbone
       if (b.startsWith('thigh')) w *= 1 - step3(0.875, 0.965, y); else if (b.startsWith('uarm')) { const A = J[b], E = J[b.replace('uarm', 'farm')], l = A.distanceTo(E); w *= 0.03 + step3(-0.030, 0.050, ((x - A.x) * (E.x - A.x) + (y - A.y) * (E.y - A.y) + (z - A.z) * (E.z - A.z)) / l); } else if (b.startsWith('clav')) w *= 0.02 + step3(0.034, 0.086, Math.abs(x)); else if (b === 'sp1' || b === 'sp2' || b === 'chest') w *= 0.0001 + step3(0.935, 1.055, y);
       if (BONE_INDEX[b] === undefined) throw new Error('unknown bone ' + b);
       W[v * NB + BONE_INDEX[b]] += w; tot += w;

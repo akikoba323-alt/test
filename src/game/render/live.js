@@ -3,10 +3,12 @@
 import { TAPER } from './hair.js';
 import { FOLD_GLSL } from './fold.js';
 import { HAND_GLSL } from './hands.js';
+import { CUT_GLSL, SLEEVE_GLSL } from './bite.js';
 export const LIVE_GLSL = /* glsl */ `
 ${TAPER}
 ${FOLD_GLSL}
 ${HAND_GLSL}
+${CUT_GLSL}
 struct Live { vec3 c; float r; float h; float sss; float eye; vec2 g; };
 float gOcc = 1.0;   // light kept out by what lies over a point: lids, lips
 float l1(float x, float c, float w) { return 1.0 - smoothstep(0.0, w, abs(x - c)); }
@@ -49,11 +51,7 @@ Live live(vec3 bp, vec4 w0, vec4 w1, vec4 ex, float ao, vec3 bn, float px, vec3 
     float salt = smoothstep(0.52, 0.82, n13 * 0.45 + n34 * 0.25 + n5 * 0.2 + bell(bp.y, 0.52, 0.10) * smoothstep(0.02, 0.09, bp.z) * 0.42 + smoothstep(0.75, 0.05, bp.y) * 0.34 + step(0.30, ax) * smoothstep(-0.01, -0.05, bp.z) * 0.10 + bell(bp.y, 0.93, 0.07) * smoothstep(-0.03, -0.11, bp.z) * 0.20); s = mix(s, vec3(0.34, 0.325, 0.29), salt * 0.55); rr = mix(rr, 0.92, salt); s = mix(s, vec3(0.040, 0.034, 0.026), clamp((1.0 - ao) * 0.9 + ex.y * 0.3 * n34, 0.0, 0.7));
     // his number, sprayed on with a stencil
     vec2 pu = vec2(0.5 - bp.x / 0.155, (bp.y - 1.120) / 0.085); if (bn.z < -0.25 && bp.z < 0.0 && pu.x > 0.0 && pu.x < 1.0 && pu.y > 0.0 && pu.y < 1.0) { float ink = texture2D(tPrint, pu).a * smoothstep(0.22, 0.48, n90 * 0.5 + n34 * 0.5); s = mix(s, vec3(0.42, 0.41, 0.37), ink * 0.82); rr = mix(rr, 0.75, ink); }
-    if (uCut.x > 0.0 && bp.x < -0.25) { // right forearm: cloth bitten through, what is under it, then two turns of tape
-      float fa = dot(bp - vec3(-0.3682, 1.2457, -0.0051), vec3(-0.6363, -0.7064, 0.3090)) / 0.2551; vec3 ce = mix(vec3(-0.3682, 1.2457, -0.0051), vec3(-0.5305, 1.0655, 0.0737), 0.46) + vec3(0.0, 0.020, 0.036); vec3 d = (bp - ce) * vec3(1.0, 1.35, 1.0); float rd = length(d) + (n34 - 0.5) * 0.016 + (n90 - 0.5) * 0.008, op = (1.0 - smoothstep(0.019, 0.022, rd)) * min(uCut.x, 1.0), lip = (1.0 - smoothstep(0.021, 0.034, rd)) * min(uCut.x, 1.0), st2 = (1.0 - smoothstep(0.030, 0.085, rd + (n13 - 0.5) * 0.04)) * min(uCut.x, 1.0);
-      s = mix(s, vec3(0.046, 0.0085, 0.0065), st2 * 0.88); rr = mix(rr, 0.42, st2); s = mix(s, s * 0.4, lip * (1.0 - op)); float bite = smoothstep(0.35, 0.75, vn3(vec3(atan(d.y, d.x) * 2.6, length(d) * 90.0, 1.0))); s = mix(s, mix(vec3(0.135, 0.020, 0.014), vec3(0.035, 0.003, 0.003), bite), op); rr = mix(rr, 0.22, op); o.h -= w0.y * op * 0.0032;
-      float tp = smoothstep(0.285, 0.295, fa) * (1.0 - smoothstep(0.285 + 0.36 * uCut.y, 0.295 + 0.36 * uCut.y, fa)) * step(0.001, uCut.y); vec3 tc = vec3(0.42, 0.36, 0.25) * (0.78 + 0.35 * n34) * (1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.010, abs(fract(fa * 5.6 + bp.z * 1.2) - 0.5) * 0.18))); s = mix(s, tc, tp); rr = mix(rr, 0.46, tp); { float sk = clamp(uCut.x - 1.0, 0.0, 1.0), al = abs(fa - 0.455) * 0.255 + (n34 - 0.5) * 0.030 + (n13 - 0.5) * 0.026, sp = tp * smoothstep(0.0, 0.25, sk) * max(1.0 - smoothstep(0.010, 0.022 + 0.030 * sk, rd + (n34 - 0.5) * 0.020), 0.92 * (1.0 - smoothstep(0.022 * sk, 0.030 * sk + 0.004, al))); s = mix(s, vec3(0.030, 0.008, 0.006), sp); rr = mix(rr, 0.24, sp); } o.h += w0.y * tp * 0.0014; }
-    c += s * w0.y; r += rr * w0.y; o.h += w0.y * ((1.0 - crack) * 0.0 + n34 * 0.0007 * near + sin((bp.x + bp.z) * 1500.0) * sin(bp.y * 1500.0) * 0.00005 * fine);
+${SLEEVE_GLSL}    c += s * w0.y; r += rr * w0.y; o.h += w0.y * ((1.0 - crack) * 0.0 + n34 * 0.0007 * near + sin((bp.x + bp.z) * 1500.0) * sin(bp.y * 1500.0) * 0.00005 * fine);
   }
   if (w0.z > 0.004) { vec3 s = vec3(0.030, 0.031, 0.033) * (0.8 + 0.5 * n13); float web = step(0.9, bp.y) * step(bp.y, 1.50) * step(abs(bp.x), 0.30), du = smoothstep(0.5, 0.8, n34 * 0.5 + n13 * 0.4 + smoothstep(0.3, 0.0, bp.y) * 0.6); if (bp.y < 1.14 && bp.y > 0.85 && abs(bp.x) > 0.47) { vec3 hr = handRelief(bp, bn, px, 1.0, old); o.h += w0.z * hr.x; s *= 1.0 - 0.45 * hr.z; du = clamp(du * 0.7 + 0.5 * smoothstep(0.45, 0.75, n34) * (1.0 - hr.z), 0.0, 1.0); } s = mix(s, vec3(0.30, 0.285, 0.25), du * 0.42); o.h += w0.z * near * (web * sin(bp.y * 900.0) * 0.0002 + n90 * 0.00012); c += s * w0.z; r += mix(mix(0.50, 0.86, web), 0.9, du) * w0.z; }
   if (w0.w * SUITW > 0.004) { float fil = ex.w; vec3 s = mix(vec3(0.42, 0.36, 0.25), vec3(0.34, 0.115, 0.10), fil) * (0.86 + 0.22 * n13); vec2 wo = wound(bp, px) * (1.0 - fil); o.h += w0.w * wo.x; s = mix(s, vec3(0.085, 0.070, 0.050), wo.y * 0.85); s = mix(s, vec3(0.06, 0.05, 0.04), smoothstep(0.50, 0.85, n34 * 0.6 + n90 * 0.3) * 0.45); gOcc *= mix(1.0, 0.82 / max(ao, 0.14), w0.w * (1.0 - fil)); /* taut tape has no pits */ c += s * w0.w; r += mix(0.40 + 0.18 * n34, 0.8, fil) * w0.w; }
