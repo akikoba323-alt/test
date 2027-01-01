@@ -110,11 +110,11 @@ function* gate(st) {
 
 // who sits at supper, and how; they are there before the door to them opens
 function seat(st) {
-  const { man1: m1, man2: m2, woman1: w1 } = st.g.people, sup = st.supper = { cover: 0 }; let ck = 0;
+  const { man1: m1, man2: m2, woman1: w1 } = st.g.people, sup = st.supper = { cover: 0, talk: 0 }; let ck = 0, hush = 0; [m1, w1, m2].forEach((q, i) => { q.mug = st.g.stage.up.cups[i]; q.mugAt = null; });
   // a cup has been covered with a palm in this room so often that the hand does it alone
-  const eat = (phase, cupX, other) => sit(0.475, [0.05, 0.40], [0.07, 0.34], (b, t, dt, k) => { ck += (sup.cover - ck) * (1 - Math.exp(-dt * 3)); const u = (t * 0.155 + phase) % 1, d = smooth(0.30, 0.42, u) * (1 - smooth(0.56, 0.72, u)) * (1 - ck), c = cupX; hold(b, 'R', -0.07 - ck * 0.02, 0.83 + d * 0.33, 0.43 - d * 0.20, k, [1, 0, 0.2], [-0.2, 0.05, -1], 0.62); hold(b, 'L', 0.16 + (c - 0.16) * ck, 0.805 + ck * 0.075, 0.40 + ck * 0.03, k, [0, 1, 0], [0.3 - ck * 0.5, 0, -0.9], 0.15 - ck * 0.10); b.look.pitch = (other ? 0.12 : 0.28) + d * 0.1; });
+  const eat = (phase, cupX, other) => sit(0.475, [0.05, 0.40], [0.07, 0.34], (b, t, dt, k) => { ck += (sup.cover - ck) * (1 - Math.exp(-dt * 3)); hush += (sup.talk - hush) * (1 - Math.exp(-dt * 2)); const u = (t * 0.155 + phase) % 1, d = smooth(0.30, 0.42, u) * (1 - smooth(0.56, 0.72, u)) * (1 - ck) * (1 - hush), c = cupX; hold(b, 'R', -0.07 - ck * 0.02, 0.83 + d * 0.33, 0.43 - d * 0.20, k, [1, 0, 0.2], [-0.2, 0.05, -1], 0.62); hold(b, 'L', 0.16 + (c - 0.16) * ck, 0.805 + ck * 0.075, 0.40 + ck * 0.03, k, [0, 1, 0], [0.3 - ck * 0.5, 0, -0.9], 0.15 - ck * 0.10); b.look.pitch = (other ? 0.12 : 0.28) + d * 0.1; });
   for (const p of [m1, m2, w1]) { p.b.group.visible = true; p.soft = false; p.look = null; p.face = null; p.path.length = 0; }
-  m1.place(cx(-25.0) - 2.0, -25.0, K / 2); m1.act = eat(0, -0.05, true); m1.cup = true; w1.place(cx(-25.42) - 0.60, -25.42, -K / 2); w1.act = eat(0.45, -0.05, true); m2.place(cx(-28.6) - 2.0, -28.6, K / 2); m2.act = eat(0.72, -0.05, false); m1.look = w1.b; w1.look = m1.b;
+  m1.place(cx(-25.0) - 2.0, -25.0, K / 2); m1.act = eat(0, -0.05, true); w1.place(cx(-25.42) - 0.60, -25.42, -K / 2); w1.act = eat(0.45, -0.05, true); m2.place(cx(-28.6) - 2.0, -28.6, K / 2); m2.act = eat(0.72, -0.05, false); m1.look = w1.b; w1.look = m1.b;
 }
 // people at their supper, who know nothing. They have to be walked out of here without being told why
 function* mess(st) {
@@ -123,7 +123,7 @@ function* mess(st) {
   if (!st.supper) seat(st); const sup = st.supper; ui.goal('記録室へ行く。走らない');
   const spot = { x: cx(-26.35) + 0.05, z: -26.35 }; let shook = 0; st.bg([W, 'スープ、しょっぱくない？'], [N, '塩の山で働いてて、何言ってんだ。'], [W, 'あれ。電話、止まった。'], [N, 'やっとか。']);
   st.pr = null; for (;;) { const d = Math.hypot(hero.pos.x - spot.x, hero.pos.z - spot.z); if (!shook && hero.pos.z > -29.4) { shook = 1; S()?.knock(V(cx(-20), -6, -20), 2, 0.8, 0.5); st.quake = Math.max(st.quake, 0.14); cam.shake(0.10); sup.cover = 1; for (const q of [[-1.3, -25.1], [-1.2, -28.7], [0.2, -27]]) g.fx.grit(V(cx(q[1]) + q[0], 2.75, q[1]), 12, 0.5); st.later(3.4, () => { sup.cover = 0; }); st.later(0.9, () => st.bg([W, 'それで、犬がね。靴を、片方だけ持ってくのよ。'], [N, '片方だけか。'])); } if (d < 1.9) { st.pr = '声をかける'; st.aimAt = spot; if (g.inp.act) break; } else st.pr = null; yield 0; }
-  st.pr = null; st.aimAt = null; st.cut(); S()?.cloth(0.4); mate.goal = { z: -27.25, off: 0.72, yaw: -0.55, stay: true }; hero.lookAt = w1.b.boneWorld('head', V());
+  sup.talk = 1; st.pr = null; st.aimAt = null; st.cut(); S()?.cloth(0.4); mate.goal = { z: -27.25, off: 0.72, yaw: -0.55, stay: true }; hero.lookAt = w1.b.boneWorld('head', V());
   st.shot = { pos: at(-24.10, -1.15, 1.42), look: at(-26.2, -0.25, 1.38), fov: 42, rate: 1.1 }; yield* st.goTo(spot.x, spot.z, -0.95); w1.look = hero.b; m1.look = hero.b; yield* st.talk([0.4, [J, 'みんな。ホルトが呼んでる。検問まで。'], 0.5]);
   { const a = head(m1.b), b = head(w1.b); st.shot = { pos: at(-26.92, -1.12, 1.46), look: V((a.x + b.x) / 2 + 0.05, 1.10, (a.z + b.z) / 2), fov: 43, rate: 1.2 }; } yield* st.talk([0.4, [W, '今？　まだ食べてるんだけど。'], 0.4, [J, '今。'], 1.1, [N, '……何かあったのか。'], 0.4]);
   // the word they have all been given for it, and now he is the one who says it
