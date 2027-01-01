@@ -5,6 +5,7 @@ import { cx, UP, AIR, LEVELS, H } from '../../mine/line.js';
 import { CELLS, DUCT } from '../../mine/drift.js';
 import { ductUp } from '../../mine/upper.js';
 import { Further, ROOMS, FLOOR } from './further.js';
+import { Airless } from './airless.js';
 
 const U = (a, b) => a + (b - a) * Math.random(), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, P = (x, y, z) => ({ x, y, z }), low = (z) => H - 0.40 - Math.sin(((z / 2.4) % 1) * Math.PI) * 0.07;
 // how long something has to wait for its next turn
@@ -15,7 +16,7 @@ const SHE = new Set(['record', 'fan', 'med']);
 export class Around {
   constructor(g, S) {
     this.g = g; this.S = S; this.T = {}; this.feet = new Map(); this.was = {}; this.ear = 0; this.air = 1; this.gap = 0; this.held = 0; this.eff = 0.12; this.meff = 0.15; this.crowd = 0; this.dead = new Map(); this.lungs = { t: 0.6, out: false }; this.mlungs = { t: 1.1, out: false }; this.sub = 0; this.stir = 0;
-    this.more = new Further(g, S); S.walls = (p, L) => this.walls(p, L); S.what = (p) => this.what(p);
+    this.more = new Further(g, S); this.low = new Airless(g, S); S.walls = (p, L) => this.walls(p, L); S.what = (p) => this.what(p);
     // whoever is on the radio is heard as a radio, whatever the subtitle says
     const say = g.ui.say; g.ui.say = (who, text, sec) => { this.said(who, sec); return say.call(g.ui, who, text, sec); };
   }
@@ -39,23 +40,25 @@ export class Around {
     const { g, S, T } = this, { hero, mate, attack: K, story: st, stage, people: Q, camera: cam } = g, m = cam.matrixWorld.elements, c = cam.position, L = { x: c.x, y: c.y, z: c.z, rx: m[0], ry: m[1], rz: m[2], ux: m[4], uy: m[5], uz: m[6], bx: m[8], by: m[9], bz: m[10] }, z = hero.pos.z, below = z > 0, sp = Math.hypot(hero.b.vel.x, hero.b.vel.z), mask = hero.fit === 1, C = st.clinch; S.L = L; this.sub = Math.max(0, this.sub - dt);
     if (this.run !== st.run && (this.was.cp !== st.cp || st.tries !== this.was.tries)) this.again(); this.run = st.run;
     const next = st.next, listening = !!next && !next.open && hero.locked && !!hero.pose && !st.shot?.cut; if (listening && !this.was.lis) { S.put('lid', -38, null, { rate: 1.1, to: 'inner', wet: -14 }); S.put('suit', -42, null, { wet: -14 }); this.held = 0; } this.was.lis = listening; this.ear += ((listening ? 1 : 0) - this.ear) * (1 - Math.exp(-dt / (listening ? 0.45 : 0.10))); if (this.ear < 0.004) this.ear = 0;
-    const hush = below ? st.hushK : 1, still = this.still = below && (stage.quiet > 0 || st.hushK < 0.5), zone = z > 0 || z < UP + 30 ? sm(-48.5, -50.5, z) || (below ? 1 : 0) : sm(-48.5, -50.5, z), far = z < AIR + 0.8;
+    const hush = below ? st.hushK : 1, stale = below ? this.low.e : 0, still = this.still = below && stale < 0.5 && (stage.quiet > 0 || st.hushK < 0.5), zone = z > 0 || z < UP + 30 ? sm(-48.5, -50.5, z) || (below ? 1 : 0) : sm(-48.5, -50.5, z), far = z < AIR + 0.8;
     // how much is at stake: the company on a working day, the count, and the minutes when it all comes down
-    const tense = g.ductUp.want > 0.1 && !below ? 1 : z < 0 ? (st.ride || st.cp === 'fan' ? 0.55 : st.rev ? 0.35 : 0) : st.cp === 'lower' ? (next?.n === 18 || stage.quiet ? 1 : 0.6) : st.cp === 'walk' ? 0.5 : 1, loud = st.prowl && (st.prowl.st === 'hunt' || st.prowl.st === 'seen' || C); S.tripod = K.burst > 0; S.update(dt, { L, zone, rooms: far ? ROOMS(L.z) : undefined, ear: this.ear, tense: loud ? 1 : tense });
+    const tense = g.ductUp.want > 0.1 && !below ? 1 : z < 0 ? (st.ride || st.cp === 'fan' ? 0.55 : st.rev || st.cp === 'down' ? 0.35 : 0) : stale > 0.5 ? 0.5 : st.cp === 'lower' ? (next?.n === 18 || stage.quiet ? 1 : 0.6) : st.cp === 'walk' ? 0.5 : 1, loud = st.prowl && (st.prowl.st === 'hunt' || st.prowl.st === 'seen' || C); S.tripod = K.burst > 0; S.update(dt, { L, zone, rooms: far ? ROOMS(L.z) : undefined, ear: this.ear, tense: loud ? 1 : tense });
     this.gap = Math.max(0, this.gap - dt, S.lulled || 0); S.lulled = 0; this.events(dt, { z, st, K, stage, C, L }); this.grip(C, dt); if (st.calling) this.rang = true;
     // the telephone has stopped, and the whole checkpoint listens for what comes next
     this.hung = (!!this.rang && !st.calling && st.cp === 'gate' && st.hushK === 0) || this.more.dead; this.loose(st.prowl, dt, L); const quiet = still || this.gap > 0 || listening || this.hark || this.hung;
 
     this.walk(dt, { hero, mate, K, Q, stage, mask, sp, z }); this.breathe(dt, { hero, mate, mask, still, listening, C, L });
-    this.more.update(dt, { L, z, hero, mate, sub: this.sub }); this.ducts(dt, { below, hush, K, L, z }); this.rooms(dt, { z, st, next, listening, still, C, L, below }); this.others(dt, { quiet, still, Q, L, z, below, stage, mate }); this.ground(dt, { quiet, st, L, z, below, stage });
+    this.more.update(dt, { L, z, hero, mate, sub: this.sub }); this.low.update(dt, { L, z, quiet, sub: this.sub }); this.ducts(dt, { below, hush, K, L, z, stale }); this.rooms(dt, { z, st, next, listening, still, C, L, below }); this.others(dt, { quiet: quiet || stale > 0.5, still, Q, L, z, below, stage, mate }); this.ground(dt, { quiet, st, L, z, below, stage });
     // the cage
-    const v = Math.abs(g.ground.lift - (this.was.lift ?? g.ground.lift)) / dt; this.was.lift = g.ground.lift; this.ride = (this.ride ?? 0) + ((st.ride ? Math.min(1.1, v > 20 ? this.ride : v) : 0) - (this.ride ?? 0)) * (1 - Math.exp(-dt * 2.2)); const r = this.ride; S.hum('shaft', { to: 'bed', wide: true, wet: -8 })?.set(r > 0.02 ? -29 + 12 * Math.log10(r) : -99, null, { rate: 0.7 + 0.35 * r, tau: 0.25 }); S.hum('winch', { to: 'bed', wet: -3 })?.set(r > 0.02 ? -40 + 14 * Math.log10(r) : -99, P(L.x, L.y + 3, L.z + 0.6), { rate: 0.5 + 0.55 * r, tau: 0.3 });
+    // between the two chapters: the picture is gone, and under the number the cage is already on its way up
+    const nobody = hero.b.group.visible === false; if (nobody && st.fade === 1) { if (!this.dark) this.gap = 12; this.dark = (this.dark || 0) + dt; this.early = 0.85 * sm(5.0, 9.0, this.dark); } else { if (this.dark > 5) this.gap = 0; this.dark = 0; this.early = Math.max(0, (this.early || 0) - dt * 0.34); }
+    const v = Math.abs(g.ground.lift - (this.was.lift ?? g.ground.lift)) / dt; this.was.lift = g.ground.lift; this.ride = (this.ride ?? 0) + (Math.max(this.early, st.ride ? Math.min(1.1, v > 20 ? this.ride : v) : 0) - (this.ride ?? 0)) * (1 - Math.exp(-dt * 2.2)); const E = this.low.up, r = E ? E.v : this.ride, soft = st.cp === 'down' ? 1 + 0.6 * (this.low.pass || 0) : 0; S.hum('shaft', { to: 'bed', wide: true, wet: -8 })?.set(r > 0.02 ? -29 + 12 * Math.log10(r) - 7 * soft - (E ? 9 + E.loss : 0) : -99, null, { rate: 0.7 + 0.35 * r, tau: 0.25 }); S.hum('winch', { to: 'bed', wet: -3 })?.set(r > 0.02 ? -40 + 14 * Math.log10(r) - 2 * soft + (E ? 7 : 0) : -99, E ? E.p : P(L.x, L.y + 3, L.z + 0.6), { rate: 0.5 + 0.55 * r, tau: 0.3, loss: E?.loss, deep: E?.deep });
     // the weight of the place. Under a line of talk it makes room
-    const dr = st.drone * (this.gap > 0 || C ? 0.25 : 1) * (still ? 0.1 : 1); this.dr = (this.dr ?? 0) + (dr - (this.dr ?? 0)) * (1 - Math.exp(-dt / (dr < (this.dr ?? 0) ? 0.5 : 1.8))); S.hum('dread', { to: 'bed', wide: true, wet: -20 })?.set(this.dr > 0.02 ? -37 + 11 * Math.log10(this.dr) - (this.sub > 0 ? 2 : 0) : -99, null, { tau: 0.3 });
+    const dr = st.drone * (this.gap > 0 || C ? 0.25 : 1) * (still ? 0.1 : 1) * (1 - 0.7 * stale); this.dr = (this.dr ?? 0) + (dr - (this.dr ?? 0)) * (1 - Math.exp(-dt / (dr < (this.dr ?? 0) ? 0.5 : 1.8))); S.hum('dread', { to: 'bed', wide: true, wet: -20 })?.set(this.dr > 0.02 ? -37 + 11 * Math.log10(this.dr) - (this.sub > 0 ? 2 : 0) : -99, null, { tau: 0.3 });
     this.was.cp = st.cp; this.was.tries = st.tries; void T;
   }
   // a new beginning: nothing that was going on goes on
-  again() { this.T = {}; this.gap = 0; this.dead.clear(); this.feet.clear(); this.air = 1; this.eff = this.meff = 0.12; this.was = { }; this.more.again(); this.rad = null; this.pr = null; this.hark = this.hung = this.rang = false; this.first = new Set(); this.S.line(false); this.S.torn = null; }
+  again() { this.T = {}; this.gap = 0; this.dead.clear(); this.feet.clear(); this.air = 1; this.eff = this.meff = 0.12; this.was = { }; this.more.again(); this.low.again(); this.rad = null; this.pr = null; this.hark = this.hung = this.rang = false; this.first = new Set(); this.S.line(false); this.S.torn = null; }
 
   // ---- things that happen once, seen from here
   events(dt, { z, st, K, stage, C, L }) {
@@ -113,23 +116,25 @@ export class Around {
 
   // ---- lungs: effort climbs in a second and a half and takes nine to leave
   breathe(dt, { hero, mate, mask, still, listening, C, L }) {
-    const { S } = this, e = C ? 1 : hero.b.effort; this.eff += (e - this.eff) * (1 - Math.exp(-dt / (e > this.eff ? 1.5 : 9))); this.meff += (mate.b.effort - this.meff) * (1 - Math.exp(-dt / (mate.b.effort > this.meff ? 2 : 10)));
+    // where there is nothing in the air, one is out of breath without having done anything
+    const { S } = this, thin = below(L) * this.low.e, e = C ? 1 : Math.max(hero.b.effort, 0.36 * thin); this.eff += (e - this.eff) * (1 - Math.exp(-dt / (e > this.eff ? 1.5 : 9))); this.meff += (Math.max(mate.b.effort, 0.40 * thin) - this.meff) * (1 - Math.exp(-dt / (mate.b.effort > this.meff ? 2 : 10)));
     // with his ear on a door, and under the thing in the duct, he holds it for as long as he can
     const hold = (listening || still || this.hark) && this.eff < 0.6 && this.sub <= 0; this.held = hold ? this.held + dt : Math.max(0, this.held - dt * 0.7); const o = this.lungs; o.t -= dt; if (hold && this.held < 5.2 && !o.out) { o.t = Math.max(o.t, 0.25); o.pent = true; }
+    if (hero.b.group.visible === false) o.t = Math.max(o.t, 0.5);      // he is not there
     if (o.t <= 0) { const soft = hold ? 7 : 0, k = this.eff; if (o.pent && !o.out) { o.pent = false; o.out = true; } const inh = !o.out; S.breath(inh, Math.max(0.05, k) - soft / 15, mask); o.out = inh; const a = mask ? (inh ? 1.25 - k * 0.62 : 1.5 - k * 0.8) : inh ? 1.2 - k * 0.5 : 1.45 - k * 0.6; o.t = (a + (inh ? 0.10 : 0.45 * (1 - k) + 0.08)) * U(0.9, 1.14); }
     const M = this.mlungs, vis = mate.b.group.visible && Math.abs(mate.pos.z - L.z) < 9; M.t -= dt; if (vis && M.t <= 0) { M.out = !M.out; const k = this.meff, h = mate.b.boneWorld('head', this.v ||= mate.b.pos.clone()); S.breath(M.out, k * (still || this.hark ? 0.5 : 1), mate.fit === 1, P(h.x, h.y - 0.05, h.z), 0.9); M.t = ((M.out ? 1.35 : 1.6) * (1 - k * 0.5) + (M.out ? 0.06 : 0.35 * (1 - k))) * U(0.9, 1.15); }
     // she has been breathing quietly for hours
-    const I = this.g.people.irena, N = this.ilungs ||= { t: 0.9, out: false }; N.t -= dt; if (I?.b.group.visible && L.z < 0 && N.t <= 0 && Math.abs(I.pos.z - L.z) < 5 && SHE.has(this.g.story.cp)) { N.out = !N.out; const h = I.b.boneWorld('head', this.v ||= mate.b.pos.clone()); S.breath(N.out, this.more.dead ? 0.30 : 0.18, false, P(h.x, h.y - 0.05, h.z), 1.14); N.t = (N.out ? 1.15 : 1.75) * U(0.88, 1.15); }
+    const I = this.g.people.irena, N = this.ilungs ||= { t: 0.9, out: false }; N.t -= dt; if (I?.b.group.visible && L.z < 0 && N.t <= 0 && Math.abs(I.pos.z - L.z) < 5 && (SHE.has(this.g.story.cp) || hero.b.group.visible === false) && this.g.story.fade < 1) { N.out = !N.out; const h = I.b.boneWorld('head', this.v ||= mate.b.pos.clone()); S.breath(N.out, this.more.dead ? 0.30 : 0.18, false, P(h.x, h.y - 0.05, h.z), 1.14); N.t = (N.out ? 1.15 : 1.75) * U(0.88, 1.15); }
   }
 
   // ---- the yellow duct. It breathes over everybody's head from the first room to the last; when something fills it, it stops
-  ducts(dt, { below, hush, K, L, z }) {
-    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : this.hark ? 0.55 : this.hung ? 0.8 : 0, D = below ? K.duct : up, torn = typeof D.torn === 'number', zt = torn ? D.torn : 0, plant = this.g.stage.air?.fan.state.speed ?? 1; if (L.z < AIR) { this.air = plant; S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set((L.z > -77.9 ? -57 : -51) + 9 * Math.log10(0.04 + plant), null, { tau: 0.5 }); S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(-99); S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(-99); return; } this.air += ((1 - full) * sm(0.05, 0.6, plant) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
+  ducts(dt, { below, hush, K, L, z, stale = 0 }) {
+    const { S, g } = this, up = g.ductUp, full = below ? Math.max(K.duct.want > 0.1 ? 1 : 0, 1 - hush) : up.want > 0.1 ? 1 : this.hark ? 0.55 : this.hung ? 0.8 : 0, D = below ? K.duct : up, torn = typeof D.torn === 'number', zt = torn ? D.torn : 0, plant = this.g.stage.air?.fan.state.speed ?? 1; if (L.z < AIR) { this.air = plant; S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set((L.z > -77.9 ? -57 : -51) + 9 * Math.log10(0.04 + plant), null, { tau: 0.5 }); S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(-99); S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(-99); return; } this.air += ((1 - full) * sm(0.05, 0.6, plant) * (1 - stale) - this.air) * (1 - Math.exp(-dt / (full ? 0.55 : 2.6)));
     const zz = below ? Math.max(3, L.z) : Math.min(-1.6, L.z), y = below ? low(zz) : z < -50 ? low(zz + 60) : Math.min(2.7, ductUp(zz)), seam = Math.abs((((below ? zz : -zz - 0.3) + 1.2) % 2.4) - 1.2), a = this.air, l = -45 + 4 * Math.exp(-((seam / 0.45) ** 2)) + 20 * Math.log10(Math.max(0.003, a)) - (torn ? 9 : 0) - (this.ear * 4);
     S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(a > 0.02 ? l : -99, P(cx(zz) + 0.75, y, zz), { f: 900 + 500 * a + 300 * (1 - a) * (full ? 1 : 0), tau: 0.1 });
     // where it is torn the whole mine blows out of it; upstairs there is less of it left
     S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(torn && hush > 0.5 ? (below ? -31 : -37) + 2.5 * Math.sin(g.time * 7.3) * Math.sin(g.time * 3.1) - (this.hark ? 9 : 0) : -99, P(cx(zt) + 0.75, below ? 2.6 : 2.3, zt), { tau: 0.08 });
-    S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set(-49 + 7 * Math.log10(0.05 + a), null, { tau: 0.5 });
+    S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set(-49 + 7 * Math.log10(0.05 + a) - 7 * stale, null, { tau: 0.5 });
   }
 
   // ---- the rooms. What a shut door lets through, what an open one does not hold back
@@ -175,4 +180,5 @@ export class Around {
     void z; void LEVELS; void DUCT;
   }
 }
+const below = (L) => (L.z > 0 ? 1 : 0);
 const clamp = (v) => Math.max(0.7, Math.min(1.25, v));

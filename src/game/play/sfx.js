@@ -135,7 +135,10 @@ export class Sfx {
   // n blows from inside (k about 1: one of them, with one hand; 3: all of them at once)
   knock(p, n = 3, k = 1, gap = 0.42) { const hard = k > 1.35, deep = (p.y ?? 0) > -5 ? 0 : Math.abs(p.y - this.L.y) > 5 ? 20 : 3, mine = p.z < 0 && p.z > -40 && deep < 9, inner = this.ear > 0.3 && !hard; let t = 0; if (k > 1.8) this.press(-18, 0.55, 0.8, true); else if (deep > 9) this.press(-7, 0.5, 0.7, true); for (let i = 0; i < n; i++) { this.put(mine ? 'rap' : hard || deep ? 'bangH' : 'bangS', (mine ? -27 : inner ? -25 : -22) + deep + lin(k) * 1.25, p, { delay: t, wet: inner ? -12 : -1, rate: U(0.9, 1.1), to: inner ? 'inner' : k > 2.5 ? 'big' : 'world', lp: inner ? 2600 : undefined, vary: 2, ear3d: !inner }); if (hard && Math.random() < 0.5) this.put('crumbs', -40, p, { delay: t + 0.08 }); t += gap * U(0.55, 1.5); } }
   gate(p) { const t0 = this.gated; this.gated = this.c.currentTime; if (t0 !== undefined && this.gated - t0 < 0.3) return; for (let i = 1; i < 15; i++) this.put('lattice', -33 - i * 0.35, p, { delay: -Math.log(1 - i / 15.2) / 3.2 * U(0.94, 1.06), rate: U(0.8, 1.25) - i * 0.01 }); this.put('bolt', -28, p, { wet: -3 }); this.put('bangS', -30, p, { delay: 0.86, rate: 1.15, wet: -2 }); }
-  cage(on) { if (on) { this.put('relay', -33, null, {}); this.put('slam', -26, null, { rate: 0.92, wet: -3, delay: 0.12 }); } else this.put('bolt', -29, null, { wet: -3 }); this.riding = on; }
+  // p: it goes without him; k: how hard it starts
+  cage(on, p = null, k = 1) { const l = lin(k); if (on) { this.put('relay', -33 + l, p, {}); this.put('slam', -26 + l, p, { rate: 0.92, wet: -3, delay: 0.12 }); } else this.put('bolt', -29 + l, p, { wet: -3 }); }
+  // one more length of the shaft gone by. Where there is somebody to hear, it goes by without a sound
+  rail(y) { if (y > 24.5 && y < 32) return; this.put('lattice', -45, null, { rate: U(0.62, 0.82), wet: 3, lp: 3400 }); }
   hinge(p) { this.put('squeak', -36, p, {}); this.put('relay', -35, p, {}); }
   click(p, k = 1) { this.put('relay', -33 + lin(k), p, { wet: -10 }); }
   ratchet(p) { this.put('jack', -28, p, {}); this.put('jack', -33, p, { delay: U(0.5, 0.9), rate: 1.1 }); }
@@ -189,7 +192,8 @@ export class Sfx {
   cradle(p, k = 1) { this.put('cradle', -33 + lin(k), p, { wet: -4, vary: 1 }); }
   cord(p, k = 1) { this.put('cord', -42 + lin(k), p, { wet: -6 }); }
   // one ring of the one in the records room. How it gets here is a matter of doors: walls() knows
-  ring(p, k = 1) { this.put('bell', -12 + lin(k), p, { rate: 1, vary: 0.5, wet: 0, plain: true }); }
+  // in the drift it is a small thing in a long pipe of stone: what comes back from the far end comes later, and has lost its edge
+  ring(p, k = 1) { const o = { rate: 1, vary: 0.5, wet: 0, plain: true }; if (!(p?.z > 0)) { this.put('bell', -12 + lin(k), p, o); return; } const L = this.L, far = (d, l, lp, t) => this.put('bell', l + lin(k), { x: L.x * 0.5 + p.x * 0.5, y: 1.9, z: p.z + d }, { ...o, lp, delay: t, wet: 6, ear3d: false }); this.rings = [this.put('bell', -12.5 + lin(k), p, { ...o, wet: 0 }), far(9, -22, 2600, 0.052), far(21, -19, 1700, 0.124), far(38, -16, 1100, 0.226)].filter(Boolean); }
   // fingertips on the other receiver, held near an ear
   tap(k = 1, delay = 0) { this.put('earpiece', -34 + lin(k), null, { delay, wet: -24, vary: 1.5, rate: U(0.96, 1.04), pan: 0.2 }); }
   // the open line itself
@@ -197,6 +201,27 @@ export class Sfx {
   // for so long, nothing but what was asked for. A short one lets go of what is still ringing as well, and its first half is as near to
   // silence as it gets; a long one only keeps everybody quiet who has no reason to speak
   lull(sec) { this.lulled = sec; if (sec > 3) return; const t = this.c.currentTime, a = this.sum.gain; a.cancelScheduledValues(t); a.setTargetAtTime(dB(-34), t + 0.03, 0.07); a.setTargetAtTime(dB(-1.5), t + sec / 2 - 0.01, 0.004); }
+
+  // ---- down where the air stands still
+  // the stud of a holster: undone, done up again; a sleeve pressed on what is wet under it; what is in the box that is said to be empty
+  strap(p, open = true) { this.put('stud', open ? -34 : -35, p, { i: ((Math.random() * 3) | 0) + (open ? 0 : 3), wet: -5, vary: 1, rate: U(0.96, 1.04) }); }
+  damp(p) { this.put('damp', -33, p, { wet: -9, vary: 1 }); this.put('cloth', -41, p, { wet: -9 }); }
+  boxed(p, k = 1) { const soft = k < 0.7; this.put('keybox', -30.5 + lin(k), p, { i: ((Math.random() * 2) | 0) + (soft ? 2 : 0), wet: -6, vary: 0.5, rate: U(0.97, 1.03) }); if (soft) { this.put('carton', -37, p, { wet: -6 }); this.put('cloth', -38, null, { wet: -12, delay: 0.1 }); } }
+  boxDown(p) { this.put('lid', -33, p, { wet: -4 }); this.put('carton', -33, p, { wet: -4, delay: 0.05 }); this.put('keybox', -34, p, { i: 1, wet: -5, delay: 0.07 }); }
+  // an arm as far out as it will go (k about 1), or only turned over in its sleeve (0.1): cloth, the elbow, and the rest of him against
+  // the other side of the steel
+  lunge(p, k = 1) { const l = lin(k) * 0.8 - 2.5; this.put('sleeveout', -26 + l, p, { wet: -5, vary: 1.5 }); if (k < 0.3) return; this.put('joint', -32 + l, p, { delay: U(0.12, 0.26), wet: -6 }); const q = { x: p.x + 0.55, y: p.y, z: p.z }, a = Math.random(); if (a < 0.6) this.put(a < 0.2 ? 'snarl' : 'groan', -26 + l, q, { lp: 2400, wet: -4, rate: U(0.8, 1.05), delay: 0.05 }); this.put('bangS', -26 + l, q, { lp: 1500, rate: U(0.7, 0.85), wet: -3, delay: U(0.05, 0.12) }); if (k > 0.6) this.put('wrench', -31 + l, q, { rate: U(1, 1.25), delay: 0.06, wet: -3 }); }
+  // more of them than the gap has room for
+  behind(p) { this.press(-4, 0.5, 0.8); for (const [t, n, l, r, x, y] of [[0, 'groan', -22, 0.74, 0.5, 1.5], [0.35, 'snarl', -24.5, 0.82, 0.7, 1.2], [0.9, 'groan', -24, 0.92, 0.6, 0.9], [1.5, 'rasp', -26, 0.8, 0.5, 1.4]]) this.put(n, l, { x: p.x + x, y, z: p.z + U(-0.2, 0.2) }, { delay: t, rate: r, lp: 2600, wet: -2, vary: 1, ear3d: false }); this.put('bangS', -24, p, { delay: 0.2, rate: 0.75, lp: 1400 }); this.put('scuff', -30, p, { delay: 0.6, lp: 1800 }); }
+  // the roll goes from one side of the grille to the other
+  through(p) { this.put('rollbar', -32, p, { wet: -5, vary: 1, i: 0, rate: 1 }); this.put('cloth', -40, null, { wet: -12, delay: 0.5 }); }
+  // the other one puts his receiver down. Two knocks, and there is no room behind them any more
+  hangUp() { this.put('farhang', -29, null, { to: 'foley', wet: -60, pan: 0.32, vary: 0, rate: 1, plain: true }); this.ended = this.c.currentTime + 0.125; this.lull(4.2); }
+  // everything stops. Only what goes to 'big' is still let through, until back()
+  out(sec = 0.05) { const t = this.c.currentTime; this.silent = true; this.pr = { db: -99, until: Infinity }; for (const q of [this.step1, this.step2, this.step3]) for (const n of [q.dry, q.wet]) { n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(0, t, sec / 3); } }
+  back() { if (!this.silent) return; const t = this.c.currentTime; this.silent = false; this.pr = { db: 0, until: 0 }; for (const q of [this.step1, this.step2, this.step3]) for (const n of [q.dry, q.wet]) { n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(1, t, 0.05); } }
+  // the cage is up. Nothing for a moment; then the weight of it, once
+  finish() { this.out(0.06); this.put('toll', -15, null, { to: 'big', wet: -3, vary: 0, rate: 1, plain: true, delay: 0.34 }); }
 
   // ---- every frame. s: { L, zone 0 office .. 1 drift, ear 0..1, tense 0..1 }
   update(dt, s) {
