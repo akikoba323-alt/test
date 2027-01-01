@@ -2,18 +2,21 @@
 // does about it in a tunnel where nobody dares to hit a prop.
 import * as THREE from 'three';
 import { Body, DEAD_STYLE } from '../actor/body.js';
-import { Ragdoll } from '../actor/ragdoll.js';
-import { reach } from '../actor/moves.js';
+import { Ragdoll, track } from '../actor/ragdoll.js';
+import { Rise, Over, posture, CRAWL } from '../actor/rise.js';
+import { Nerves, Shoved, startle } from '../actor/react.js';
+import { ill, grope } from '../actor/ill.js';
+import { Dread, fallBoard, takeBoard } from './fear.js';
 import { drive } from './hero.js';
 import { lane } from './mate.js';
 import { cx, yawAt, DUCT, H } from '../mine/drift.js';
 import { MAT } from '../world/geo.js';
 import { lampU } from '../render/lamps.js';
-import { damp, wrap, smooth, sat, mixf, clamp } from '../actor/ik.js';
+import { damp, wrap, smooth, clamp } from '../actor/ik.js';
 import { noise2 } from '../../core/rng.js';
+export { clinch } from './grapple.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), d = V(), m = new THREE.Matrix4(), UP = V(0, 1, 0), R = Math.random;
-const basis = (h, X, Y) => { const x = X.clone().normalize(), y = Y.clone().addScaledVector(x, -Y.dot(x)).normalize(), z = V().crossVectors(x, y); h.q = h.q || new THREE.Quaternion(); h.q.setFromRotationMatrix(m.makeBasis(x, y, z)); };
 export const ductY = (z) => H - 0.40 - Math.sin(((z / 2.4) % 1) * Math.PI) * 0.07;
 
 // ---- the stretch of cloth duct over room 19. Something on hands and knees travels inside it
@@ -48,44 +51,52 @@ export class Duct {
   update(dt) { this.t += dt; this.amp = damp(this.amp, this.want, 2.2, dt); if (this.torn !== null) { this.kv += (1 - this.k) * 16 * dt - this.kv * 3.2 * dt; this.k += this.kv * dt; } if (this.amp > 0.004 || (this.torn !== null)) this.shape(); }
 }
 
+// where a round or a shoulder lands: how he goes down from it, how high up it is, which joint takes the push
+const HIT = { head: ['cut', 1, 'headTop'], neck: ['cut', 1, 'neck'], chest: ['sag', 0.9, 'chest'], arm: ['sag', 0.9, 'uarmL'], thigh: ['leg', -0.6, 'thighL'] }, left = V(), spot = { x: 0, z: 0 };
 export class Ghoul {
-  constructor(geo, mat, ground, seed) { this.b = new Body(geo, mat, DEAD_STYLE, seed); this.g = ground; this.radius = 0.22; this.b.group.visible = false; this.st = 'off'; this.t = 0; this.seed = seed; this.pace = 2.7; this.onLand = null; }
+  constructor(geo, mat, ground, seed, kind) { this.b = new Body(geo, mat, ill(seed, DEAD_STYLE, kind), seed); this.n = new Nerves(this.b, 1.25); this.g = ground; this.radius = 0.22; this.b.group.visible = false; this.st = 'off'; this.t = 0; this.seed = seed; this.pace = 2.7; this.onLand = null; this.push = new Shoved(); this.slow = 0; this.rock = (p, r) => ground.resolve(p, r, spot, false); }
   get pos() { return this.b.pos; }
   get alive() { return this.st !== 'off' && this.st !== 'dead'; }
-  hide() { this.st = 'off'; this.b.group.visible = false; this.rag = null; }
-  drop(x, z, yaw, hold = 0.9) { const B = this.b; this.rag = null; B.group.visible = true; B.place(x, 2.1, z, yaw); this.y = 2.1; this.v = -0.6; this.st = 'fall'; this.t = 0; this.hold = hold; B.crouch = B.crouchT = 1.15; B.first = true; }
-  set(st) { this.st = st; this.t = 0; }
-  shove(dir, v = 3.4) { this.set('reel'); this.b.vel.copy(dir).multiplyScalar(v); this.b.chestX.v -= 60; this.b.headX.v += 90; }
-  // force: metres a second at the head. A round stops in him, it does not throw him: he goes on the way he was going
-  kill(dir, force = 0.25) { if (this.st === 'dead') return; const r = this.rag = new Ragdoll(this.b, null, 1 / 60, () => 0), k = (n, f) => r.kick(n, a.copy(dir).multiplyScalar(force * f)); k('headTop', 1); k('neck', 0.6); k('chest', 0.5); k('uarmR', 0.4); k('hips', 0.3); this.set('dead'); }
-  update(dt, T, others = []) {
-    const B = this.b, A = B.add; this.t += dt; const t = this.t; if (this.st === 'off') return; if (this.st === 'dead') { if (t < 7) this.rag.step(dt); return; }
-    for (const k in A) A[k] = [0, 0, 0]; for (const s of ['L', 'R']) B.hand[s].w = damp(B.hand[s].w, 0, 9, dt); d.set(T.pos.x - B.pos.x, 0, T.pos.z - B.pos.z); const dist = this.dist = d.length() || 1, yaw = Math.atan2(d.x, d.z); B.look.w = 1; B.look.yaw = 0;
-    const floor = (k) => { A.hips = [34 * k, 0, 8 * k]; A.sp1 = [22 * k, 0, 0]; A.sp2 = [20 * k, 6 * k, 0]; A.chest = [14 * k, 0, 0]; A.neck = [-26 * k, 0, 14 * k]; A.head = [-22 * k, 20 * k, 0]; for (const [s, i] of [['L', 1], ['R', -1]]) { const h = B.hand[s], c = Math.cos(B.yaw), n = Math.sin(B.yaw); h.q = null; h.p.set(B.pos.x + c * i * 0.26 + n * 0.42, B.floor + 0.06, B.pos.z - n * i * 0.26 + c * 0.42); h.w = k; h.grip = 0.2; } };
-    if (this.st === 'fall') { this.v -= 9.8 * dt; this.y += this.v * dt; if (this.y <= 0) { this.y = 0; this.set('heap'); B.dip.v -= 2.2; B.crouch = 1.5; this.onLand?.(this); } B.pos.y = B.floor = this.y; B.vel.set(0, 0, 0); B.crouchT = 1.3; A.uarmL = [-120, 0, 40]; A.uarmR = [-90, 0, -60]; A.sp2 = [30, 0, 0]; }
-    else if (this.st === 'heap') { B.vel.set(0, 0, 0); B.crouchT = 1.5; floor(1); B.jaw = 0.4; if (t > this.hold) this.set('rise'); }
-    else if (this.st === 'rise') { const u = sat(t / 0.95); B.crouchT = mixf(1.5, 0.3, smooth(0.1, 1, u)); floor(1 - smooth(0.05, 0.7, u)); A.head = [-22 * (1 - u), Math.sin(u * 9) * 16, Math.sin(u * 7) * 18]; B.jaw = 1; drive(B, 0, 0, yaw, dt, { turn: 4 }); if (u >= 1) this.set('rush'); }
-    else if (this.st === 'rush' || this.st === 'chase') {
-      let wx = d.x / dist, wz = d.z / dist, v = this.st === 'rush' ? 2.7 : clamp(2.25 + (dist - 1.5) * 0.45, 1.9, this.pace); if (Math.abs(d.z) > 1.3) { const z1 = B.pos.z + Math.sign(d.z) * 0.85, ex = cx(z1) + lane(z1) - B.pos.x, ez = z1 - B.pos.z, l = Math.hypot(ex, ez); wx = ex / l; wz = ez / l; }
-      const sq = this.g.squeeze(B.pos.z); v *= 1 - sq * 0.62; this.calm = Math.max(0, (this.calm || 0) - dt); if (this.calm > 0) v *= dist < 2.2 ? 0 : 0.6; if (this.back && dist < 1.7) v = 0; for (const o of others) if (o !== this && o.alive) { const ox = B.pos.x - o.pos.x, oz = B.pos.z - o.pos.z, l = Math.hypot(ox, oz); if (l < 0.6 && l > 0.01) { wx += ox / l * 0.8; wz += oz / l * 0.8; } }
-      B.crouchT = 0.2; drive(B, wx * v, wz * v, sq > 0.5 ? yawAt(B.pos.z) - Math.PI / 2 : Math.atan2(wx, wz), dt, { accel: 8, turn: 8 }); reach(B, t * 1.6 + this.seed, smooth(0, 0.35, t) * (1 - sq * 0.3), 0.24, this.seed); B.look.pitch = -0.1; if (sq > 0.5) B.look.yaw = clamp(wrap(yaw - B.yaw), -1.3, 1.3); B.jaw = 1; this.g.move(B, dt, this.radius - sq * 0.06, []);
-    } else if (this.st === 'reel') { B.vel.multiplyScalar(Math.exp(-dt * 2.6)); const w = 1 - smooth(0.2, 1.4, t), f = Math.sin(t * 15) * 24 * w; A.uarmL = [-70 * w + f, 0, 62 * w]; A.uarmR = [-60 * w - f, 0, -66 * w]; A.farmL = [-30 * w, 0, 0]; A.farmR = [-22 * w, 0, 0]; A.sp2 = [-22 * w, 0, f * 0.3]; A.chest = [-16 * w, f * 0.5, 0]; A.head = [22 * w, 0, 0]; B.crouchT = 0.35 * w; this.g.move(B, dt, this.radius, []); if (t > 1.9) { this.calm = 1.2; this.set('chase'); } }
-    else if (this.st === 'maul') { B.vel.set(0, 0, 0); B.crouchT = 0.5; reach(B, t * 2.2 + 3, 1, 0.1, 7); A.sp2 = [26, 0, 0]; A.neck = [14, Math.sin(t * 9) * 16, 0]; B.jaw = Math.max(0, Math.sin(t * 11)); drive(B, 0, 0, this.face ?? yaw, dt, {}); }
-    B.update(dt);
+  hide() { this.st = 'off'; this.b.group.visible = false; this.rag = this.up = this.over = null; this.lock?.end(); this.lock = null; this.slow = 0; if (this.whole) { Object.assign(this.b.style, this.whole); this.whole = null; } this.b.limpArm = null; }
+  // out of the duct on hands and knees, head first, whichever way round it was lying. hold: seconds on the floor. fast: it is up again almost at once
+  drop(x, z, yaw, hold = 0.9, fast = false) {
+    const B = this.b, tip = 0.35 + 0.5 * R(); this.hide(); B.group.visible = true; B.place(x, 0, z, yaw); B.update(1 / 60); const r = this.rag = this.limp('drop'); r.alive = 1; r.jerk.on = 0.5; left.set(Math.cos(yaw), 0, -Math.sin(yaw)); r.set(posture(CRAWL, x, z, yaw, 1.86, tip, R() < 0.5), V(Math.sin(yaw) * 0.5 + (R() - 0.5) * 0.4, -0.5, Math.cos(yaw) * 0.5 + (R() - 0.5) * 0.4), left.applyAxisAngle(UP, R() - 0.5), 0.5 + 1.1 * R());
+    this.hold = hold * (0.75 + 0.5 * R()); this.fast = fast; this.set('fall');
   }
-}
-
-// Two bodies locked together. k: 0 the dead one is winning .. 1 thrown off
-export function clinch(h, z, k, t, dt, ground) {
-  const Hb = h.b, Z = z.b, A = Hb.add, B = Z.add, w1 = noise2(t * 1.5, 1) * 0.09, w2 = noise2(t * 1.9, 7) * 0.06, lunge = Math.pow(Math.max(0, Math.sin(t * 5.1)), 3) * (1 - k * 0.6);
-  d.set(Z.pos.x - Hb.pos.x, 0, Z.pos.z - Hb.pos.z); if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize(); const yaw = Math.atan2(d.x, d.z) + w1, gap = 0.45 + k * 0.13 - lunge * 0.045; d.set(Math.sin(yaw), 0, Math.cos(yaw));
-  const push = (0.42 - k) * 0.55; Hb.vel.set(-d.x * push + w2, 0, -d.z * push); ground.move(Hb, dt, 0.24, []); Hb.yaw = wrap(Hb.yaw + wrap(yaw + 0.22 - Hb.yaw) * (1 - Math.exp(-dt * 12))); a.copy(Hb.pos).addScaledVector(d, gap); Z.vel.copy(a).sub(Z.pos).multiplyScalar(9).clampLength(0, 2.4); Z.pos.addScaledVector(Z.vel, dt); Z.pos.y = Z.floor = 0; Z.yaw = wrap(Z.yaw + wrap(yaw + Math.PI - 0.1 - Z.yaw) * (1 - Math.exp(-dt * 12)));
-  for (const n in A) A[n] = [0, 0, 0]; Hb.hipOff.set(0, 0, 0); Hb.crouchT = 0.2 + (1 - k) * 0.12; Z.crouchT = 0.12; const back = 1 - k; A.hips = [-4 * back, 0, 0]; A.sp1 = [-6 * back, w1 * 60, 0]; A.sp2 = [-7 * back - lunge * 4, w1 * 40, w2 * 50]; A.chest = [-8 * back, 0, 0]; A.neck = [-6 * back - lunge * 6, 14 * back, 0]; A.head = [-4, 12 * back, 5 * back];
-  for (const n in B) B[n] = [0, 0, 0]; B.sp1 = [4 + lunge * 5, 0, 0]; B.sp2 = [4 + lunge * 7, w2 * 80, 0]; B.chest = [2 + lunge * 8 - k * 14, w1 * 70, 0]; B.neck = [-4 + lunge * 14 - k * 12, noise2(t * 3, 3) * 10, noise2(t * 2.4, 5) * 12]; B.head = [-20 + lunge * 16 - k * 8, noise2(t * 3.3, 13) * 12, 8 + noise2(t * 2.7, 15) * 16]; Z.jaw = 0.5 + 0.5 * (1 - lunge); Z.look.yaw = Z.look.pitch = 0; Hb.look.yaw = 0; Hb.look.pitch = -0.05; const L = V().crossVectors(UP, d);
-  Z.boneWorld('neck', a); const r = Hb.hand.R, l = Hb.hand.L; r.p.copy(a).addScaledVector(d, -0.085).addScaledVector(L, -0.02); basis(r, d, b.set(0, -1, 0).addScaledVector(L, -0.35)); r.w = damp(r.w, 1, 14, dt); r.grip = 0.35; r.pole = (r.pole || V()).copy(L).multiplyScalar(-0.7).addScaledVector(d, -0.3).setY(-0.8);
-  Z.boneWorld('uarmR', a); l.p.copy(a).addScaledVector(d, -0.07); l.p.y -= 0.05; basis(l, b.copy(d).negate(), V(0, -1, 0).addScaledVector(L, 0.3)); l.w = damp(l.w, 1, 14, dt); l.grip = 0.6; l.pole = (l.pole || V()).copy(L).multiplyScalar(0.8).setY(-0.7);
-  for (const [s, i, o] of [['L', 1, 'R'], ['R', -1, 'L']]) { const q = Z.hand[s]; Hb.boneWorld('uarm' + o, a); q.p.copy(a).addScaledVector(d, 0.03 - lunge * 0.05).addScaledVector(L, -i * 0.035); q.p.y += 0.055; basis(q, b.set(0, i, 0).addScaledVector(L, i * 0.35), V().copy(d).multiplyScalar(0.9).setY(0.35)); q.w = damp(q.w, 1, 16, dt); q.grip = 0.62; q.pole = (q.pole || V()).copy(L).multiplyScalar(-i * 0.9).setY(-0.35); }
-  Z.update(dt); Hb.update(dt);
+  // on its feet at z, out of sight, whatever it was doing before
+  bring(z) { const B = this.b; if (this.rag || this.up || this.over) { this.hide(); B.group.visible = true; B.place(cx(z) + lane(z), 0, z, Math.PI); } else B.pos.z = z; this.set('chase'); }
+  limp(mode, o = {}) { return new Ragdoll(this.b, null, 1 / 60, () => 0, { mode, wall: this.rock, side: R() < 0.5 ? 'L' : 'R', ...o }); }
+  set(st) { this.st = st; this.t = 0; }
+  // thrown off: it goes as far as its feet can follow, and not always that far
+  shove(dir, v = 2.1) { this.lock?.end(); this.lock = null; this.set('reel'); this.push.hit(this.b, dir.x * v, dir.z * v, 0.15 + 0.2 * R()); this.n.knock(dir.x * v * 0.7, dir.z * v * 0.7, 1, R() * 1.2 - 0.6); this.trip = R() < 0.3 ? 0.3 + 0.35 * R() : 9; this.stun = 1.0 + 1.1 * R(); this.wide = [0.5 + 0.6 * R(), 0.4 + 0.7 * R()]; }
+  // a round that does not stop it
+  hurt(dir, part) { const [, high] = HIT[part], k = part === 'chest' || part === 'neck' ? 1.4 : 0.7; if (!this.up && !this.rag) { this.n.knock(dir.x * k, dir.z * k, high, R() * 1.6 - 0.8); this.slow = 0.35 + 0.35 * R(); } else if (this.rag) this.rag.kick(HIT[part][2], a.copy(dir).multiplyScalar(6));
+    // and what it leaves: a leg that will not carry any more, an arm that only swings
+    const S = this.b.style; if (part === 'thigh') { this.whole ||= { ...S }; Object.assign(S, { side: 'R', asym: Math.max(S.asym, 0.18), short: Math.max(S.short, 0.22), lurch: Math.max(S.lurch, 11), drag: 1, lift: S.lift * 0.7, cvT: Math.max(S.cvT, 0.07), rush: this.whole.rush * 0.72, walk: this.whole.walk * 0.75 }); } else if (part === 'arm') this.b.limpArm = 'L'; }
+  // J: newton seconds left in it. A rifle round has about four; it stops in somebody, it does not throw them. Running, it goes on the way it ran
+  kill(dir, part = 'head', J = 4) {
+    if (this.st === 'dead') return; const [mode, , n] = HIT[part]; this.lock?.end(); this.lock = null; const B = this.b; if (this.rag) { this.rag.fallAs(mode); this.rag.alive = 0; this.rag.gaze = null; } else this.rag = this.limp(mode, { clutch: mode === 'sag' && R() < 0.5 ? (R() < 0.5 ? 'L' : 'R') : null });
+    this.up = this.over = null; this.rag.kick(n, a.copy(dir).multiplyScalar(J)); B.jaw = 0.5; this.set('dead');
+  }
+  update(dt, T, others = []) {
+    const B = this.b, A = B.add; this.t += dt; const t = this.t; if (this.st === 'off') return; if (this.st === 'dead') { this.rag.step(dt); return; }
+    d.set(T.pos.x - B.pos.x, 0, T.pos.z - B.pos.z); const dist = this.dist = d.length() || 1, yaw = Math.atan2(d.x, d.z);
+    // on the floor: nothing but weight, then it finds its way up
+    if (this.st === 'fall' || this.st === 'heap') { const r = this.rag, p = r.p; B.steps.length = 0; B.feet.L.air = B.feet.R.air = true; r.step(dt); B.pos.set(p[0].x, 0, p[0].z); if (this.st === 'fall') { if (Math.min(p[0].y, p[7].y) < 0.24 || t > 1.5) { this.set('heap'); this.onLand?.(this); } } else if (t > this.hold) { this.eye = V(T.pos.x, 1.6, T.pos.z); this.up = new Rise(r, this.eye, { fast: this.fast, pace: this.fast ? 0.9 : undefined }); this.set('rise'); } return; }
+    if (this.st === 'rise' && this.up) { this.eye.set(T.pos.x, 1.6, T.pos.z); B.steps.length = 0; if (this.up.step(dt)) { const p = this.rag.p[0]; B.pos.set(p.x, 0, p.z); return; } this.over = new Over(B); this.ot = 0; const q = this.up.spot, p = this.rag.p; this.up = this.rag = null; B.place(q.x, 0, q.z, q.yaw); B.trk = null; B.crouch = 1.35; for (const [s, n] of [['L', 5], ['R', 6]]) { const f = B.feet[s]; { const e = B.b['toe' + s].matrixWorld.elements, x = e[12] - p[n].x, y = e[14] - p[n].z; if (Math.hypot(x, y) > 0.06) f.yaw = q.yaw + clamp(wrap(Math.atan2(x, y) - q.yaw), -0.7, 0.7); } f.g.set(p[n].x, 0, p[n].z); B.solveAnkle(f); } }
+    for (const k in A) A[k] = [0, 0, 0]; for (const s of ['L', 'R']) B.hand[s].w = damp(B.hand[s].w, 0, 9, dt); B.look.w = 1; B.look.yaw = clamp(wrap(yaw - B.yaw), -1.2, 1.2); this.slow = Math.max(0, this.slow - dt);
+    if (this.st === 'rise') { const u = (this.ot += dt) / 0.55; B.crouchT = 0.3; A.sp1 = [12 * (1 - u), 0, 0]; A.sp2 = [14 * (1 - u), 0, 0]; B.jaw = 1; drive(B, Math.sin(yaw) * u * 1.4, Math.cos(yaw) * u * 1.4, yaw, dt, { turn: 3, accel: 3 }); this.g.move(B, dt, this.radius, []); if (u >= 1) this.set('rush'); }
+    else if (this.st === 'rush' || this.st === 'chase') {
+      let wx = d.x / dist, wz = d.z / dist, S = B.style, most = Math.min(this.pace, S.rush * 1.12), v = this.st === 'rush' ? S.rush * smooth(-0.2, 0.9, t) : clamp(2.25 + (dist - 1.5) * 0.45, Math.min(1.9, most), most); if (Math.abs(d.z) > 1.3) { const z1 = B.pos.z + Math.sign(d.z) * 0.85, ex = cx(z1) + lane(z1) - B.pos.x, ez = z1 - B.pos.z, l = Math.hypot(ex, ez); wx = ex / l; wz = ez / l; }
+      const sq = this.g.squeeze(B.pos.z); v *= 1 - sq * 0.62; if (this.slow > 0) v *= 0.4; this.calm = Math.max(0, (this.calm || 0) - dt); if (this.calm > 0) v *= dist < 2.2 ? 0 : 0.6; if (this.back && dist < 1.7) v = 0; for (const o of others) if (o !== this && o.alive) { const ox = B.pos.x - o.pos.x, oz = B.pos.z - o.pos.z, l = Math.hypot(ox, oz); if (l < 0.6 && l > 0.01) { wx += ox / l * 0.8; wz += oz / l * 0.8; } }
+      B.crouchT = 0.2; drive(B, wx * v, wz * v, sq > 0.5 ? yawAt(B.pos.z) - Math.PI / 2 : Math.atan2(wx, wz), dt, { accel: 8, turn: 8 }); grope(B, dt, smooth(0, 0.35, t) * (1 - sq * 0.3), smooth(1.5, 0.85, dist)); B.look.pitch = -0.1; if (sq > 0.5) B.look.yaw = clamp(wrap(yaw - B.yaw), -1.3, 1.3); B.jaw = 1; this.g.move(B, dt, this.radius - sq * 0.06, []);
+    } else if (this.st === 'reel') {
+      const on = this.push.step(B, dt), w = 1 - smooth(0.25, 0.9 + this.wide[0] * 0.5, t); A.uarmL = [-58 * w * this.wide[0], 0, 62 * w * this.wide[0]]; A.uarmR = [-50 * w * this.wide[1], 0, -66 * w * this.wide[1]]; A.farmL = [-34 * w, 0, 0]; A.farmR = [-26 * w, 0, 0]; A.sp2 = [-12 * w, 0, 0]; B.crouchT = 0.1 + 0.4 * w; this.g.move(B, dt, this.radius, []);
+      if (t > this.trip) { B.update(dt); track(B); const r = this.rag = this.limp('drop'); r.alive = 1; r.jerk.on = 0.5; r.push('hips', a.copy(B.vel).multiplyScalar(0.3)); this.hold = 0.35 + 0.7 * R(); this.fast = R() < 0.5; this.set('heap'); this.onLand?.(this, 0.5); return; }
+      if (!on && t > this.stun) { this.calm = 0.5 + 0.9 * R(); this.set('chase'); }
+    }
+    B.update(dt); if (this.over) { const k = 1 - smooth(0, 0.45, this.ot += this.st === 'rise' ? 0 : dt); this.over.apply(B, k); if (k <= 0) this.over = null; } track(B);
+  }
 }
 
 // ---- tracers, flashes, and the light they throw on the rock
@@ -107,15 +118,25 @@ export class Shots {
 }
 
 export class Attack {
-  constructor(g, geo, mk) { this.g = g; const sc = g.scene; this.duct = new Duct(sc, g.stage.lv.mat); g.stage.keys.extra = [this.duct.mesh]; this.shots = new Shots(sc); this.z = [10.0, 15.8, 24.6, 11.2].map((s, i) => new Ghoul(geo, mk(s), g.ground, 21 + i * 7)); for (const z of this.z) { sc.add(z.b.group); z.onLand = (q) => { g.sfx?.body(q.pos); g.cam.shake(0.35); g.story.quake = Math.max(g.story.quake, 0.35); }; } g.stage.keys.actors.push(...this.z.map((z) => z.b.mesh)); this.gunYaw = null; this.burst = 0; this.acc = 0; this.reset(); }
-  reset() { this.duct.reset(); for (const z of this.z) z.hide(); this.burst = 0; const gun = this.g.stage.lv.gun; this.gunT = yawAt(26.6) + Math.PI; gun.rotation.y = this.gunT; this.men = {}; }
+  constructor(g, geo, mk) { this.g = g; const sc = g.scene; this.duct = new Duct(sc, g.stage.lv.mat); g.stage.keys.extra = [this.duct.mesh]; this.shots = new Shots(sc); this.z = [10.0, 15.8, 24.6, 11.2].map((s, i) => new Ghoul(geo, mk(s), g.ground, 21 + i * 7, ['fresh', 'ataxic', 'antalgic', 'hemiparetic'][i])); for (const z of this.z) { sc.add(z.b.group); z.onLand = (q, k = 1) => { g.sfx?.body(q.pos); g.cam.shake(0.35 * k); g.story.quake = Math.max(g.story.quake, 0.35 * k); this.bang(q.pos, 0.5 * k, 8); }; } g.stage.keys.actors.push(...this.z.map((z) => z.b.mesh)); this.gunYaw = null; this.burst = 0; this.acc = 0; this.reset(); }
+  reset() { this.duct.reset(); for (const z of this.z) z.hide(); takeBoard(this.g); this.dread(); this.burst = 0; const gun = this.g.stage.lv.gun; this.gunT = yawAt(26.6) + Math.PI; gun.rotation.y = this.gunT; this.men = {}; }
   get near() { let q = null; for (const z of this.z) if (z.alive && (!q || z.dist < q.dist)) q = z; return q; }
-  // one round from a man's shoulder at something; blood where it lands
-  shoot(from, z, force = 0.25) { const g = this.g, t = z.b.boneWorld('head', V()); this.shots.fire(from, t); g.sfx?.gun(from); d.copy(t).sub(from).normalize(); g.fx.blood(t, d, 70, 1); z.kill(d, force); g.cam.shake(0.5); }
-  fire(sec) { this.burst = sec; }
+  // everybody awake who has a body of his own
+  folk() { const g = this.g; return [g.hero.b, g.mate.b, ...Object.values(g.people || {}).map((p) => p.b)].filter((b) => b.group.visible); }
+  // the two who walk know where the nearest of them is, and are afraid of it
+  dread() { const { hero, mate } = this.g; for (const h of [hero, mate]) { let q = null, n = 99; if (!this.gone) for (const z of this.z) if (z.alive) { const l = Math.hypot(z.pos.x - h.pos.x, z.pos.z - h.pos.z); if (l < n && Math.abs(h.b.floor) < 3) { n = l; q = z; } } h.threat = q ? { pos: q.pos, dist: n } : null; if (q && !h.dread) h.dread = new Dread(h.b); } }
+  // something goes off: everybody awake starts, the soldiers and the ones behind the bars too
+  bang(at, loud, reach = 14) { startle(this.folk(), at, loud, reach); this.g.stage.bang(at, loud, reach); }
+  // one round from a man's shoulder that does not stop it, or goes past into the rock at p
+  round(from, z, part, p) { const g = this.g, t = z ? z.b.boneWorld(part === 'arm' ? 'farmL' : part === 'thigh' ? 'shinR' : part, V()) : p; this.shots.fire(from, t); g.sfx?.gun(from); d.copy(t).sub(from).normalize(); if (z) { g.fx.blood(t, d, 34, 0.8); z.hurt(d, part); } else g.fx.sparks(t, 9); g.cam.shake(0.22); }
+  // and one that does; blood where it lands
+  shoot(from, z, part = 'head') { const g = this.g, t = z.b.boneWorld(part, V()); this.bang(from, 0.7, 10); this.shots.fire(from, t); g.sfx?.gun(from); d.copy(t).sub(from).normalize(); g.fx.blood(t, d, 70, 1); z.kill(d, part); g.cam.shake(0.5); }
+  // the heavy gun, for so many seconds: six to nine rounds, the muzzle settles, six to nine more
+  fire(sec) { if (!(this.burst > 0)) { this.bang(this.g.stage.lv.gun.position, 0.9); this.left = 6 + ((R() * 4) | 0); this.rest = 0; } this.burst = sec; }
   update(dt, hero, busy) {
-    const g = this.g; this.duct.update(dt); if (this.gone) { this.shots.update(dt, g.camera, g.h); return; } for (const z of this.z) { z.back = !!busy; if (!(busy && busy === z)) z.update(dt, hero, this.z); } this.shots.update(dt, g.camera, g.h);
-    const gun = g.stage.lv.gun; gun.rotation.y += wrap(this.gunT - gun.rotation.y) * (1 - Math.exp(-dt * 2.6));
-    if (this.burst > 0) { this.burst -= dt; this.acc += dt * 9.5; while (this.acc > 1) { this.acc -= 1; const y = gun.rotation.y, p = V(gun.position.x + Math.sin(y) * 1.6, 1.13, gun.position.z + Math.cos(y) * 1.6), tg = this.z.filter((z) => z.alive), q = tg[(R() * tg.length) | 0]; let t; if (q && R() < 0.5) { t = q.b.boneWorld(R() < 0.5 ? 'chest' : 'neck', V()); t.x += (R() - 0.5) * 0.3; t.y += (R() - 0.5) * 0.4; q.hp = (q.hp ?? 3) - 1; d.copy(t).sub(p).normalize(); g.fx.blood(t, d, 46, 1.2); if (q.hp <= 0) q.kill(d, 0.5); } else { const L = 3.2 + R() * 3; t = V(p.x + Math.sin(y + (R() - 0.5) * 0.22) * L, 0.9 + R() * 1.0, p.z + Math.cos(y) * L); g.fx.sparks(t, 7); } this.shots.fire(p, t, 0.018, 0.62, [24, 11, 3]); g.sfx?.heavy(p); g.cam.shake(0.16); } }
+    const g = this.g; this.duct.update(dt); this.dread(); fallBoard(g, dt); if (this.gone) { this.shots.update(dt, g.camera, g.h); return; } for (const z of this.z) { z.back = !!busy; if (!(busy && busy === z)) z.update(dt, hero, this.z); } this.shots.update(dt, g.camera, g.h);
+    const gun = g.stage.lv.gun, G0 = this.g0 ||= gun.position.clone(), K = this.kick ||= { x: 0, v: 0, y: 0, w: 0 }; gun.rotation.y += wrap(this.gunT - gun.rotation.y) * (1 - Math.exp(-dt * 2.6));
+    { const k = Math.max(1, Math.ceil(dt * 120)), h = dt / k; for (let n = 0; n < k; n++) { K.v += (-K.x * 5200 - K.v * 70) * h; K.x += K.v * h; K.w += (-K.y * 900 - K.w * 26) * h; K.y += K.w * h; } gun.position.set(G0.x - Math.sin(gun.rotation.y) * K.x, G0.y, G0.z - Math.cos(gun.rotation.y) * K.x); gun.rotation.x = -K.y; }                    // it jumps on its mount with every round
+    if (this.burst > 0) { this.burst -= dt; this.rest -= dt; if (this.rest > 0) this.acc = 0.9; else this.acc += dt * 9.5; while (this.acc > 1) { this.acc -= 1; if (--this.left <= 0) { this.left = 6 + ((R() * 4) | 0); this.rest = 0.30 + 0.30 * R(); } K.v += 1.0 + 0.4 * R(); K.w += 0.10 + 0.10 * R(); if (this.gunner !== undefined) g.stage.troops.mind.shot(this.gunner, 0.30); const y = gun.rotation.y, p = V(gun.position.x + Math.sin(y) * 1.6, 1.13, gun.position.z + Math.cos(y) * 1.6), tg = this.z.filter((z) => z.alive), q = tg[(R() * tg.length) | 0]; let t; if (q && R() < 0.5) { const u = R(), part = u < 0.55 ? 'chest' : u < 0.7 ? 'neck' : u < 0.85 ? 'thigh' : 'arm', side = R() < 0.5 ? 'L' : 'R'; t = q.b.boneWorld(part === 'thigh' ? 'shin' + side : part === 'arm' ? 'farm' + side : part, V()); t.x += (R() - 0.5) * 0.16; t.y += (R() - 0.3) * 0.2; q.hp = (q.hp ?? 3) - 1; d.copy(t).sub(p).normalize(); g.fx.blood(t, d, 46, 1.2); if (q.hp <= 0) q.kill(d, part, 14); else q.hurt(d, part); } else { const L = 3.2 + R() * 3; t = V(p.x + Math.sin(y + (R() - 0.5) * 0.22) * L, 0.9 + R() * 1.0, p.z + Math.cos(y) * L); g.fx.sparks(t, 7); } this.shots.fire(p, t, 0.018, 0.62, [24, 11, 3]); g.sfx?.heavy(p); g.cam.shake(0.16); } }
   }
 }
