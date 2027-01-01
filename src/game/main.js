@@ -74,15 +74,21 @@ class Game {
     const q = this.q, w = Math.max(320, innerWidth), h = Math.max(180, innerHeight), k = this.outK ?? 1, d = Math.min(Math.min(devicePixelRatio || 1, q.dpr), Math.sqrt(q.out * 1e6 / (w * h))) * k, ow = Math.round(w * d / 2) * 2, oh = Math.round(h * d / 2) * 2, s = Math.min(1, Math.max(0.34, q.scale * this.scale)); this.ratio = s; this.w = Math.max(160, Math.round(ow * s / 2) * 2); this.h = Math.max(90, Math.round(oh * s / 2) * 2); this.ow = ow; this.oh = oh;
     this.r.setPixelRatio(1); if (this.cw !== ow || this.ch !== oh) { this.r.setSize(ow, oh, false); this.cw = ow; this.ch = oh; } this.post.size(ow, oh, this.w, this.h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
-  // the machine decides how much is drawn; the size of the picture stays as long as it can
+  // the machine decides how much is drawn. First the number of points drawn goes down a little way, for 48 pictures a second and
+  // more. A machine that cannot do that is asked for a steady 30 instead, and given the finer picture back: then go the blur of
+  // the lens, the costlier shadows and hair, the points again, and the size of the picture last
   pace(ms) {
-    const p = this.pc ||= { s: 0, n: 0, good: 0, cap: 9, t: 0 }; if (ms > 250) return; p.s += ms; p.n++; p.t += ms; if (p.t > 25000) { p.t = 0; p.cap = 9; } if (p.n < 24) return; const a = p.s / p.n; p.s = p.n = 0;
-    if (a > 21) { p.good = 0; const k = Math.max(0.78, Math.min(0.96, Math.sqrt(17 / a))); if (this.ratio > 0.345) { p.cap = this.scale * 0.97; p.t = 0; this.scale *= k; this.resize(); } else if (this.q.lens || this.q.blur) { this.q.lens = this.q.blur = false; this.post.setQuality(this.q); } else if (a > 30 && (this.outK ?? 1) > 0.62) { this.outK = (this.outK ?? 1) * 0.88; this.resize(); } }
-    else if (a < 17.6 && ++p.good > 4 && this.ratio < 0.99 && this.scale * 1.07 < p.cap) { p.good = 2; this.scale *= 1.07; this.resize(); }
+    const p = this.pc ||= { s: 0, n: 0, good: 0, cap: 9, t: 0, long: 0, slow: false }, q = this.q; if (ms > 250) { if (++p.long < 4) return; ms = 400; } else p.long = 0;   // one long wait is a tab in the background, four running are the machine
+    p.s += ms; p.n++; p.t += ms; if (p.t > 25000) { p.t = 0; p.cap = 9; } if (p.n < 24 && p.s < 2200) return; const a = p.s / p.n, goal = p.slow ? 33 : 17, over = a > goal * (p.slow ? 1.14 : 1.24), floor = p.slow ? 0.345 : q.scale * 0.74; p.s = p.n = 0;
+    const less = (to) => { p.cap = this.scale * 0.97; p.t = 0; this.scale = Math.max(to / q.scale, this.scale * Math.max(0.62, Math.min(0.96, Math.sqrt(goal / a)))); this.resize(); };
+    if (over) { p.good = 0; if (!p.slow && this.ratio > floor * 1.01) less(floor); else if (!p.slow) { p.slow = true; p.cap = 9; if (a < 30) { this.scale = Math.min(1, this.scale * Math.sqrt(31 / a)); this.resize(); } } else if (q.lens || q.blur) { q.lens = q.blur = false; this.post.setQuality(q); } else if (!q.bare) this.bare(); else if (this.ratio > floor * 1.01) less(floor); else if (a > 40 && (this.outK ?? 1) > 0.56) { this.outK = (this.outK ?? 1) * 0.86; this.resize(); } }
+    else if (a < goal * (p.slow ? 0.8 : 1.035) && ++p.good > 4) { if (this.scale < 0.99 && this.scale * 1.07 < p.cap) { p.good = 2; this.scale = Math.min(1, this.scale * 1.07); this.resize(); } else if (p.slow && a < 18 && p.good > 40) { p.slow = false; p.good = 0; } }
   }
   // where everybody else stands
   folk() { const L = this.fk ||= []; L.length = 0; L.push(this.mate.pos); if (this.hero.pos.z < 0.5) for (const k in this.people) { const p = this.people[k]; if (p.b.group.visible) L.push(p.pos); } return L; }
   // everybody the player cannot walk through
+  // what the lowest level leaves out and can be left out at any time
+  bare() { const q = this.q, c = QUALITY.low; q.bare = true; for (const k of ['taps', 'hair', 'near', 'air', 'bloom', 'fine']) q[k] = Math.min(q[k], c[k]); lampU.uKN.value = q.taps; this.post.setQuality(q); }
   around(h) { const L = this.near ||= []; L.length = 0; L.push(this.mate); if (h.pos.z < 0.5) for (const k in this.people) { const p = this.people[k]; if (p.b.group.visible && Math.abs(p.pos.z - h.pos.z) < 2) L.push(p); } return L; }
   // who moved since the last picture, and by how much
   movers() {
@@ -135,7 +141,7 @@ async function boot() {
   const read = () => { g.opt.sens = +$('os').value; g.opt.shake = +$('ok').value; g.opt.invert = $('oi').checked; g.opt.hold = $('oh').checked; g.opt.dist = +$('od').value; g.opt.wide = +$('ow').value; g.opt.assist = $('oa').value; g.opt.dash = $('ot').checked; g.opt.dot = $('oc').checked; g.opt.volume = +$('ov').value; g.sfx?.volume(g.opt.volume); for (const k in O) store.set(k, $(k).type === 'checkbox' ? ($(k).checked ? '1' : '') : $(k).value); };
   for (const k in O) { const v = store.get(k) ?? O[k]; if ($(k).type === 'checkbox') $(k).checked = !!v; else $(k).value = v; $(k).addEventListener('input', read); } read(); g.input.bindTouch($('hud')); if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); g.input.device = 'touch'; }
   const tick = async (m, f) => { go.textContent = `${m}　${Math.round(f * 100)}%`; await new Promise((r) => setTimeout(r, 0)); };
-  await g.init(qs.get('q') || $('oq').value, tick); go.textContent = 'はじめる'; go.disabled = false; const cont = $('cont'), cp = store.get('cp'), PARTS = ['racks', 'check', 'suits', 'ride', 'lower', 'fall', 'run', ...SECOND]; let from = 'start'; if (PARTS.includes(cp)) { cont.hidden = false; go.textContent = '最初から'; cont.onclick = () => { from = cp; go.onclick(); }; } $('oq').addEventListener('change', () => { const n = g.pickQuality($('oq').value); g.auto = $('oq').value === 'auto'; const c = QUALITY[n]; Object.assign(g.q, { ...c, crowdGap: g.q.crowdGap }); g.qn = n; g.scale = 1; g.post.setQuality(g.q); g.resize(); });
+  await g.init(qs.get('q') || $('oq').value, tick); go.textContent = 'はじめる'; go.disabled = false; const cont = $('cont'), cp = store.get('cp'), PARTS = ['racks', 'check', 'suits', 'ride', 'lower', 'fall', 'run', ...SECOND]; let from = 'start'; if (PARTS.includes(cp)) { cont.hidden = false; go.textContent = '最初から'; cont.onclick = () => { from = cp; go.onclick(); }; } $('oq').addEventListener('change', () => { const n = g.pickQuality($('oq').value); g.auto = $('oq').value === 'auto'; const c = QUALITY[n]; Object.assign(g.q, { ...c, crowdGap: g.q.crowdGap, bare: false }); g.qn = n; g.scale = g.outK = 1; g.pc = null; lampU.uKN.value = c.taps; g.post.setQuality(g.q); g.resize(); });
   addEventListener('resize', () => g.resize());
   if (__DEV__) { window.G = g; window.LAMPU = lampU; window.NONE = NONE; window.CX_ = cx; window.LANE_ = lane; window.Sfx = class extends Sfx { constructor(c) { super(c, bank); } }; if (qs.has('auto')) { $('menu').hidden = true; g.play(); if (qs.get('from')) g.story.reset(qs.get('from')); window.__ready = true; return; } }
   let last = performance.now(), slowN = 0, fastN = 0, busy = false;
