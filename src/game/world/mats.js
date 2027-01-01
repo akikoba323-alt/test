@@ -21,7 +21,7 @@ export function setMaterial(noise) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position;\nattribute vec3 aCol; attribute vec4 aSurf; varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN, vOP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol = aCol; vSurf = aSurf; vWN = normal; vOP = position;\n#ifdef USE_INSTANCING\nvWN = mat3(instanceMatrix) * normal; vOP = (instanceMatrix * vec4(position, 1.0)).xyz;\n#endif');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol = aCol; vSurf = aSurf; vWN = normal; vOP = position;\n#ifdef USE_MORPHNORMALS\nvWN = objectNormal;\n#endif\n#ifdef USE_INSTANCING\nvWN = mat3(instanceMatrix) * normal; vOP = (instanceMatrix * vec4(position, 1.0)).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD + '\nuniform float uLampGain; uniform mat4 modelMatrix; varying vec3 vOP;').replace('#include <color_fragment>', `
 {
   vec3 P = vOP, N = normalize(vWN), dx = dFdx(P), dy = dFdy(P); int k = int(vSurf.z + 0.5); float wear = vSurf.w, bend = min(1.0, length(fwidth(N)) / max(length(dx) + length(dy), 1e-5) * 0.012);

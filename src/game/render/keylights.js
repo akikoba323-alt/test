@@ -3,7 +3,7 @@
 // samples. The baked volume keeps only what has bounced.
 import * as THREE from 'three';
 import { lampU } from './lamps.js';
-const COLS = 4, ROWS = 2, N = COLS * ROWS, FOV = 140;
+const _p = new THREE.Vector3(), COLS = 4, ROWS = 2, N = COLS * ROWS, FOV = 140;
 export class KeyLights {
   constructor(renderer, lamps, size = 1024) {
     this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
@@ -13,14 +13,16 @@ export class KeyLights {
     this.slots = new Array(N).fill(null);
   }
   make(l) {
-    const c = new THREE.PerspectiveCamera(FOV, 1, 0.16, l.range), p = new THREE.Vector3(...l.p), a = new THREE.Vector3(...l.d); p.y -= 0.03; c.position.copy(p); c.up.set(Math.abs(a.y) > 0.95 ? 1 : 0, Math.abs(a.y) > 0.95 ? 0 : 1, 0); c.lookAt(p.clone().add(a)); c.updateMatrixWorld(); return { l, p, c, slot: -1, kept: -1, lum: l.c[0] * 0.3 + l.c[1] * 0.6 + l.c[2] * 0.1, m: new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse) };
+    const c = new THREE.PerspectiveCamera(FOV, 1, 0.16, l.range), p = new THREE.Vector3(...l.p), a = new THREE.Vector3(...l.d); p.y -= 0.03; c.position.copy(p); c.up.set(Math.abs(a.y) > 0.95 ? 1 : 0, Math.abs(a.y) > 0.95 ? 0 : 1, 0); c.lookAt(p.clone().add(a)); c.layers.enableAll(); c.updateMatrixWorld(); return { l, p, c, slot: -1, kept: -1, lum: l.c[0] * 0.3 + l.c[1] * 0.6 + l.c[2] * 0.1, m: new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse) };
   }
   // a lamp that hangs in something that travels (root; at: where in it). Only what travels with it throws its shadows, so
   // its map stays good while everything rides along
   carry(root, l) { const k = this.make({ ...l, p: [0, 0, 0], d: [0, -1, 0] }); k.root = root; k.at = new THREE.Vector3(...l.at); k.own = []; root.traverse((o) => { if (o.isMesh && !o.material.transparent) k.own.push(o); }); k.on = 0; this.lamps.push(k); this.follow(k); return k; }
   follow(k) { const { c, p } = k; p.copy(k.at).applyMatrix4(k.root.matrixWorld); k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; c.position.copy(p); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); }
+  // a lamp that somebody pulls to another place
+  place(k, p, d) { k.p.copy(p); k.p.y -= 0.03; k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; k.l.d[0] = d.x; k.l.d[1] = d.y; k.l.d[2] = d.z; const c = k.c; c.position.copy(k.p); c.up.set(Math.abs(d.y) > 0.95 ? 1 : 0, Math.abs(d.y) > 0.95 ? 0 : 1, 0); c.lookAt(_p.copy(k.p).add(d)); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); k.kept = -1; }
   // root: set pieces drawn with the set material; crowds: Horde instances
-  cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat) this.solid.push(o); }); this.crowd = crowds; this.still = this.solid.map((o) => ({ o, s: this.sign(o) })); this.moving = []; }
+  cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat && !o.userData.noCast) this.solid.push(o); }); this.crowd = crowds; this.still = this.solid.map((o) => ({ o, s: this.sign(o) })); this.moving = []; }
   // where a piece stands and whether it is there at all; a piece that ever changes stops being part of the still set
   sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14]]; }
   // whole floors are shown and hidden now and then: that is not moving
