@@ -38,7 +38,7 @@ export class Sfx {
   have(n, i) { const b = this.S[n] ||= []; if (b[i]) return b[i]; const d = this.bank.got[n]?.[i]; if (!d) return null; const a = this.c.createBuffer(d.ch.length, d.ch[0].length, d.rate); d.ch.forEach((o, k) => a.getChannelData(k).set(o)); return b[i] = a; }
   // any of them but the one before
   one(n) { const k = this.bank.got[n]?.length || 0; if (!k) return null; let i = (Math.random() * k) | 0; if (k > 1 && i === this.last[n]) i = (i + 1 + ((Math.random() * (k - 1)) | 0)) % k; this.last[n] = i; return this.have(n, i) || this.have(n, 0); }
-  async build(tick, all = true) { while (this.bank.share(all) < 1) { await tick?.(this.bank.share(all)); await new Promise((r) => setTimeout(r, 50)); } for (const n of ['office', 'drift']) this.rooms(n); }
+  async build(tick, all = true) { this.bank.hurry = true; while (this.bank.share(all) < 1) { await tick?.(this.bank.share(all)); await new Promise((r) => setTimeout(r, 50)); } this.bank.hurry = false; for (const n of ['office', 'drift']) this.rooms(n); }
   rooms(n) { const v = this.room[n], d = this.bank.got[n][0]; if (v.buffer || !d) return; const sr = this.c.sampleRate, k = d.rate / sr, N = Math.floor(d.ch[0].length / k) - 1, b = this.c.createBuffer(2, N, sr); d.ch.forEach((o, q) => { const x = b.getChannelData(q); if (k === 1) x.set(o.subarray(0, N)); else for (let i = 0; i < N; i++) { const p = i * k, j = p | 0; x[i] = (o[j] + (o[j + 1] - o[j]) * (p - j)) * k; } }); v.buffer = b; }
 
   // ---- running, and not running
