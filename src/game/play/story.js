@@ -38,8 +38,14 @@ export class Story {
   free() { const h = this.g.hero; h.auto = null; h.pose = null; h.locked = false; this.shot = null; }
   // a clear spot in front of a room, off a jack's foot
   spot(c, off) { const p = { x: 0, z: 0 }; for (const d of [0.15, -0.45, 0.7, -0.9, 1.1, -1.2]) { p.z = c.z + d; p.x = cx(p.z) + c.s * off; const x = p.x, z = p.z; if (!this.g.ground.resolve(p, 0.24, { x: 0, z: 0 }) || Math.hypot(p.x - x, p.z - z) < 0.05) return { x, z, yaw: yawAt(z) + c.s * Math.PI / 2 }; } return { x: cx(c.z) + c.s * off, z: c.z, yaw: yawAt(c.z) + c.s * Math.PI / 2 }; }
+  cut() { this.queue.length = 0; }
   // the first lens position that no prop stands in front of
   lens(look, list) { const S = this.g.stage.lv.solid, ok = (p) => { for (let i = 0; i < 16; i++) { const k = i / 15 * 0.86, x = p.x + (look.x - p.x) * k, y = p.y + (look.y - p.y) * k, z = p.z + (look.z - p.z) * k; if (i === 0 && this.g.ground.solidAt(x, y, z, 0.06)) return false; for (const [X, Z, hx, hz, yaw, h] of S) { if (y > h + 0.05) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + 0.10 && Math.abs(dx * s + dz * c) < hz + 0.10) return false; } } return true; }; return list.find(ok) || list[0]; }
+  // him at one side of the frame, the bars filling the rest
+  beside(p, c, f, side) { const t = []; for (const g of [-1, 1]) for (const [b, a, w] of [[0.62, 0.95, 1.05], [0.85, 0.75, 0.9], [0.45, 1.15, 1.2]]) t.push({ pos: V(p.x, 1.62, p.z).addScaledVector(side, -c.s * b).addScaledVector(f, g * a), look: V(p.x, 1.40, p.z).addScaledVector(side, c.s * 1.5).addScaledVector(f, -g * w) }); const pos = this.lens(V(p.x, 1.45, p.z).addScaledVector(side, c.s * 1.1), t.map((q) => q.pos)); return t.find((q) => q.pos === pos); }
+  // what he sees when he stops counting heads
+  faces(p, c, f, side) { const t = []; for (const o of [0.45, -0.45, 0.15, -0.15, 0.8, -0.8]) t.push({ pos: V(p.x, 1.58, p.z).addScaledVector(side, c.s * 0.32).addScaledVector(f, o * 0.5), look: this.door(c, 1.40).addScaledVector(side, c.s * 0.5).addScaledVector(f, p.z - c.z + o * 1.5) }); let k = null; for (const q of t) if (this.lens(q.look, [q.pos]) && this.clear(q)) { k = q; break; } return k || t[0]; }
+  clear(q) { const S = this.g.stage.lv.solid; for (let i = 0; i < 20; i++) { const u = i / 19, x = q.pos.x + (q.look.x - q.pos.x) * u, z = q.pos.z + (q.look.z - q.pos.z) * u; for (const [X, Z, hx, hz, yaw] of S) { const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + 0.1 && Math.abs(dx * s + dz * c) < hz + 0.22) return false; } } return true; }
   door(c, y = 1.5) { return V(cx(c.z) + c.s * 2.5, y, c.z); }
 
   *listen(n, mateZ, mateOff, body) {
@@ -82,21 +88,21 @@ export class Story {
       while (hero.pos.z < 15.9) yield 0; this.by(17.3, [G, '……あんた、数えるやつだろ。'], [J, 'ああ。'], [G, '増えてるか。'], [J, '変わってない。'], [G, '……嘘でも助かるよ。']);
       while (hero.pos.z < 18.3) yield 0; this.drone = 0.5; this.rage = 0.25; this.lookAt = this.door(c, 1.35); while (this.queue.length || this.qT > 0) yield 0.05; yield 0.4; this.bg([M, '黄色い線だ。越えるなよ。']);
       yield* this.use(p, '数える', 1.5); this.lookAt = null; yield* this.goTo(p.x, p.z, p.yaw); const st = { t: 0, on: 1 }; hero.pose = count(st); const a = yawAt(p.z), f = V(Math.sin(a), 0, Math.cos(a)), side = V(Math.cos(a), 0, -Math.sin(a));
-      this.shot = { pos: V(p.x, 1.62, p.z).addScaledVector(side, -c.s * 0.62).addScaledVector(f, -0.95), look: V(p.x, 1.40, p.z).addScaledVector(side, c.s * 1.5).addScaledVector(f, 1.05), fov: 44, rate: 1.5 }; yield 2.2;
+      this.shot = { ...this.beside(p, c, f, side), fov: 44, rate: 1.5 }; yield 2.2;
       yield* this.talk([[J, '前の列が、十二。'], 0.5, [J, '奥へ二十四。余りが、ひとつ。'], 0.3]); st.on = 0;
-      this.shot = { pos: V(p.x, 1.60, p.z).addScaledVector(side, c.s * 0.34).addScaledVector(f, -0.2), look: this.door(c, 1.42).addScaledVector(side, c.s * 0.5).addScaledVector(f, 0.5), fov: 30, rate: 0.9 }; this.rage = 0.5;
+      this.shot = { ...this.faces(p, c, f, side), fov: 30, rate: 0.9 }; this.rage = 0.5;
       yield* this.talk([0.8, [J, '289。……青いシャツのやつ、今日もいちばん前だ。'], [M, '顔は見るな。頭だけ数えろ。'], [J, '昨日は、あいつが先にこっちを見た。'], 0.6]); this.rage = 0.25; this.free(); yield* this.number(16, [[M, '289、変わらず。行くぞ。']]); this.drone = 0.2; this.next = null; }
 
     // ---- past the watch, and the gun that points the wrong way
     mate.goal = { z: 29.2, off: 1.5 }; while (hero.pos.z < 22.6) yield 0;
     this.by(24.8, [G, '最下層より上へ。許可はまだか。'], [R, '……審議中。保管を続けろ。'], [G, '十一日目だぞ。'], [J, '何の許可だ。'], [M, '聞くな。俺たちは数えるだけだ。']);
-    while (hero.pos.z < 27.9) yield 0; this.bg([J, 'なあ。あの機関銃、なんで出口を向いてるんだ。'], [M, '中のやつを、上へ行かせないためだ。'], [J, '俺たちも、帰りにあの前を通るぞ。'], [M, 'だから毎回、袖を見せるんだよ。']);
-    while (hero.pos.z < 29.4) yield 0; while (this.queue.length || this.qT > 0) yield 0.05;
+    while (hero.pos.z < 27.9) yield 0; this.by(28.5, [J, 'なあ。あの機関銃、なんで出口を向いてるんだ。'], [M, '中のやつを、上へ行かせないためだ。'], [J, '俺たちも、帰りにあの前を通るぞ。'], [M, 'だから毎回、袖を見せるんだよ。']);
+    while (hero.pos.z < 30.2) yield 0; if (hero.pos.z < 33) { let t = 0; while ((this.queue.length || this.qT > 0) && hero.pos.z < 31.2 && t < 9) { t += 0.05; yield 0.05; } } this.cut();
 
     // ---- beside the carrier, a shoulder's width
-    yield* this.talk([[M, '横向きになれ。腹を引っ込めろ。']]); mate.lead = 1.15; mate.goal = { z: 41.0, off: 0.35, yaw: yawAt(41) + Math.PI - 0.5 }; while (hero.pos.z < 32.2) yield 0;
-    this.bg([J, 'どうやって入れたんだ、こんなもの。'], [M, 'ばらして運んで、ここで組んだ。'], [J, '出す時は。'], [M, '……出す気がないんだろ。']); while (hero.pos.z < 35.9) yield 0;
-    { const D = this.door(cell(17)); tap(D, 3, 2.0, 0.55); cam.shake(0.45); this.quake = 0.35; yield 1.9; tap(D, 2, 1.5, 0.6); this.bg([M, '止まるな。17だ。朝のうちに数えてある。']); } while (hero.pos.z < 38.9) yield 0; mate.lead = 1.5;
+    mate.lead = 1.15; mate.goal = { z: 41.0, off: 0.35, yaw: yawAt(41) + Math.PI - 0.5 }; this.bg([M, '横向きになれ。腹を引っ込めろ。']); while (hero.pos.z < 32.0) yield 0;
+    this.by(35, [J, 'どうやって入れたんだ、こんなもの。'], [M, 'ばらして運んで、ここで組んだ。'], [J, '出す時は。'], [M, '……出す気がないんだろ。']); while (hero.pos.z < 35.9) yield 0;
+    { const D = this.door(cell(17)); tap(D, 3, 2.0, 0.55); cam.shake(0.45); this.quake = 0.35; yield 1.9; tap(D, 2, 1.5, 0.6); this.cut(); this.bg([M, '止まるな。17だ。朝のうちに数えてある。']); } while (hero.pos.z < 38.9) yield 0; mate.lead = 1.5;
 
     // ---- 18: nothing at all
     yield* this.listen(18, 40.9, 0.55, function* (D, p) {
@@ -110,9 +116,9 @@ export class Story {
     { const c = cell(19), p = this.spot(c, 1.18); this.next = c; mate.goal = { z: 44.9, off: 0.1, yaw: yawAt(44.9) - 0.9 }; while (hero.pos.z < 43.2) yield 0; S()?.creak(this.door(c), 1); S()?.ratchet(V(cx(46.9) - 1.2, 0.6, 46.9)); this.quake = 0.25;
       this.by(46, [G, 'そこ、触るな。昨日から三センチ寄ってる。'], [J, '何が。'], [G, '壁だよ。塩は動くんだとさ。'], [G, '山が、穴を閉じたがってる。']);
       yield* this.use(p, '数える', 1.5); yield* this.goTo(p.x, p.z, p.yaw); const st = { t: 0, on: 1 }, a = yawAt(p.z), f = V(Math.sin(a), 0, Math.cos(a)), side = V(Math.cos(a), 0, -Math.sin(a)); hero.pose = count(st); this.drone = 0.4; this.rage = 0.3;
-      this.shot = { pos: V(p.x, 1.60, p.z).addScaledVector(side, -c.s * 0.62).addScaledVector(f, 0.95), look: V(p.x, 1.40, p.z).addScaledVector(side, c.s * 1.5).addScaledVector(f, -1.05), fov: 44, rate: 1.5 }; yield 2;
+      this.shot = { ...this.beside(p, c, f, side), fov: 44, rate: 1.5 }; yield 2;
       yield* this.talk([[J, '前の列が、十二。'], 0.4, [J, '奥へ二十三。余りが……五。'], 0.7]); st.on = 0; yield* this.talk([[J, '……281。'], [M, '板は286だ。'], [J, 'もう一回やる。']]); st.on = 1; S()?.creak(this.door(c), 1.2); this.quake = 0.3;
-      this.shot = { pos: V(p.x, 1.58, p.z).addScaledVector(side, c.s * 0.30).addScaledVector(f, 0.15), look: this.door(c, 1.40).addScaledVector(side, c.s * 0.6).addScaledVector(f, -0.55), fov: 31, rate: 0.55 }; this.drone = 0.8; yield 4.2; st.on = 0; yield* this.talk([[J, '281。'], 0.5, [M, '……五、足りない。']]);
+      this.shot = { ...this.faces(p, c, f, side), fov: 31, rate: 0.55 }; this.drone = 0.8; yield 4.2; st.on = 0; yield* this.talk([[J, '281。'], 0.5, [M, '……五、足りない。']]);
       this.shot = null; hero.pose = null; yield* this.talk([[G, '足りないって何だ。ここから出たやつはいないぞ。'], 0.5, [J, 'じゃあ、五人はどこにいる。']]);
       // everything behind the bars goes quiet at once
       stage.quiet = 1; this.hushK = 0; this.drone = 0; this.rage = 0; yield 1.0; stage.flick = 0.5; S()?.creak(null, 0.8); this.quake = 0.4; yield 1.1; stage.flick = 0; yield 1.5;
