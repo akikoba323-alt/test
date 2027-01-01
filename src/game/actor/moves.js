@@ -45,6 +45,30 @@ export const DEAD_CLIPS = [
   // falling
   { style: { ...DEAD_STYLE, sway: 3 }, seed: 21, pose: (b1, t) => { reach(b1, t * 2.4, 1, 0.7, 41); b1.add.thighL = [-30, 0, 0]; } },
 ];
+// Behind bars. The bars stand BAR ahead of the front row; whoever is there is being pushed from behind.
+export const BAR = 0.36;
+const put = (b1, s, x, y, z, grip, px, py) => { const h = b1.hand[s]; h.q = null; h.w = 1; h.grip = grip; h.p.set(x, y, z).add(b1.pos); h.pole = (h.pole || V()).set(px, py, -0.35); };
+const gnash = (t, s) => { const v = n(t * 2.6, s) * 2.2 + 0.35; return Math.max(0, Math.min(1, v)); };
+const shove = (t, s) => Math.max(0, Math.sin(t * 5.2 + s + n(t * 0.9, s) * 3)) ** 3;
+const at = (b1, l, r, lean) => { b1.stand.L = l; b1.stand.R = r; b1.add.hips = [lean * 0.45, 0, 0]; b1.add.sp1 = [lean * 0.25, 0, 0]; b1.add.sp2 = [lean * 0.2, 0, 0]; };
+export const CAGE_CLIPS = [
+  // 0: hanging on to the bars with both fists, face jammed into the gap
+  { style: { ...DEAD_STYLE, sway: 2.4 }, seed: 61, pose: (b1, t) => { const k = shove(t, 1); at(b1, [0.02, -0.02], [0.04, -0.26], 13 + k * 4); b1.hipOff.z = 0.05 + k * 0.05; put(b1, 'L', 0.19, 1.36 + n(t * 0.6, 1) * 0.03, BAR - 0.01, 0.92, 0.9, -0.8); put(b1, 'R', -0.15, 1.20, BAR - 0.01, 0.92, -0.9, -0.8); b1.add.neck = [-7, n(t * 1.2, 2) * 12, 0]; b1.add.head = [-9 - k * 5, n(t * 1.7, 3) * 12, n(t * 1.3, 4) * 16]; b1.jaw = gnash(t, 1); } },
+  // 1: one arm through to the shoulder, cheek against the steel, feeling for something
+  { style: { ...DEAD_STYLE, sway: 2.0 }, seed: 64, pose: (b1, t) => { at(b1, [0.03, -0.20], [0.03, 0.04], 11); b1.hipOff.z = 0.07; b1.add.chest = [4, 30, 0]; const c = Math.max(0, n(t * 1.9, 5) * 2); put(b1, 'R', -0.16 + n(t * 1.1, 1) * 0.30, 1.27 + n(t * 1.4, 2) * 0.24, BAR + 0.46 + n(t * 0.9, 3) * 0.10, 0.15 + c * 0.7, -0.5, -0.9); put(b1, 'L', 0.20, 1.47, BAR - 0.01, 0.92, 0.9, -0.7); b1.add.neck = [-4, -36, 6]; b1.add.head = [-6, -26, 12 + n(t, 4) * 8]; b1.jaw = gnash(t, 7) * 0.8; } },
+  // 2: both arms out between the bars, clawing at the air in turn
+  { style: { ...DEAD_STYLE, sway: 3.0 }, seed: 67, pose: (b1, t) => { const k = shove(t, 4), a1 = Math.sin(t * 3.14159), a2 = Math.sin(t * 3.14159 + 2.2); at(b1, [0.02, 0.02], [0.03, -0.24], 14); b1.hipOff.z = 0.05 + k * 0.04; put(b1, 'L', 0.17 + n(t * 1.3, 8) * 0.16, 1.33 + a1 * 0.12, BAR + 0.34 + a1 * 0.14, 0.3 + 0.35 * a2, 0.6, -0.9); put(b1, 'R', -0.17 + n(t * 1.2, 9) * 0.16, 1.24 + a2 * 0.14, BAR + 0.34 + a2 * 0.14, 0.3 + 0.35 * a1, -0.6, -0.9); b1.add.neck = [-10, 0, 0]; b1.add.head = [-12 + a1 * 5, n(t * 1.5, 6) * 16, n(t, 7) * 14]; b1.jaw = 0.4 + 0.6 * gnash(t, 3); } },
+  // 3: worn out on its feet: forehead on the bars, one hand still hooked over the rail
+  { style: { ...DEAD_STYLE, sway: 1.6, jerk: 0.5 }, seed: 70, pose: (b1, t) => { at(b1, [0.02, -0.06], [0.05, -0.16], 15); b1.hipOff.z = 0.03; put(b1, 'L', 0.15, 1.10, BAR - 0.02, 0.8, 0.9, -0.9); b1.add.neck = [14, 0, 4]; b1.add.head = [12, 8, 7 + n(t * 0.5, 2) * 5]; b1.add.uarmR = [-6 + n(t * 0.4, 3) * 5, 0, 0]; b1.jaw = 0.25 + n(t * 0.6, 4) * 0.2; } },
+  // 4: behind the front row: both hands on whoever is there, pushing with the whole body
+  { style: { ...DEAD_STYLE, sway: 3.0 }, seed: 73, pose: (b1, t) => { const k = shove(t, 6); at(b1, [0.03, 0.08], [0.05, -0.34], 17 + k * 7); b1.hipOff.z = 0.02 + k * 0.06; put(b1, 'L', 0.18, 1.33, 0.33 + k * 0.04, 0.35, 0.9, -0.5); put(b1, 'R', -0.18, 1.29, 0.33 + k * 0.04, 0.35, -0.9, -0.5); b1.add.neck = [-12, 0, n(t, 3) * 12]; b1.add.head = [-13, n(t * 1.1, 4) * 20, 0]; b1.jaw = gnash(t, 11); } },
+  // 5: nothing to go for; stands and sways
+  { style: { ...DEAD_STYLE, sway: 3.2 }, seed: 76, pose: (b1, t) => { b1.stand.L = [0.01, 0.06]; b1.stand.R = [0.04, -0.08]; b1.add.neck = [8, 0, 8]; b1.add.head = [12, n(t * 0.4, 1) * 18, 10 + n(t * 0.5, 2) * 10]; b1.add.uarmL = [4, 0, 2]; b1.add.farmR = [-22, 0, 0]; b1.jaw = 0.35; } },
+  // 6: head back, mouth open, listening
+  { style: { ...DEAD_STYLE, sway: 2.2, hunch: 9 }, seed: 79, pose: (b1, t) => { b1.stand.R = [0.02, -0.12]; b1.look.yaw = n(t * 0.5, 3) * 1.1; b1.add.neck = [-14, 0, -6]; b1.add.head = [-16 + n(t * 0.9, 5) * 6, 0, -8 + n(t * 0.6, 6) * 12]; b1.add.uarmR = [-16 + n(t * 0.8, 2) * 12, 0, 4]; b1.add.farmR = [-34, 0, 0]; b1.jaw = 0.7 + n(t * 1.6, 7) * 0.3; } },
+  // 7: one arm over the shoulders in front
+  { style: { ...DEAD_STYLE, sway: 2.8 }, seed: 82, pose: (b1, t) => { const k = shove(t, 9); at(b1, [0.02, 0.04], [0.04, -0.26], 13 + k * 5); put(b1, 'R', -0.10 + n(t * 1.3, 2) * 0.22, 1.60 + n(t * 1.6, 3) * 0.14, 0.52 + n(t, 4) * 0.08, 0.25 + 0.4 * Math.max(0, Math.sin(t * 6.28)), -0.8, -0.5); b1.add.uarmL = [-22, 0, 6]; b1.add.farmL = [-46, 0, 0]; b1.add.neck = [-12, 8, 0]; b1.add.head = [-12, n(t * 1.2, 6) * 18, n(t, 8) * 12]; b1.jaw = gnash(t, 13); } },
+];
 export const TROOP_CLIPS = [
   { style: HUMAN_STYLE, seed: 2, pose: (b1, t) => { b1.look.yaw = n(t * 0.4, 1) * 0.7; b1.look.pitch = 0.25; holdRifle(b1, RIFLE.low); } },
   { style: HUMAN_STYLE, seed: 5, pose: (b1, t) => { b1.look.pitch = 0.5; b1.crouchT = 0.12; b1.add.chest = [8, 0, 0]; holdRifle(b1, RIFLE.down, n(t * 0.35, 2) * 0.16, n(t * 0.3, 8) * 0.06); } },
