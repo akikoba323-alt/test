@@ -96,6 +96,7 @@ vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1) * fd;
   vec3 g = sign(det) * ((dFdx(h) + gGrad.x) * r1 + (dFdy(h) + gGrad.y) * r2);
+  float gm = length(g), gk = 1.15 * abs(det); if (gm > gk) g *= gk / gm;   // where a bent joint squeezes the skin, a fold must not turn into black specks
   vec3 r = abs(det) * n - g; float l = dot(r, r); return l > 1e-24 && l < 1e24 ? r * inversesqrt(l) : n;
 }
 float gH;

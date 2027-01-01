@@ -64,9 +64,9 @@ export class Body {
     const ho = this.hipOff; this.hipE = E.hip.step([ho.x, ho.y, ho.z], dt); const c = Math.cos(this.yaw), n = Math.sin(this.yaw), mo = this.off = E.mass.step(this.pos.x, this.pos.z, dt), ox = this.pos.x + mo[0], oz = this.pos.z + mo[1]; qy.setFromAxisAngle(UP, this.yaw); qi.copy(qy).invert();
     for (const s of ['L', 'R']) {
       let h = this.hand[s]; const e = E[s], al = this.al; if (al) { (al.held ||= {})[s] = h.w >= 0.02 && !h.rest || this.nurse[s] > 0.3; const g = al.held[s] ? null : al.want(s); h.lent = g ? 0.5 : Math.max(0, (h.lent || 0) - dt); if (g) h = this.gest(s, g); } const H = (this.handE ||= {})[s] ||= { p: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion(), w: 0, qw: 0, grip: 0, pinch: 0 }, m = s === 'L' ? 1 : -1; if (al) {   // taken or let go: the whole way is planned at once, by its length
-        if (h.w < 0.02) e.fast = 1; else if (e.lw < 0.02 && h.plan === undefined && h.w > 0.15 && h.w < 0.6) e.fast = 0.5; const want = h.plan !== undefined ? h.plan : h.w > e.lw + 1e-4 || h.w > 0.985 ? 1 : h.w < e.lw - 1e-4 || h.w < 0.01 ? 0 : e.want; e.lw = h.w; if (this.first) e.r.set(e.want = want); else if (want !== e.want) { e.want = want; if (want) { v1.setFromMatrixPosition(this.b['hand' + s].matrixWorld); e.d = Math.max(0.08, v1.distanceTo(h.p) - (h.q ? 0.06 : 0)); } e.r.go(want, reachTime(e.d, al.o.tempo) * (want ? 1 : 1.1) * (e.fast || 1)); } H.w = sat(e.r.step(dt)); { const t0 = Math.min(0.16, e.r.T * 0.17), k = sat((e.r.t - t0) / Math.max(0.1, e.r.T - t0)), q = want ? k * k * k * (10 - 15 * k + 6 * k * k) : H.w; H.late = this.first ? H.w : want ? damp(H.late ?? 0, q, 40, dt) : Math.min(H.late, q); } H.d = e.ds = H.w < 0.02 ? e.d : damp(e.ds ?? e.d, e.d, 7, dt); h.plan = undefined;   // the wrist turns last, and is done before the hand arrives
+        if (h.w < 0.02) e.fast = 1; else if (e.lw < 0.02 && h.plan === undefined && h.w > 0.15 && h.w < 0.6) e.fast = 0.5; const want = h.plan !== undefined ? h.plan : h.w > e.lw + 1e-4 || h.w > 0.985 ? 1 : h.w < e.lw - 1e-4 || h.w < 0.01 ? 0 : e.want; e.lw = h.w; if (this.first) e.r.set(e.want = want); else if (want !== e.want) { e.want = want; if (want) { v1.setFromMatrixPosition(this.b['hand' + s].matrixWorld); e.d = Math.max(0.08, v1.distanceTo(h.p) - (h.q ? 0.06 : 0)); } e.r.go(want, reachTime(e.d, al.o.tempo) * (want ? 1 : 1.1) * (e.fast || 1)); } H.w = sat(e.r.step(dt)); { const t0 = Math.min(0.16, e.r.T * 0.17), k = sat((e.r.t - t0) / Math.max(0.1, e.r.T - t0)), q = want ? k * k * k * (10 - 15 * k + 6 * k * k) : smooth(0.25, 1, H.w); H.late = this.first ? H.w : want ? damp(H.late ?? 0, q, 40, dt) : Math.min(H.late, q); } H.d = e.ds = H.w < 0.02 ? e.d : damp(e.ds ?? e.d, e.d, 7, dt); h.plan = undefined;   // the wrist turns last, and is done before the hand arrives
         e.dx = (al.n(0.22, 31 + m) * 0.010 + al.n(0.7, 33 + m) * 0.0035) * (h.free || 0); e.dy = (al.n(0.19, 35 + m) * 0.008 + al.n(0.8, 37 + m) * 0.0028) * (h.free || 0);
-      } else { H.w = sat(e.w.step([h.w], dt)[0]); H.late = H.w; H.d = 0; } const g = e.g.step([h.grip, h.pinch || 0], dt); H.grip = g[0]; H.pinch = g[1]; if (al && e.want && e.r.u < 1 && h.grip > 0.25) { const o = smooth(0.05, 0.60, e.r.u) * (1 - smooth(0.74, 1, e.r.u)); H.grip = mixf(H.grip, 0.10, o * 0.85); }   // the fingers open on the way and close as the hand slows down
+      } else { H.w = sat(e.w.step([h.w], dt)[0]); H.late = H.w; H.d = 0; } if (h.w > 0.002) H.up = h.up || 0; const g = e.g.step([h.grip, h.pinch || 0], dt); H.grip = g[0]; H.pinch = g[1]; if (al && e.want && e.r.u < 1 && h.grip > 0.25) { const o = smooth(0.05, 0.60, e.r.u) * (1 - smooth(0.74, 1, e.r.u)); H.grip = mixf(H.grip, 0.10, o * 0.85); }   // the fingers open on the way and close as the hand slows down
       if (h.w > 0.002) { const x = h.p.x - ox, z = h.p.z - oz; if (H.w < 0.01) { e.p.reset(); e.pole.reset(); e.q.reset(); } const L = this.live, f = L ? 0.85 * (h.free || 0) : 0; e.t = [x * c - z * n + (L ? L[0] * f + e.dx : 0), h.p.y - this.floor + (L ? L[1] * f + e.dy : 0), x * n + z * c + (L ? L[2] * f : 0)]; if (L) { const a = L[0] * f + e.dx, d = L[2] * f, o = h.o ||= [0, 0, 0]; o[0] = a * c + d * n; o[1] = L[1] * f + e.dy; o[2] = d * c - a * n; } }
       if (!e.t) { H.w = 0; continue; } { const q = e.p.step(e.t, dt); H.p.set(ox + q[0] * c + q[2] * n, this.floor + q[1], oz - q[0] * n + q[2] * c); const r = this.ride, a = h.ride || h.free || 0; if (r && a) { H.p.x += r.x * c * a; H.p.z -= r.x * n * a; H.p.y += r.y * a; } }
       const po = h.pole, pl = po ? [po.x * c - po.z * n, po.y, po.x * n + po.z * c] : [m * 0.55, -0.75, -0.5], r = e.pole.step(pl, dt); H.pole.set(r[0] * c + r[2] * n, r[1], -r[0] * n + r[2] * c);
@@ -74,7 +74,8 @@ export class Body {
     }
   }
   // a hand that talks: a place in front of the breastbone, carried by the body
-  gest(s, g) { const o = (this.gh ||= {})[s] ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), pole: null, w: 1, grip: 0.3 }, c = Math.cos(this.yaw), n = Math.sin(this.yaw), y = this.floor + this.hipY + 0.335, P = g.p, W = (a, out) => out.set(a[0] * c + a[2] * n, a[1], -a[0] * n + a[2] * c); o.p.set(this.pos.x + P[0] * c + P[2] * n, y + P[1], this.pos.z - P[0] * n + P[2] * c); if (g.wrist) { this.boneWorld('ftw' + (s === 'L' ? 'R' : 'L'), v3); v3.y += 0.046; o.p.lerp(v3, g.wrist); } if (g.face) o.p.lerp(v3.set(g.m * g.face[0], g.face[1], g.face[2]).applyMatrix4(this.b.head.matrixWorld), g.u); W(g.X, v1).normalize(); W(g.Y, v2).addScaledVector(v1, -v2.dot(v1)).normalize(); v3.crossVectors(v1, v2); o.q.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); o.pole = W([g.m * 0.20, -0.88, -0.45], o.pole || new THREE.Vector3()); o.grip = g.grip; o.w = 1; o.free = 1 - Math.max(g.wrist, g.face ? g.u : 0); return o; }
+  gest(s, g) { const o = (this.gh ||= {})[s] ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), pole: null, w: 1, grip: 0.3 }, c = Math.cos(this.yaw), n = Math.sin(this.yaw), y = this.floor + this.hipY + 0.335, P = g.p, W = (a, out) => out.set(a[0] * c + a[2] * n, a[1], -a[0] * n + a[2] * c); o.p.set(this.pos.x + P[0] * c + P[2] * n, y + P[1], this.pos.z - P[0] * n + P[2] * c); const P0 = this.at, mx = P0 && Math.abs(this.pos.x - P0.x) < 0.3 ? this.pos.x - P0.x : 0, mz = P0 && Math.abs(this.pos.z - P0.z) < 0.3 ? this.pos.z - P0.z : 0;   // the bones are still where they were a step ago
+    if (g.wrist) { this.boneWorld('ftw' + (s === 'L' ? 'R' : 'L'), v3); v3.x += mx; v3.z += mz; v3.y += 0.046; o.p.lerp(v3, g.wrist); } if (g.face) { v3.set(g.m * g.face[0], g.face[1], g.face[2]).applyMatrix4(this.b.head.matrixWorld); v3.x += mx; v3.z += mz; o.p.lerp(v3, g.u); } W(g.X, v1).normalize(); W(g.Y, v2).addScaledVector(v1, -v2.dot(v1)).normalize(); v3.crossVectors(v1, v2); o.q.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); { const P = g.pole || [0.20, -0.88, -0.45]; o.pole = W([g.m * P[0], P[1], P[2]], o.pole || new THREE.Vector3()); o.up = g.pole ? 1 : 0; } o.grip = g.grip; o.w = 1; o.free = 1 - Math.max(g.wrist, g.face ? g.u : 0); return o; }
   newFoot(m) { return { m, tx: 0, tz: 0, g: new THREE.Vector3(), yaw: 0, from: new THREE.Vector3(), fromYaw: 0, to: new THREE.Vector3(), air: false, u: 0, dur: 0.4, pitch: 0, fromPitch: 0, solo: false, planted: true, h: 0, ankle: new THREE.Vector3(), age: 1, fresh: true, po: 0, pa: 9, T: 0.4, t: 0, late: false, free: false, lack: 0, al: 0, a0: 0, st: 0, peel: 0 }; }
 
   place(x, y, z, yaw) {
@@ -339,7 +340,9 @@ export class Body {
       qdeg(f.toe, 0, 0, B['toe' + s].quaternion);
     }
     // ---- hands on things
-    for (const s of this.hand.L.on ? ['R', 'L'] : ['L', 'R']) { if (this.hand[s].on && this.handE[s].w > 0.002) this.clasp(s); this.solveHand(s, dt); }
+    for (const s of this.hand.L.on || this.handE.L.on > 0 ? ['R', 'L'] : ['L', 'R']) {   // a hand that was busy elsewhere comes to the other arm, and leaves it, by a way of its own
+      const E = this.handE[s], on = this.laid(s); E.on = E.w <= 0.02 ? (on ? 1 : 0) : clamp((E.on || 0) + (on ? dt / 0.55 : -dt / 0.35), 0, 1); if (E.on > 0 && E.w > 0.002) this.clasp(s, smooth(0, 1, E.on), on); this.solveHand(s, dt);
+    }
     if (this.hand.L.on || this.hand.R.on) this.b['ftw' + (this.hand.L.on ? 'R' : 'L')].getWorldPosition(this.gripAt ||= new THREE.Vector3());
     B.root.updateMatrixWorld(true);
   }
@@ -348,9 +351,9 @@ export class Body {
   // eyes, then the head, then the chest, then the hips. Small things the eyes do alone; a turn is never level
   gaze(dt, o) {
     const G = this.gz ||= { e0: 10, h: new Ease(2, 70, (a) => (0.38 + 0.0047 * a) * this.al.o.tempo, 0.05), c: new Ease(1, 30, (a) => (0.52 + 0.006 * a) * this.al.o.tempo, 0.13), p: new Ease(1, 20, (a) => (0.70 + 0.01 * a) * this.al.o.tempo, 0.24), last: 0, lastP: 0, arc: [0, 0], A: 0 }; if (this.first0 !== this.b) { this.first0 = this.b; }
-    let k = this.look.w, ly = this.look.yaw, lp = this.look.pitch, ex = o.eye[0], ey = o.eye[1]; const g = this.gl; if (g && (g.t -= dt) > 0) { const e = this.b.head.matrixWorld.elements; if (g.p.isVector3) v4.copy(g.p); else v4.setFromMatrixPosition(g.p.matrixWorld); v4.x -= e[12]; v4.y -= e[13]; v4.z -= e[14]; ly = wrap(Math.atan2(v4.x, v4.z) - this.yaw); lp = -Math.atan2(v4.y, Math.hypot(v4.x, v4.z)); k = 1; ex = ey = 0; }
+    let k = this.look.w, ly = this.look.yaw || 0, lp = this.look.pitch || 0, ex = o.eye[0], ey = o.eye[1]; const g = this.gl; if (g && (g.t -= dt) > 0) { const e = this.b.head.matrixWorld.elements; if (g.p.isVector3) v4.copy(g.p); else v4.setFromMatrixPosition(g.p.matrixWorld); v4.x -= e[12]; v4.y -= e[13]; v4.z -= e[14]; ly = wrap(Math.atan2(v4.x, v4.z) - this.yaw); lp = -Math.atan2(v4.y, Math.hypot(v4.x, v4.z)); k = 1; ex = ey = 0; }
     // for what lies low the eyes do a part, unless a mask hides half of the floor from them
-    const raw = clamp(lp, -0.9, 0.95) * k / DEG + ey, Y = clamp(ly, -1.45, 1.45) * k / DEG + ex, Pt = raw <= 0 ? raw : this.mask ? raw * 0.94 : Math.min(raw, 18) * 0.82 + Math.max(0, raw - 18) * 0.60, dY = Y - G.last, dP = Pt - G.lastP; G.last = Y; G.lastP = Pt;
+    const raw = clamp(lp, -0.9, 0.95) * k / DEG + ey, Y = clamp(ly, -1.45, 1.45) * k / DEG + ex, Pt = raw <= 0 ? Math.max(raw, -16) * 0.45 + Math.min(0, raw + 16) * 0.86 : this.mask ? raw * 0.94 : Math.min(raw, 18) * 0.82 + Math.max(0, raw - 18) * 0.60, dY = Y - G.last, dP = Pt - G.lastP; G.last = Y; G.lastP = Pt;
     if (Math.hypot(dY, dP) > 5) { G.e0 = 10; G.A = Math.hypot(dY, dP); const al = this.al; G.arc = [clamp(0.10 * G.A, 0, 7) * (al.rnd() < 0.58 ? 1 : -0.7), clamp(0.08 * G.A, 0, 6) * (al.rnd() < 0.58 ? 1 : -1) * Math.sign(dY || 1)]; if (G.A > 12) al.tip(); G.t = 0; }
     G.e0 = damp(G.e0, 3, 0.5, dt); const gate = (a, e) => Math.sign(a) * Math.max(0, Math.abs(a) - e) * (Math.abs(a) > e ? 1 : 0), H = G.h.step([gate(Y, G.e0), gate(Pt, G.e0 * 0.6)], dt), u = G.h.u, arc = 4 * u * (1 - u);
     const far = gate(Y, 14), C = G.c.step([far * 0.30], dt)[0], Q = G.p.step([clamp(gate(Y, 22) * 0.16, -7, 7)], dt)[0], n = H[0] - C - Q, t = G.tl ||= [0, 0]; t[0] += (this.al.tilt[0] - t[0]) * (1 - Math.exp(-dt * 3)); t[1] += (this.al.tilt[1] - t[1]) * (1 - Math.exp(-dt * 3));
@@ -362,10 +365,15 @@ export class Body {
   aim(x, y, z, k) {
     const B = this.b, c = qi.copy(B.hips.quaternion).multiply(B.sp1.quaternion).multiply(B.sp2.quaternion).multiply(B.chest.quaternion), up = 1 - 2 * (c.x * c.x + c.z * c.z); k *= smooth(0.15, 0.5, up);
     if (k > 0.001) {
-      eu.setFromQuaternion(q1.copy(c).invert().multiply(q2.setFromEuler(eu.set(x * DEG, y * DEG, z * DEG, 'YXZ'))), 'YXZ'); const X = soft(eu.x / DEG, eu.x < 0 ? 54 : 48), Y = soft(eu.y / DEG, 78), Z = soft(eu.z / DEG, 38);
-      q1.setFromEuler(eu.set(X * 0.45 * DEG, Y * 0.42 * DEG, Z * 0.40 * DEG, 'YXZ')); q2.setFromEuler(eu.set(X * DEG, Y * DEG, Z * DEG, 'YXZ')); q2.premultiply(qy.copy(q1).invert()); B.neck.quaternion.slerp(q1, k); B.head.quaternion.slerp(q2, k);
+      q1.copy(c).invert().multiply(q2.setFromEuler(eu.set(x * DEG, y * DEG, z * DEG, 'YXZ'))); this.bow(q1, k);
     }
     c.multiply(B.neck.quaternion).multiply(B.head.quaternion); v4.set(0, 0, 1).applyQuaternion(c); this.lookS[0].x = Math.atan2(v4.x, v4.z); this.lookS[1].x = -Math.asin(clamp(v4.y, -1, 1));
+  }
+  // the head turned q against the chest, shared out between neck and head, as far as they go. Bent over and looking to the side the neck goes over sideways: that is a limit too
+  bow(q, k) {
+    const B = this.b; eu.setFromQuaternion(q, 'YXZ'); const X = soft(eu.x / DEG, eu.x < 0 ? 54 : 48); let Y = soft(eu.y / DEG, 78), Z = soft(eu.z / DEG, 38);
+    const u = Math.cos(Z * DEG) * Math.cos(X * DEG), w = Math.cos(Z * DEG) * Math.sin(X * DEG) * Math.sin(Y * DEG) - Math.sin(Z * DEG) * Math.cos(Y * DEG), a = Math.acos(clamp(u, -1, 1)) / DEG * w / Math.max(0.01, Math.sqrt(1 - Math.min(1, u * u))); if (Math.abs(a) > 20) { const f = soft(a, 42) / a; Y *= f; Z *= f; }
+    q1.setFromEuler(eu.set(X * 0.45 * DEG, Y * 0.42 * DEG, Z * 0.40 * DEG, 'YXZ')); q2.setFromEuler(eu.set(X * DEG, Y * DEG, Z * DEG, 'YXZ')); q2.premultiply(qy.copy(q1).invert()); B.neck.quaternion.slerp(q1, k); B.head.quaternion.slerp(q2, k);
   }
   // how far the body gets in t seconds if it goes on like this; slowing down it comes to rest, it does not turn back. less: metres short of that
   coast(t, less, out) {
@@ -447,14 +455,15 @@ export class Body {
   }
   // g: how far the hand is closed. p: thumb and forefinger meet on something small
   fingers(s, m, g, p = 0) {
-    const B = this.b, live = this.al ? mixf(0.22, 0.05, this.handE[s].w) : 0; g = sat(g + (this.al ? this.al.rubs(s) * (1 - this.handE[s].w) : 0));
+    const B = this.b, live = this.al ? mixf(0.22, 0.05, this.handE[s].w) : 0; g = sat(g + (this.al ? this.al.rubs(s) * (1 - this.handE[s].w) : 0)); const pt = this.hand[s].point || 0, tap = (this.hand[s].tap || 0) * pt;
     for (let i = 1; i <= 4; i++) {
-      const k = 0.70 + i * 0.11 + (live ? live * this.al.n(0.09 + 0.03 * i, 40 + i + m * 5) : 0); const j = this.jolt?.[`f${i}${s}`]?.[0] || 0;
-      qdeg(0, 0, m * -Math.min(94, mixf((8 + g * 78) * k, PINCH[i - 1][0], p) + j * 52), B[`f${i}a${s}`].quaternion);
-      qdeg(0, 0, m * -Math.min(112, mixf((12 + g * 92) * k, PINCH[i - 1][1], p) + j * 66), B[`f${i}b${s}`].quaternion);
+      const k = 0.70 + i * 0.11 + (live ? live * this.al.n(0.09 + 0.03 * i, 40 + i + m * 5) : 0), j = this.jolt?.[`f${i}${s}`]?.[0] || 0, g1 = pt ? i === 1 ? mixf(g, 0.16, pt) : mixf(g, 0.50 + i * 0.05, pt) : g;
+      qdeg(0, 0, m * -Math.min(94, mixf((8 + g1 * 78) * k, PINCH[i - 1][0], p) + j * 52 - (i === 1 ? tap * 26 : 0)), B[`f${i}a${s}`].quaternion);
+      qdeg(0, 0, m * -Math.min(112, mixf((12 + g1 * 92) * k, PINCH[i - 1][1], p) + j * 66), B[`f${i}b${s}`].quaternion);
     }
-    qdeg(mixf(-14 - g * 16, -11.4, p), m * mixf(-g * 34, -44.5, p), m * mixf(-10 - g * 24, -20.6, p), B['tha' + s].quaternion);
-    qdeg(mixf(-6 - g * 12, -5.3, p), 0, m * mixf(-g * 38, -19.2, p), B['thb' + s].quaternion);
+    const fr = (1 - this.handE[s].w) * (1 - p);   // hanging, the thumb lies along the forefinger; it stands off only to take hold of something
+    qdeg(mixf(mixf(-14 - g * 16, 3, fr), -11.4, p), m * mixf(-g * 34, -44.5, p), m * mixf(-10 - g * 24, -20.6, p), B['tha' + s].quaternion);
+    qdeg(mixf(mixf(-6 - g * 12, 15, fr), -5.3, p), 0, m * mixf(-g * 38, -19.2, p), B['thb' + s].quaternion);
   }
   // what the arms cannot reach by themselves the back reaches for: it bends and turns toward the thing until they can
   stretch(dt) {
@@ -462,7 +471,7 @@ export class Body {
     if (W.lengthSq() > 1e-7) {
       worldQuat(B.head, q2); const a = W.length(); v1.copy(W).applyAxisAngle(UP, this.yaw).divideScalar(a);
       for (const [n, k] of [['hips', 0.34], ['sp1', 0.30], ['sp2', 0.36], ['chest', 0.34]]) { worldQuat(B[n], q1); setWorldQuat(B[n], qy.setFromAxisAngle(v1, a * k).multiply(q1)); B[n].updateMatrixWorld(true); }
-      worldQuat(B.head, q1); setWorldQuat(B.head, q1.slerp(q2, 0.75)); B.head.updateMatrixWorld(true);
+      worldQuat(B.head, q1).slerp(q2, 0.75); worldQuat(B.chest, qy).invert(); this.bow(q1.premultiply(qy), 1); B.neck.updateMatrixWorld(true);
     }
     const P = v3.setFromMatrixPosition(B.sp2.matrixWorld), add = sv.set(0, 0, 0);
     for (const s of ['L', 'R']) { const h = E[s]; if (h.w < 0.05) continue; v1.copy(h.p); if (h.qw > 0.002) v1.addScaledVector(sw.set(0, 0.075, 0).applyQuaternion(h.q), h.qw); const S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld); v1.sub(S0); const l = v1.length(), e = clamp(l - full, 0, 0.3) * h.w; if (e <= 0) continue; S0.sub(P); const r2 = Math.max(0.05, S0.lengthSq()); add.add(S0.cross(v1.multiplyScalar(e / l)).divideScalar(r2)); }
@@ -497,15 +506,17 @@ export class Body {
   }
   // hand.on: this hand lies on the other forearm, on its thumb side, the fingers over the back of it. Taken from where that arm is now, so it goes along with
   // it; what the scene adds to hand.p (the hand lifted to look under it) is kept
-  clasp(s) {
+  // is the hand to lie on the other arm now? Not when the scene has sent it somewhere else meanwhile
+  laid(s) { const h = this.hand[s]; if (!h.on || h.q) return false; if (!this.gripAt) return true; hx1.copy(h.p).sub(this.gripAt); hx1.y -= 0.045; return hx1.lengthSq() < 0.04; }
+  clasp(s, k, on) {
     const h = this.hand[s], H = this.handE[s], m = s === 'L' ? 1 : -1, F = this.b['farm' + (m > 0 ? 'R' : 'L')]; F.updateMatrixWorld(true); const e = F.matrixWorld.elements, l = Math.hypot(e[0], e[1], e[2]); v1.set(e[8], e[9], e[10]).divideScalar(l); v2.set(e[0] * m, e[1] * m, e[2] * m).divideScalar(l); v3.crossVectors(v1, v2);
-    hx1.copy(h.p); if (this.gripAt) hx1.sub(this.gripAt); else hx1.set(0, 0, 0); hx1.y -= 0.045; if (h.q || hx1.lengthSq() > 0.04) return;   // the scene has sent this hand somewhere else meanwhile
-    H.p.set(m * -0.004, -0.117, 0.046).applyMatrix4(F.matrixWorld).add(hx1); H.q.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); H.qw = 1;
+    if (on && this.gripAt) { hx1.copy(h.p).sub(this.gripAt); hx1.y -= 0.045; } else hx1.set(0, 0, 0);
+    hx2.set(m * -0.004, -0.117, 0.046).applyMatrix4(F.matrixWorld).add(hx1); q1.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); H.p.lerp(hx2, k); if (H.qw > 0.02) H.q.slerp(q1, k); else H.q.copy(q1); H.qw = mixf(H.qw, 1, k);
   }
   // hand.p is the palm contact point in world space, hand.q the world rotation of the hand. Between the shoulder and the hand the elbow is free to go
   // round; it goes where the wrist, the forearm and the trunk can live with what the hand is asked to do. What is still too much for a wrist it does not do
   solveHand(s, dt) {
-    const h = this.handE[s], B = this.b, m = s === 'L' ? 1 : -1, l1 = B['farm' + s].position.length(), l2 = B['hand' + s].position.length(); if (h.w <= 0.002) { h.phi = undefined; return; }
+    const h = this.handE[s], B = this.b, m = s === 'L' ? 1 : -1, l1 = B['farm' + s].position.length(), l2 = B['hand' + s].position.length(); if (h.w <= 0.002) { h.phi = undefined; h.turned = false; return; }
     const P0 = hp.copy(h.p), Q = hq.copy(h.q), aim = h.qw > 0.002; if (this.al) { this.clearOf(P0, 0.004); if (aim) for (const y of [0.075, -0.055]) { hx1.set(0, y, 0).applyQuaternion(Q).add(P0); hx2.copy(hx1); this.clearOf(hx1, y > 0 ? 0.014 : 0); P0.add(hx1.sub(hx2)); } } const S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld);
     const c = Math.cos(this.yaw), n = Math.sin(this.yaw);
     for (let pass = 0; pass < (aim && this.al ? 2 : 1); pass++) {
@@ -522,7 +533,7 @@ export class Body {
           if (aim) { const w = this.wristOf(he, v1, hv, u, Q, m), F = w[0], D = w[1], T = w[2], o = (x, lo, hi) => (x < lo ? lo - x : x > hi ? x - hi : 0); e += ((F - 5) / 55) ** 2 * 0.5 + ((D + 6) / 24) ** 2 * 0.5 + ((T + 15) / 70) ** 2 * 0.35 + (o(F, -62, 64) / 14) ** 2 + (o(D, -32, 20) / 9) ** 2 + (o(T, -86, 80) / 14) ** 2; }
           const in1 = this.inside(he) + 0.034; if (in1 > 0) e += (in1 / 0.014) ** 2; hx2.copy(S0).lerp(he, 0.68); const in2 = this.inside(hx2) + 0.020; if (in2 > 0) e += (in2 / 0.011) ** 2; hx2.copy(he).lerp(v1, 0.5); const in3 = this.inside(hx2) + 0.022; if (in3 > 0) e += (in3 / 0.018) ** 2;
           // the elbow is not carried above the shoulder, nor far behind the back
-          hx2.copy(he).sub(S0).applyQuaternion(q1); if (hx2.y > -0.02) e += ((hx2.y + 0.02) / 0.10) ** 2 * 0.6; if (hx2.z < -0.16) e += ((hx2.z + 0.16) / 0.06) ** 2; if (hx2.x * m < -0.05) e += ((hx2.x * m + 0.05) / 0.06) ** 2;
+          hx2.copy(he).sub(S0).applyQuaternion(q1); if (hx2.y > -0.02) e += ((hx2.y + 0.02) / 0.10) ** 2 * (h.up ? 0.05 : 0.6); if (hx2.z < -0.16) e += ((hx2.z + 0.16) / 0.06) ** 2; if (hx2.x * m < -0.05) e += ((hx2.x * m + 0.05) / 0.06) ** 2;
           // and the upper arm turns about itself only so far: in until the forearm lies across the belly, out until it points to the side
           hx2.divideScalar(l1); hz.crossVectors(u, hv).applyQuaternion(q1); const k = hx2.x / Math.max(0.05, 1 - hx2.y), x0 = 1 - k * hx2.x, y0 = k * (1 - hx2.y), z0 = -k * hx2.z, R = Math.atan2(-((y0 * hz.z - z0 * hz.y) * hx2.x + (z0 * hz.x - x0 * hz.z) * hx2.y + (x0 * hz.y - y0 * hz.x) * hx2.z), x0 * hz.x + y0 * hz.y + z0 * hz.z) / DEG * -m, lo = hx2.z > 0.5 ? mixf(-62, -34, smooth(0.5, 0.9, hx2.z)) : -62; if (R > 84) e += ((R - 84) / 12) ** 2; else if (R < lo) e += ((R - lo) / 12) ** 2;
           return e;
@@ -537,6 +548,10 @@ export class Body {
         const sf = Math.sin(F * DEG), cf = Math.cos(F * DEG), sd = Math.sin(D * DEG), cd = Math.cos(D * DEG); hx2.set(sf * cd * m, -cf * cd, -sd); q3.setFromUnitVectors(hx2, DOWN); Q.copy(hf).multiply(q4.setFromAxisAngle(UP, T * m * DEG)).multiply(q3);
       }
     }
+    if (this.al) {   // however the wrist is asked to go over, it goes over in the time a wrist needs
+      if (aim) { const o = h.qf ||= new THREE.Quaternion(), a = qy.setFromAxisAngle(UP, -this.yaw).multiply(Q), d = 2 * Math.acos(Math.min(1, Math.abs(a.dot(o)))), M = 14 * dt; if (h.turned && d > M) { v3.set(0, 0.075, 0).applyQuaternion(Q); v1.addScaledVector(v3, -h.qw); a.copy(o.slerp(a, M / d)); Q.setFromAxisAngle(UP, this.yaw).multiply(a); v3.set(0, 0.075, 0).applyQuaternion(Q); v1.addScaledVector(v3, h.qw); } else o.copy(a); } h.turned = aim;
+    }
+    if (this.al && h.w > 0.04 && h.w < 0.985) { const t0 = hz.setFromMatrixPosition(B['hand' + s].matrixWorld), T = hv.copy(t0).lerp(v1, h.w), el = ha.setFromMatrixPosition(B['farm' + s].matrixWorld).sub(t0).multiplyScalar(-(1 - h.w) / l2), q = hx2.copy(v1).sub(S0).addScaledVector(h.pv, -l1 * 0.7).normalize(); el.addScaledVector(q, h.w).normalize(); he.copy(T); this.clearOf(T, 0.045); q.copy(T).addScaledVector(el, 0.10); el.copy(q); this.clearOf(q, 0.030); T.add(q.sub(el)); if (T.distanceToSquared(he) > 1e-8) v1.copy(t0).addScaledVector(T.sub(t0), 1 / h.w); }   // on the way there or back it goes round the trunk
     twoBone(B['uarm' + s], B['farm' + s], B['hand' + s], v1, this.al ? h.pv : h.pole, false, h.w, this.al ? 0.05 : 0.3);
     if (aim) { worldQuat(B['hand' + s], q2); turnTo(q2, Q, h.late * h.qw, h); setWorldQuat(B['hand' + s], q2); }
     if (this.al) { const q = B['hand' + s].quaternion, k = Math.sqrt(Math.max(1e-6, (1 + 1 - 2 * (q.x * q.x + q.z * q.z)) / 2)), t = wrap(2 * Math.atan2(q.y, q.w)); if (k > 0.05) B['ftw' + s].quaternion.setFromAxisAngle(UP, mixf(m * -19 * DEG, clamp(t, -1.9, 1.9) * 0.62, h.w)); }   // the skin of the forearm turns along with the hand

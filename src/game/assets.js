@@ -13,8 +13,9 @@ import soldier from './assets/soldier.bin';
 import soldier1 from './assets/soldier_lod1.bin';
 import zombie from './assets/zombie.bin';
 import zombie1 from './assets/zombie_lod1.bin';
+import deadarm from './assets/deadarm.bin';
 
-const RAW = { jonah, marcus, jonah0, marcus0, man, woman, irena: woman, woman1: woman, holt: man, man1: man, man2: man, soldier, soldier1, zombie, zombie1 };
+const RAW = { jonah, marcus, jonah0, marcus0, man, woman, irena: woman, woman1: woman, holt: man, man1: man, man2: man, soldier, soldier1, zombie, zombie1, deadarm };
 const FACE = { man1, man2, woman1 };   // another face for the same triangles: how far each point of the head moves (tools/game/bake.mjs, reface)
 const gunzip = (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), open = async (b) => { const q = await gunzip(b); return new DataView(q).getUint32(0, true) === 0x315a5153 ? unfold(q) : q; };
 // the released files hold, property by property, how every vertex differs from a neighbour that came before it (tools/game/squeeze.mjs)

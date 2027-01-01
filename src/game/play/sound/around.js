@@ -170,7 +170,7 @@ export class Around {
     if (due(T, 'grain', dt, () => U(7, 21)) && !this.gap) { const zz = L.z + U(-5, 5); S.put('crumbs', below ? -44 : -50, P(cx(zz) + U(-2.3, 2.3), 0.1, zz), {}); }
     if (!quiet && below && due(T, 'settle', dt, () => U(26, 70))) S.put(Math.random() < 0.6 ? 'creak' : 'jack', -27, P(cx(L.z) + U(-2, 2), 2.8, L.z + U(8, 22) * (Math.random() < 0.5 ? -1 : 1)), { wet: 0 });
     // the lamps with a fault in them buzz, and tick when they catch again
-    let b = null, bd = 6.5; stage.keys.lamps.forEach((k, i) => { const d = Math.hypot(k.p.x - L.x, k.p.y - L.y, k.p.z - L.z); if ((k.p.z > 0) !== (L.z > 0)) return; const on = k.on ?? 1, o = (this.lit ||= [])[i] ?? on; this.lit[i] = on; if (k.l?.n === 'arm') return;      // a bulb makes no noise
+    let b = null, bd = 6.5; stage.keys.lamps.forEach((k, i) => { const d = Math.hypot(k.p.x - L.x, k.p.y - L.y, k.p.z - L.z); if ((k.p.z > 0) !== (L.z > 0)) return; const on = k.on ?? 1, o = (this.lit ||= [])[i] ?? on; this.lit[i] = on; if (k.l?.n === 'arm' || k === stage.fallen?.k) return;      // a bulb makes no noise, and the one that hangs by one end speaks for itself (further.js)
       if (d < 9 && ((o < 0.5 && on > 0.7) || (o > 0.7 && on < 0.5)) && S.c.currentTime > (this.tick ?? 0)) { this.tick = S.c.currentTime + U(0.03, 0.09); S.put('relay', stage.flick > 0 ? -36 : -43, k.p, { rate: U(1.2, 1.7), wet: -3, to: stage.flick > 0.2 ? 'big' : 'world' }); } if (i % 7 === 3 && d < bd) { bd = d; b = k; } }); S.hum('ballast', { id: 'bad', wet: -6 })?.set(b && L.z > AIR && !this.gap && st.hushK * (below ? 1 : 0) + (below ? 0 : 1) > 0.5 ? -48 + 20 * Math.log10(Math.max(0.03, Math.min(1, b.on ?? 1))) : -99, b ? b.p : null, { tau: 0.02 });
     void z; void LEVELS; void DUCT;
   }

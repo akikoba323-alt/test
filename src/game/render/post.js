@@ -41,14 +41,14 @@ void main() {
 }`;
 
 const FOG = LIN + `uniform sampler2D tZ; uniform mat4 cw; uniform vec2 tanF; uniform vec3 co; uniform float fr, time, haze; uniform vec4 lp[${NL}]; uniform vec3 lc[${NL}]; uniform vec4 sp[${NS}]; uniform vec4 sd[${NS}]; uniform vec3 sc[${NS}]; uniform vec3 fogNear, fogFar;
-precision highp sampler3D; precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform sampler3D tDust; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8]; uniform int vn; uniform float vk;
+precision highp sampler3D; precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform sampler3D tDust; uniform vec4 uKP[8], uKD[8], uKC[8], uKW[8]; uniform mat4 uKM[8]; uniform int vn; uniform float vk;
 // dust in the light of the lamps, with the shadows of everything that stands in it
 vec3 air(vec3 rd, float T, float jit) {
   vec3 L = vec3(0.0); if (vn < 1) return L; float far = min(T, 13.0), st = far / float(vn);
   for (int j = 0; j < 12; j++) { if (j >= vn) break; float s = (float(j) + jit) / float(vn); s = s * (0.35 + 0.65 * s); float t = s * far; vec3 p = co + rd * t; float w = (0.35 + 1.30 * (float(j) + jit) / float(vn)) * st; if (p.y < -0.05 && p.z > 0.2) continue;
     float du = texture(tDust, p * vec3(0.16, 0.22, 0.16) + vec3(time * 0.006, -time * 0.004, time * 0.009)).r; du = 0.35 + 1.5 * smoothstep(0.36, 0.68, du); vec3 S = vec3(0.0);
     for (int i = 0; i < 8; i++) { if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - p; float r = length(v); if (r > uKP[i].w) continue; vec3 l = v / r; float cn = clamp((-dot(l, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); if (cn <= 0.0) continue; cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - r / uKP[i].w; float I = cn * wn * wn / (0.35 + r * r * 0.55) * uKC[i].w; if (I < 0.004) continue;
-      vec4 q = uKM[i] * vec4(p, 1.0); q.xyz = q.xyz / q.w * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); float sh = e > 0.49 ? 1.0 : textureLod(tKey, vec3((q.xy + vec2(float(i % 4), float(i / 4))) * vec2(0.25, 0.5), q.z), 0.0); float c = dot(rd, l), hg = 0.62 / pow(1.30 - 1.10 * c, 1.5) * 0.55 + 0.35; S += uKC[i].rgb * I * sh * hg; }
+      vec4 q = uKM[i] * vec4(p, 1.0); q.xyz = q.xyz / q.w * 0.5 + 0.5; float e = q.w > 0.0 ? max(abs(q.x - 0.5), abs(q.y - 0.5)) : 1.0; float sh = e > 0.49 ? step(dot(uKW[i].xyz, p), uKW[i].w) : textureLod(tKey, vec3((q.xy + vec2(float(i % 4), float(i / 4))) * vec2(0.25, 0.5), q.z), 0.0); float c = dot(rd, l), hg = 0.62 / pow(1.30 - 1.10 * c, 1.5) * 0.55 + 0.35; S += uKC[i].rgb * I * sh * hg; }
     L += S * du * w; }
   return L * vk;
 }
@@ -177,7 +177,7 @@ export class Post {
     this.mips = Array.from({ length: 6 }, () => rt()); this.ups = Array.from({ length: 6 }, () => rt());
     this.pHalf = new Pass(HALF, { tD: null, nf: V2() }); this.pAO = new Pass(AO, { tZ: null, px: V2(), tanF: V2(), fr: 0, sn: 0, cw: M4(), co: V3() }); for (const k of ['uKP', 'uKD', 'uKC']) this.pAO.u[k] = this.pAO.m.uniforms[k] = lampU[k];
     const v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 1)), v3 = (n) => Array.from({ length: n }, V3);
-    this.pFog = new Pass(FOG, { tZ: null, cw: M4(), tanF: V2(), co: V3(), fr: 0, time: 0, haze: 1, lp: v4(NL), lc: v3(NL), sp: v4(NS), sd: v4(NS), sc: v3(NS), fogNear: new THREE.Color(0.022, 0.030, 0.032), fogFar: new THREE.Color(0.046, 0.074, 0.082), vn: 0, vk: 0.060, tDust: null }); for (const k of ['tKey', 'uKP', 'uKD', 'uKC', 'uKM']) this.pFog.u[k] = this.pFog.m.uniforms[k] = lampU[k];
+    this.pFog = new Pass(FOG, { tZ: null, cw: M4(), tanF: V2(), co: V3(), fr: 0, time: 0, haze: 1, lp: v4(NL), lc: v3(NL), sp: v4(NS), sd: v4(NS), sc: v3(NS), fogNear: new THREE.Color(0.022, 0.030, 0.032), fogFar: new THREE.Color(0.046, 0.074, 0.082), vn: 0, vk: 0.060, tDust: null }); for (const k of ['tKey', 'uKP', 'uKD', 'uKC', 'uKM', 'uKW']) this.pFog.u[k] = this.pFog.m.uniforms[k] = lampU[k];
     this.pComb = new Pass(COMB, { tC: null, tD: null, tZ: null, tF: null, tA: null, nf: V2(), aoK: 0 });
     this.pLens = new Pass(LENS, { tC: null, tD: null, nf: V2(), focus: 3, ap: 0, maxR: 8, px: V2() });
     this.pMB = new Pass(MB, { tC: null, tD: null, ip: M4(), pv: M4(), hero: V3(), k: 0.4, ar: 1.7 });
