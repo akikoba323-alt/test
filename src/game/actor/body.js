@@ -352,7 +352,7 @@ export class Body {
     const G = this.gz ||= { e0: 10, h: new Ease(2, 70, (a) => (0.38 + 0.0047 * a) * this.al.o.tempo, 0.05), c: new Ease(1, 30, (a) => (0.52 + 0.006 * a) * this.al.o.tempo, 0.13), p: new Ease(1, 20, (a) => (0.70 + 0.01 * a) * this.al.o.tempo, 0.24), last: 0, lastP: 0, arc: [0, 0], A: 0 }; if (this.first0 !== this.b) { this.first0 = this.b; }
     let k = this.look.w, ly = this.look.yaw || 0, lp = this.look.pitch || 0, ex = o.eye[0], ey = o.eye[1]; const g = this.gl; if (g && (g.t -= dt) > 0) { const e = this.b.head.matrixWorld.elements; if (g.p.isVector3) v4.copy(g.p); else v4.setFromMatrixPosition(g.p.matrixWorld); v4.x -= e[12]; v4.y -= e[13]; v4.z -= e[14]; ly = wrap(Math.atan2(v4.x, v4.z) - this.yaw); lp = -Math.atan2(v4.y, Math.hypot(v4.x, v4.z)); k = 1; ex = ey = 0; }
     // for what lies low the eyes do a part, unless a mask hides half of the floor from them
-    const raw = clamp(lp, -0.9, 0.95) * k / DEG + ey, Y = clamp(ly, -1.45, 1.45) * k / DEG + ex, Pt = raw <= 0 ? raw : this.mask ? raw * 0.94 : Math.min(raw, 18) * 0.82 + Math.max(0, raw - 18) * 0.60, dY = Y - G.last, dP = Pt - G.lastP; G.last = Y; G.lastP = Pt;
+    const raw = clamp(lp, -0.9, 0.95) * k / DEG + ey, Y = clamp(ly, -1.45, 1.45) * k / DEG + ex, Pt = raw <= 0 ? Math.max(raw, -16) * 0.45 + Math.min(0, raw + 16) * 0.86 : this.mask ? raw * 0.94 : Math.min(raw, 18) * 0.82 + Math.max(0, raw - 18) * 0.60, dY = Y - G.last, dP = Pt - G.lastP; G.last = Y; G.lastP = Pt;
     if (Math.hypot(dY, dP) > 5) { G.e0 = 10; G.A = Math.hypot(dY, dP); const al = this.al; G.arc = [clamp(0.10 * G.A, 0, 7) * (al.rnd() < 0.58 ? 1 : -0.7), clamp(0.08 * G.A, 0, 6) * (al.rnd() < 0.58 ? 1 : -1) * Math.sign(dY || 1)]; if (G.A > 12) al.tip(); G.t = 0; }
     G.e0 = damp(G.e0, 3, 0.5, dt); const gate = (a, e) => Math.sign(a) * Math.max(0, Math.abs(a) - e) * (Math.abs(a) > e ? 1 : 0), H = G.h.step([gate(Y, G.e0), gate(Pt, G.e0 * 0.6)], dt), u = G.h.u, arc = 4 * u * (1 - u);
     const far = gate(Y, 14), C = G.c.step([far * 0.30], dt)[0], Q = G.p.step([clamp(gate(Y, 22) * 0.16, -7, 7)], dt)[0], n = H[0] - C - Q, t = G.tl ||= [0, 0]; t[0] += (this.al.tilt[0] - t[0]) * (1 - Math.exp(-dt * 3)); t[1] += (this.al.tilt[1] - t[1]) * (1 - Math.exp(-dt * 3));
@@ -454,14 +454,15 @@ export class Body {
   }
   // g: how far the hand is closed. p: thumb and forefinger meet on something small
   fingers(s, m, g, p = 0) {
-    const B = this.b, live = this.al ? mixf(0.22, 0.05, this.handE[s].w) : 0; g = sat(g + (this.al ? this.al.rubs(s) * (1 - this.handE[s].w) : 0));
+    const B = this.b, live = this.al ? mixf(0.22, 0.05, this.handE[s].w) : 0; g = sat(g + (this.al ? this.al.rubs(s) * (1 - this.handE[s].w) : 0)); const pt = this.hand[s].point || 0, tap = (this.hand[s].tap || 0) * pt;
     for (let i = 1; i <= 4; i++) {
-      const k = 0.70 + i * 0.11 + (live ? live * this.al.n(0.09 + 0.03 * i, 40 + i + m * 5) : 0); const j = this.jolt?.[`f${i}${s}`]?.[0] || 0;
-      qdeg(0, 0, m * -Math.min(94, mixf((8 + g * 78) * k, PINCH[i - 1][0], p) + j * 52), B[`f${i}a${s}`].quaternion);
-      qdeg(0, 0, m * -Math.min(112, mixf((12 + g * 92) * k, PINCH[i - 1][1], p) + j * 66), B[`f${i}b${s}`].quaternion);
+      const k = 0.70 + i * 0.11 + (live ? live * this.al.n(0.09 + 0.03 * i, 40 + i + m * 5) : 0), j = this.jolt?.[`f${i}${s}`]?.[0] || 0, g1 = pt ? i === 1 ? mixf(g, 0.16, pt) : mixf(g, 0.50 + i * 0.05, pt) : g;
+      qdeg(0, 0, m * -Math.min(94, mixf((8 + g1 * 78) * k, PINCH[i - 1][0], p) + j * 52 - (i === 1 ? tap * 26 : 0)), B[`f${i}a${s}`].quaternion);
+      qdeg(0, 0, m * -Math.min(112, mixf((12 + g1 * 92) * k, PINCH[i - 1][1], p) + j * 66), B[`f${i}b${s}`].quaternion);
     }
-    qdeg(mixf(-14 - g * 16, -11.4, p), m * mixf(-g * 34, -44.5, p), m * mixf(-10 - g * 24, -20.6, p), B['tha' + s].quaternion);
-    qdeg(mixf(-6 - g * 12, -5.3, p), 0, m * mixf(-g * 38, -19.2, p), B['thb' + s].quaternion);
+    const fr = (1 - this.handE[s].w) * (1 - p);   // hanging, the thumb lies along the forefinger; it stands off only to take hold of something
+    qdeg(mixf(mixf(-14 - g * 16, 3, fr), -11.4, p), m * mixf(-g * 34, -44.5, p), m * mixf(-10 - g * 24, -20.6, p), B['tha' + s].quaternion);
+    qdeg(mixf(mixf(-6 - g * 12, 15, fr), -5.3, p), 0, m * mixf(-g * 38, -19.2, p), B['thb' + s].quaternion);
   }
   // what the arms cannot reach by themselves the back reaches for: it bends and turns toward the thing until they can
   stretch(dt) {

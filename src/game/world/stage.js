@@ -15,6 +15,7 @@ import { loadGeometry } from '../assets.js';
 import { hangSuits } from './suits.js';
 import { makeRig, BONE_INDEX } from '../sculpt/rig.js';
 import { TABLES } from '../render/skin.js';
+import { Poise } from './posts.js';
 import { lampU } from '../render/lamps.js';
 import { clamp, smooth, wrap } from '../actor/ik.js';
 
@@ -79,6 +80,8 @@ export class Stage {
   face(i, f) { this.man(i, { clip: f ? SLUMP.look : SLUMP.sit }); this.troops.mind.watch(i, f); }
   wave(i) { this.troops.mind.once(i, SLUMP.wave, SLUMP.look); }
   hush(k) { this.quiet = k; }
+  // what the guards do while they only stand there (posts.js)
+  get poise() { return this._poise ||= new Poise(this.troops.mind); }
   // where the cage is: z of its middle, height of its floor
   home(z, y) { const c = this.cage.root; c.position.set(cx(z), y, z); c.rotation.y = yawAt(z); c.updateMatrixWorld(true); }
   update(dt, cam) {
