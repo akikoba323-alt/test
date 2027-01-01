@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import { cx, yawAt, UP, LEVELS } from '../mine/line.js';
 import { stageAbove, shift } from './above.js';
 import { hold, sit } from './people.js';
+import { Prowl } from './prowl.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士', H = 'ホルト', W = '女性職員', N = '男性職員';
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const SECOND = ['up', 'undress', 'gate', 'mess'];
+export const SECOND = ['up', 'undress', 'gate', 'mess', 'shelves'];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const K = Math.PI, at = (z, off, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 const STOP = LEVELS[1].y - 0.30;      // the cage never stops quite level
 const guard = (st, k) => st.g.stage.nLow + 7 + k;      // the four men on level 08
@@ -26,7 +28,7 @@ export function stageSecond(st, from = 'up') {
   stageAbove(st, 'ride'); const g = st.g; g.stage.suits[3].visible = false; g.uCut.set(1.35, 1); g.hero.canLight = true; st.drone = 0.3;
   for (const p of Object.values(g.people)) p.b.group.visible = false; if (from === 'up') shift(st, LEVELS[1].y - 7.5); else g.uCut.set(2, 1); g.uCut0.copy(g.uCut);
   const n = SECOND.indexOf(from), D = g.stage.up.doors, hs = g.stage.up.handset; st.supper = null; st.rev = true; hs.position.copy(hs.userData.home); hs.rotation.set(0, yawAt(-36.25), 0); hs.updateMatrixWorld(true); hs.userData.cord();
-  if (n > 1) { const [a, b] = { gate: [at(-42.9, 0.1), at(-43.6, -0.75)], mess: [at(-32.3, 0.05), at(-33.1, -0.45)] }[from]; g.hero.wear(0); g.mate.wear(0); g.hero.light = g.hero.canLight = false; g.stage.suits[3].visible = true; g.hero.b.place(a.x, 0, a.z, 0); g.mate.b.place(b.x, 0, b.z, 0); g.mate.goal = null; g.cam.view(0, 0.05); D.suits.t = D.suits.k = 1; D.land.t = D.land.k = 0; if (from === 'gate') st.calling = { p: at(-5, 0.49, 0.95), t: 1.5, k: 1 }; else D.steel.t = D.steel.k = 1; }
+  if (n > 1) { const [a, b] = { gate: [at(-42.9, 0.1), at(-43.6, -0.75)], mess: [at(-32.3, 0.05), at(-33.1, -0.45)], shelves: [at(-23.7, -0.9), at(-24.5, 0.1)] }[from]; g.hero.wear(0); g.mate.wear(0); g.hero.light = g.hero.canLight = false; g.stage.suits[3].visible = true; g.hero.b.place(a.x, 0, a.z, 0); g.mate.b.place(b.x, 0, b.z, 0); g.mate.goal = null; g.cam.view(0, 0.05); D.suits.t = D.suits.k = 1; D.land.t = D.land.k = 0; if (from === 'gate') st.calling = { p: at(-5, 0.49, 0.95), t: 1.5, k: 1 }; else D.steel.t = D.steel.k = 1; }
 }
 
 // coming up, the cage stops where it should not, and somebody on the telephone is being told to wait
@@ -137,5 +139,24 @@ function* mess(st) {
   st.later(3.2, () => st.bg([M, '便利な言葉だな。'], [J, '……ああ。'])); while (hero.pos.z < -22.7) yield 0;
 }
 
-const SCENES = { up: stuck, undress, gate, mess };
+// the shelves. Half the lamps are out. In the other passage somebody is dragging a box, and stops, and drags it again
+function* shelves(st) {
+  const g = st.g, { hero, mate, stage, ground, cam, ui, attack: K9 } = g, S = () => g.sfx, D = stage.up.doors, box = stage.up.box; for (const n of ['man1', 'man2', 'woman1']) if (g.people[n].b.group.visible && g.people[n].pos.z > -31) g.people[n].b.group.visible = false;
+  st.fade = 0; st.rev = true; st.noRun = true; hero.locked = false; hero.auto = null; st.drone = 0; st.hushK = 0.5; ground.zMin = -23.0; ground.zTop = undefined; D.racks.t = 1; stage.off.push([-20.4, -13.2, 0.05, 0, -1], [-14.5, -13.2, 0.05, 0, 1], [-19.5, -18.5, 0.05, 0, 1], [-9.6, -1, 0.35]); stage.flick = 0; stage.fallen.on = 1; stage.fallen.o.visible = true; stage.knock(0.12, 0.25); stage.onDip = (p, d) => { if (Math.random() < 0.6) S()?.put('relay', d ? -40 : -37, p, { rate: 1.6 + Math.random() * 0.5, wet: -8 }); }; mate.hurt = 0.3; mate.goal = { z: -23.2, off: -0.9 }; K9.gone = true; g.ductUp.tear(-5.35); g.ductUp.k = 1; g.ductUp.want = 0;
+  const P = st.prowl ||= new Prowl(g, K9.z[1], box); P.start(1.34, -13.4, K, 0); ui.goal('棚の奥の記録室へ'); while (hero.pos.z < -22.3) yield 0;
+  // he takes hold of Jonah's shoulder
+  ground.zTop = -21.2; st.still = true; mate.goal = { z: hero.pos.z - 0.46, off: hero.pos.x - cx(hero.pos.z) - 0.34, yaw: 0.35, stay: true }; for (let t = 0; t < 1.6 && !mate.arrived; t += st.dt) yield 0; hero.locked = true; hero.auto = null; { const e = head(hero.b); mate.pose = (b) => { const q = hero.b.boneWorld('uarmR', V()); const H1 = b.hand.L; H1.p.copy(q).add(V(0, 0.05, -0.06)); H1.q = null; H1.pole = null; H1.grip = 0.35; H1.w = 1; }; st.shot = { pos: V(e.x - 0.62, 1.50, e.z + 0.86), look: V(e.x + 0.10, e.y - 0.07, e.z - 0.12), fov: 38, rate: 1.4 }; } hero.lookAt = P.pos; mate.lookAt = P.pos;
+  yield* st.talk([0.6, [M, '……待て。'], 1.9, [J, '……箱を、引きずってる。'], 0.9, [M, '音が止まったら、動くな。向こうも、聞いてる。'], 0.5]);
+  mate.pose = null; st.free(); cam.view(0, 0.05); hero.lookAt = mate.lookAt = null; ground.zTop = undefined; st.still = false; ui.goal('音を立てずに記録室へ。音が止まったら動かない'); P.mark = -18.52; P.want = (z) => -16.0 - 2.7 * clamp((z + 22.1) / 2.9, 0, 1); ground.zTop = -18.75;
+  let caught = 0; const walk = function* (until) { while (!until()) { st.still = P.listening && !caught; { const e = P.listening ? P.z.b.boneWorld('head', V()) : null; mate.lookAt = e; } if (P.listening) { mate.goal = { z: mate.pos.z, off: mate.pos.x - cx(mate.pos.z), stay: true }; } else mate.goal = hero.pos.z > -11.0 ? { z: -10.92, off: mate.pos.z > -11.15 ? 0.95 : -0.55, hurry: P.st === 'hunt' } : { z: hero.pos.z - 0.95, off: -1.45, hurry: P.st === 'hunt' };
+    if (P.st === 'seen') st.once('seen' + st.tries + caught, () => { st.bg([M, '走れ！']); st.noRun = false; st.hushK = 1; st.drone = 0.9; }); if (P.st === 'hunt' && P.dist < 0.74 && !(P.calm > 0)) { caught++; P.z.st = 'held'; const ok = yield* st.fight(P.z, { k: caught > 1 ? 0.36 : 0.45, gain: 0.1 }); if (!ok) return; st.shot = null; hero.locked = false; } yield 0; } };
+  // where the two of them pass each other, with a row of boxes between
+  yield* walk(() => (P.listening && P.at) || hero.pos.z > -12.4 || P.st === 'hunt');
+  P.want = null; ground.zTop = undefined;
+  if (P.listening && P.at) { P.at = false; P.span = P.t + 8.6; P.heard = 0; st.still = true; hero.locked = true; hero.crouch = true; const w = P.z.b.boneWorld('handL', V()), c = cx(w.z); hero.lookAt = w; mate.lookAt = w; yield 0.35; P.z.b.boneWorld('handL', w); mate.goal = { z: hero.pos.z - 0.85, off: -1.5, yaw: 0.9, stay: true }; const at0 = V(c - 0.74, 0.43, w.z - 0.42), look = V(w.x, w.y - 0.05, w.z); st.shot = { pos: at0, look, fov: 33, rate: 1.0 }; for (let t = 0; t < 5.6; t += st.dt) { P.z.b.boneWorld('handL', w); look.copy(w); look.y -= 0.05 * (1 - smooth(1.6, 4.0, t)) + 0.04; st.shot.fov = 34 - 22 * smooth(1.6, 4.2, t); at0.x = c - 0.74 + 0.12 * smooth(1.4, 4.2, t); at0.y = 0.43 + 0.05 * smooth(1.4, 4.2, t); P.heard = 0; yield 0; } { const e = head(hero.b); st.shot = { pos: V(cx(e.z) - 0.76, e.y - 0.05, e.z + 0.52), look: V(e.x, e.y - 0.06, e.z), fov: 42, rate: 1.9 }; } yield 1.3; yield* st.talk([[J, '……指輪。'], 1.0]); hero.crouch = false; hero.lookAt = mate.lookAt = null; st.free(); cam.view(0, 0.05); }
+  yield* walk(() => hero.pos.z > -9.1); ui.goal(''); const dr = at(-9.55, 0.95); mate.goal = { z: -10.92, off: 0.95, hurry: true }; for (let t = 0; t < 5 && !mate.arrived; t += st.dt) yield 0; mate.goal = { z: -8.5, off: 1.6, hurry: true, yaw: K + 0.4, stay: true }; for (let t = 0; t < 5 && mate.pos.z < -9.2; t += st.dt) yield 0;
+  ground.zMin = -9.3; yield* st.use({ x: dr.x, z: -9.1 }, '戸を閉める', 1.3); hero.locked = true; st.shot = { pos: at(-7.75, 0.18, 1.48), look: at(-9.9, 0.98, 1.36), fov: 38, rate: 1.3 }; yield* st.goTo(dr.x, -8.95, K); hero.lookAt = at(-12, 0.95, 1.4); yield 1.1; D.racks.rate = 0.55; D.racks.t = 0; yield 2.2; hero.lookAt = null; S()?.click(dr, 0.5); st.still = false; yield 0.8; st.free();
+}
+
+const SCENES = { up: stuck, undress, gate, mess, shelves };
 export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }

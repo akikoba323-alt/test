@@ -13,7 +13,7 @@ export class Grapple {
     const H = this.H = hero.b, Z = this.Z = z.b; this.h = hero; this.z = z; d.set(Z.pos.x - H.pos.x, 0, Z.pos.z - H.pos.z); const l = d.length() || 1; d.divideScalar(l); this.yaw = Math.atan2(d.x, d.z);
     // what it brought along is shared out between the two of them
     const v = clamp(-(Z.vel.x * d.x + Z.vel.z * d.z), 0, 3); this.in = v * 0.5 + 0.25; this.t = 0; this.late = 0.20; this.fall = clamp(this.in, 0, 1.4); this.gap = Math.min(l, 0.66); this.gv = -v; this.s = R() * 99; this.turn = 0; this.next = 0.8 + R() * 0.5; this.lu = null; this.heave = this.hv = 0; this.up = 0; this.near = 1; this.hit = false;
-    this.nh = H.nerves || new Nerves(H); this.nz = Z.nerves || new Nerves(Z, 1.25); this.nh.fold = null; H.hold = this.late; this.nh.knock(-d.x * this.in * 1.3, -d.z * this.in * 1.3, 1, 0.35); this.nz.knock(d.x * v * 0.35, d.z * v * 0.35, 0.9, -0.3); this.nh.with = {}; this.nz.with = {};
+    this.nh = H.nerves || new Nerves(H); this.nz = Z.nerves || new Nerves(Z, 1.25); this.nh.fold = null; this.ready = clamp(-(this.nh.with?.farmL?.[0] || 0) / 60, 0, 1); H.hold = this.late; this.nh.knock(-d.x * this.in * 1.3, -d.z * this.in * 1.3, 1, 0.35); this.nz.knock(d.x * v * 0.35, d.z * v * 0.35, 0.9, -0.3); this.nh.with = {}; this.nz.with = {};
   }
   end() { this.nh.with = this.nz.with = null; this.nh.low = 0; this.Z.jaw = 1; }
   // the player pushes: knees, back and arms go into it, and its head is thrown back
@@ -39,11 +39,11 @@ export class Grapple {
     for (const q in B) B[q] = [0, 0, 0]; Z.crouchT = 0.14; Z.hipOff.set(0, 0, 0); const hunt = this.lu?.side ?? n(0.6, 51); B.hips = [4, 0, 0]; B.sp1 = [4, 0, 0]; B.sp2 = [4, n(0.7, 53) * 7, hunt * 5]; B.chest = [2 - k * 13, hunt * 8, 0]; B.neck = [-4 - k * 12, hunt * 14, n(0.9, 55) * 10]; B.head = [-18 - k * 8, hunt * 10 + n(1.7, 57) * 6, hunt * 14 + n(1.3, 59) * 8];
     zw.hips = [lunge * 5, 0, 0]; zw.sp1 = [lunge * 6, 0, 0]; zw.sp2 = [lunge * 8 - up * 6, 0, 0]; zw.chest = [lunge * 8 - up * 9, 0, 0]; zw.neck = [lunge * 15 - up * 12, 0, 0]; zw.head = [lunge * 15 - up * 10, 0, 0];
     Z.jaw = lunge > 0.45 ? (this.lu.t % 0.24 < 0.12 ? 0.95 : 0.1) : 0.45 + 0.35 * n(1.1, 61); Z.look.yaw = Z.look.pitch = 0; H.look.yaw = 0; H.look.pitch = -0.05;
-    this.hands(lunge, smooth(0.10, 0.34, t), 1 - k * 0.4 + up, dt); { const e = Math.exp(-dt * 12); H.rw?.multiplyScalar(e); Z.rw?.multiplyScalar(e); }                        // his back must not bend towards what is throwing him over
+    this.hands(lunge, smooth(0.10 - 0.10 * this.ready, 0.34 - 0.20 * this.ready, t), 1 - k * 0.4 + up, dt); { const e = Math.exp(-dt * 12); H.rw?.multiplyScalar(e); Z.rw?.multiplyScalar(e); }                        // his back must not bend towards what is throwing him over
     Z.update(dt); H.update(dt); track(Z);
     { const p = H.b.head.matrixWorld.elements, q = Z.b.head.matrixWorld.elements; this.near = damp(this.near, Math.hypot(p[12] - q[12], p[13] - q[13], p[14] - q[14]), 20, dt); }
   }
-  // his right forearm is across its throat, the left pushes at the shoulder; it has hold of his collar with both. late: his come up after the first shock. strain: they shake
+  // his right forearm is across its throat, the left pushes at the shoulder; it has hold of his collar with both. late: his come up after the first shock, at once if he had them up already. strain: they shake
   hands(lunge, late, strain, dt) {
     const { H, Z } = this, t = this.t, sh = (s) => noise2(t * 8.5 + this.s, s) * 0.007 * strain, r = H.hand.R, l = H.hand.L; Z.boneWorld('neck', a); r.p.copy(a).addScaledVector(d, -0.085).addScaledVector(L, -0.02 + sh(71)); r.p.y += sh(73); basis(r, d, b.set(0, -1, 0).addScaledVector(L, -0.35)); r.w = damp(r.w, late, 14, dt); r.grip = 0.35; r.pole = (r.pole || V()).copy(L).multiplyScalar(-0.7).addScaledVector(d, -0.3).setY(-0.8);
     Z.boneWorld('uarmR', a); l.p.copy(a).addScaledVector(d, -0.07).addScaledVector(L, sh(75)); l.p.y += sh(77) - 0.05; basis(l, b.copy(d).negate(), V(0, -1, 0).addScaledVector(L, 0.3)); l.w = damp(l.w, late, 14, dt); l.grip = 0.6; l.pole = (l.pole || V()).copy(L).multiplyScalar(0.8).setY(-0.7);
