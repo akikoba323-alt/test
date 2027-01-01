@@ -73,7 +73,7 @@ export function buildMesh(def, rig, lod = 0) {
     for (const b of allowed) {
       const d = segDist(x, y, z, J[b], tip[b]);
       let w = 1 / Math.pow(d * d + 0.0003, 2);   // a waistband stays on the hips whatever the thighs and the spine do, the top of a shoulder on the collarbone
-      if (b.startsWith('thigh')) w *= 1 - step3(0.875, 0.965, y); else if (b.startsWith('uarm')) { const A = J[b], E = J[b.replace('uarm', 'farm')], l = A.distanceTo(E); w *= 0.03 + step3(-0.030, 0.050, ((x - A.x) * (E.x - A.x) + (y - A.y) * (E.y - A.y) + (z - A.z) * (E.z - A.z)) / l); } else if (b === 'sp1' || b === 'sp2' || b === 'chest') w *= 0.0001 + step3(0.935, 1.055, y);
+      if (b.startsWith('thigh')) w *= 1 - step3(0.875, 0.965, y); else if (b.startsWith('uarm')) { const A = J[b], E = J[b.replace('uarm', 'farm')], l = A.distanceTo(E); w *= 0.03 + step3(-0.030, 0.050, ((x - A.x) * (E.x - A.x) + (y - A.y) * (E.y - A.y) + (z - A.z) * (E.z - A.z)) / l); } else if (b.startsWith('clav')) w *= 0.02 + step3(0.034, 0.086, Math.abs(x)); else if (b === 'sp1' || b === 'sp2' || b === 'chest') w *= 0.0001 + step3(0.935, 1.055, y);
       if (BONE_INDEX[b] === undefined) throw new Error('unknown bone ' + b);
       W[v * NB + BONE_INDEX[b]] += w; tot += w;
     }
