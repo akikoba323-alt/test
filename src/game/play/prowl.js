@@ -48,7 +48,7 @@ export class Prowl {
       b.look.yaw = clamp(toH, -1.2, 1.2); b.look.pitch = -0.1; b.jaw = 1; grope(b, dt, smooth(0, 0.35, t), smooth(1.5, 0.85, dist));
     }
     if ((this.st === 'drag' || this.st === 'hark') && this.heard > 1) { this.set('seen'); S?.play(S.growl[1], 1.2, b.boneWorld('head', a), { ref: 4, wet: 0.5 }); }
-    const k = this.pull = damp(this.pull ?? 1, this.held ? 1 : 0, 6, dt); b.crouchT = this.st === 'hunt' ? 0.2 : 0.26 * k; if (this.st !== 'hunt') { const up = this.st === 'hark' ? 0.55 : 1; A.sp1 = [11 * k * up, 0, -4 * k]; A.sp2 = [13 * k * up, -9 * k, -5 * k]; A.chest = [6 * k * up, -12 * k, 0]; A.uarmL = [-16, 0, 9]; A.farmL = [-38 - noise2(t * 1.1, 7) * 10, 0, 0]; b.hand.L.w = damp(b.hand.L.w, 0, 8, dt); hold(b, 'R', -0.235, 0.475, -0.235, k, [1, 0, 0.1], [0.05, 0.96, 0.25], 0.85); }
+    const k = this.pull = damp(this.pull ?? 1, this.held ? 1 : 0, 6, dt); b.crouchT = this.st === 'hunt' ? 0.2 : 0.40 * k; if (this.st !== 'hunt') { const up = this.st === 'hark' ? 0.55 : 1; A.sp1 = [20 * k * (0.75 + 0.25 * up), 0, -7 * k]; A.sp2 = [21 * k * (0.75 + 0.25 * up), -9 * k, -7 * k]; A.chest = [11 * k * up, -14 * k, -4 * k]; A.uarmL = [-16, 0, 9]; A.farmL = [-38 - noise2(t * 1.1, 7) * 10, 0, 0]; b.hand.L.w = damp(b.hand.L.w, 0, 8, dt); hold(b, 'R', -0.26, 0.47, -0.10, k, [1, 0, 0.1], [0.05, 0.96, 0.25], 0.85); }
     drive(b, wx, wz, yaw, dt, { turn: this.st === 'hunt' ? 7 : 2.6, accel: this.st === 'hunt' ? 7 : 3 }); z.g.move(b, dt, 0.22, []); b.update(dt); this.drop(dt);
   }
   // the box: one edge on the boards, the other at the hand, always trailing; let go, it falls flat where it is
@@ -60,7 +60,7 @@ export class Prowl {
   }
   // cardboard and tin over old boards: short, uneven, loudest when it breaks loose
   scrape(v, dt) {
-    const S = this.g.sfx; if (!S) return; this.rub ||= [0, 1, 2, 3].map((i) => S.buf((n) => { const d = new Float32Array(n); let l = 0, h = 0, f = 0; for (let j = 0; j < n; j++) { const w = R() * 2 - 1, u = j / n; l += (w - l) * (0.10 + i * 0.03); h += (l - h) * 0.012; if (R() < 0.004) f = 1; f *= 0.992; d[j] = (l - h) * (0.55 + f * 1.3) * Math.sin(Math.min(1, u * 9) * K / 2) * (1 - u) ** 0.7 * (0.75 + 0.25 * Math.sin(j * (0.011 + i * 0.002))) * 1.7; } return d; }, 0.34 + i * 0.07));
-    this.grain -= dt * clamp(v / 0.5, 0, 1.6); if (v > 0.06 && this.grain <= 0) { this.grain = 0.17 + R() * 0.12; S.play(this.rub[(R() * 4) | 0], clamp(0.28 + v * 0.5, 0, 0.75), this.T, { ref: 3, wet: 0.45, rate: 0.72 + R() * 0.35 }); if (R() < 0.18) S.play(S.conc[(R() * 5) | 0], 0.5, this.T, { ref: 3, wet: 0.5, rate: 0.55 }); }
+    const S = this.g.sfx; if (!S) return; this.grain -= dt * clamp(v / 0.5, 0, 1.6); if (v < 0.06 || this.grain > 0) return;
+    this.grain = 0.26 + R() * 0.16; S.put('drag', -25 + clamp(v * 9, 0, 5), this.T, { rate: 0.62 + R() * 0.22, wet: -3, vary: 2, ear3d: true }); if (R() < 0.2) S.board(this.T, 0.5);
   }
 }
