@@ -165,6 +165,14 @@ const S = `
 二百九十一番。|にひゃくきゅうじゅういちばん。|tired|.9
 ……鍵。一本。|…かぎ。いっぽん。|sad|.8
 ……また、地鳴り。|…また、じなり。|worry|1
+……あと二層で、上だ。|…あとにそうで、うえだ。|tired|.7
+手。下げるな。|て。さげるな。|worry|.6
+分かってる。|わかってる。|flat|.6
+……止まったぞ。|…とまったぞ。|doubt|.9
+08だ。降りる層じゃない。|れいはちだ。おりるそうじゃない。|focus|.7
+……何だ。|…なんだ。|stern|.8
+……何でもない。|…なんでもない。|sad|.7
+見せた。下で。|みせた。したで。|flat|.5
 `;
 const MAP = new Map(S.trim().split('\n').map((l) => { const [t, k, m, a] = l.split('|'); return [t, { kana: k, mood: m, k: +a }]; }));
 const guess = (t) => [...t].map((c) => /[ぁ-ん、。？！…ー]/.test(c) ? c : /[ァ-ヶ]/.test(c) ? String.fromCharCode(c.charCodeAt(0) - 0x60) : /[一-龠0-9]/.test(c) ? 'かい' : '').join('');
