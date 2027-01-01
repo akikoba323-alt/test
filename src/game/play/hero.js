@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Body, HUMAN_STYLE } from '../actor/body.js';
 import { damp, clamp, wrap, smooth, sat } from '../actor/ik.js';
 import { cx, yawAt } from '../mine/drift.js';
+import { Ramp } from '../actor/alive.js';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4();
 // How quickly a body changes its speed (m/s², the fast ones above 2.2 m/s), how sharply the push itself sets in (jerk, m/s³),
@@ -45,12 +46,12 @@ export function wallTouch(b, side, dt, want) {
     const a = yawAt(b.pos.z), f = Math.cos(b.yaw - a), sx = Math.sign(s * f) || 1, off = b.pos.x - cx(b.pos.z), d = 2.36 - sx * off;      // which wall is on that side, and how far
     if (Math.abs(f) > 0.6 && d < 0.66 && (b.pos.z > 3.2 || (b.pos.z < -50 && b.pos.z > -56))) {
       k = 1 - smooth(0.50, 0.66, d); const fz = Math.sign(f), z = b.pos.z + fz * 0.20, nx = -sx * Math.cos(a), nz = sx * Math.sin(a);
-      v.set(cx(z) + sx * 2.34, 1.16 + Math.sin(z * 2.3) * 0.05, z); const Y = w.set(-Math.sin(a) * fz * 0.55, -0.8, -Math.cos(a) * fz * 0.55).normalize().clone(), X = new THREE.Vector3(nx * s * sx * 0 + nx, 0, nz).multiplyScalar(1).addScaledVector(Y, -(nx * Y.x + nz * Y.z)).normalize().multiplyScalar(s > 0 ? 1 : 1), Z = new THREE.Vector3().crossVectors(X, Y);
+      v.set(cx(z) + sx * 2.34, 1.16 + Math.sin(z * 2.3) * 0.05, z); const Y = w.set(-Math.sin(a) * fz * 0.55, -0.8, -Math.cos(a) * fz * 0.55).normalize().clone(), X = new THREE.Vector3(nx, 0, nz).addScaledVector(Y, -(nx * Y.x + nz * Y.z)).normalize().multiplyScalar(s), Z = new THREE.Vector3().crossVectors(X, Y);
       h.q = (h.q || new THREE.Quaternion()).slerp(new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(X, Y, Z)), h.w < 0.05 ? 1 : 1 - Math.exp(-dt * 10)); h.pole = null; h.grip = damp(h.grip, 0.12, 8, dt);
       if (h.w < 0.05) h.p.copy(v); else h.p.lerp(v, 1 - Math.exp(-dt * 12));
     }
   }
-  h.w = damp(h.w, k, k > h.w ? 4 : 7, dt); if (k === 0) h.grip = damp(h.grip, 0.3, 5, dt);
+  h.w = damp(h.w, k, k > h.w ? 4 : 7, dt); h.plan = k > 0.5 || (b.touch?.[side] && k > 0.12) ? 1 : 0; (b.touch ||= {})[side] = h.plan; if (k === 0) h.grip = damp(h.grip, 0.3, 5, dt);
 }
 
 const Z0 = [0, 0, 0], AUTO = { ...PLAYER, accel: 2.6, decel: 3.0, turn: 4.0, spin: 20 };   // when the story walks him
@@ -62,7 +63,7 @@ export class Hero {
   get pos() { return this.b.pos; }
   // clothes: every outfit is a mesh on the same bones
   outfit(list) { this.fits = list; this.wear(0); }
-  wear(i) { this.fit = i; this.fits.forEach((q, k) => { q.visible = k === i; }); this.b.mesh = this.fits[i]; this.b.shut = i ? 0 : 2.35; }
+  wear(i) { this.fit = i; this.fits.forEach((q, k) => { q.visible = k === i; }); this.b.mesh = this.fits[i]; this.b.shut = i ? 0 : 2.35; this.b.mask = i > 0; }
   update(dt, inp, cam, others, o = {}) {
     const b = this.b; let mag = Math.min(1, Math.hypot(inp.x, inp.y));
     if (inp.crouch && !this.locked) { this.crouch = !this.crouch; this.held = this.crouch && inp.run; }   // going down at a run: the run key has to be let go before it stands him up again
@@ -70,17 +71,24 @@ export class Hero {
     b.crouchT = this.crouch ? 1 : 0; const run = inp.run && mag > 0.6 && !this.crouch && !inp.focus && !o.noRun; this.running = run;
     const sq = this.sq = this.g.squeeze(b.pos.z); let top = this.crouch ? 0.95 : run ? 3.35 : inp.focus ? 0.95 : 1.55; if (o.slow) top *= o.slow; top *= 1 - sq * 0.58;
     if (this.locked) mag = 0;
-    const a = cam.yaw, s = Math.sin(a), c = Math.cos(a), l = mag > 0.02 ? Math.hypot(inp.x, inp.y) : 1;
-    const wx = (s * inp.y - c * inp.x) / l * mag * top, wz = (c * inp.y + s * inp.x) / l * mag * top;
-    let face = null; if (mag > 0.05) face = inp.focus ? a : Math.atan2(wx, wz); else if (inp.focus) face = a; else if (Math.abs(wrap(a - b.yaw)) > 1.5 && cam.idle < 0.6) face = a;
+    // forward is where the picture looks. While a staged view hands back to him that is not yet where his own will look: a push that
+    // starts meanwhile goes by the picture, one held since before keeps its way
+    const a = cam.yaw, busy = Math.abs(wrap((cam.seen ?? a) - a)) > 0.03; if (Math.hypot(inp.x, inp.y) < 0.05) this.bySight = busy; const m0 = this.bySight && busy ? cam.seen : a;
+    const s = Math.sin(m0), c = Math.cos(m0), l = mag > 0.02 ? Math.hypot(inp.x, inp.y) : 1;
+    let wx = (s * inp.y - c * inp.x) / l * mag * top, wz = (c * inp.y + s * inp.x) / l * mag * top;
+    if (mag > 0.05 && b.pos.z > 29.6 && b.pos.z < 40.6) {   // in the squeeze there is only on and back: the push is taken along the gap, and the feet find the way round its corners
+      const ya = this.g.axis(b.pos.z), on = wx * Math.sin(ya) + wz * Math.cos(ya), at = this.way ||= { x: 0, z: 0 }, k = this.g.lead(b.pos, Math.sign(on) || 1, at) * smooth(0.1, 0.5, Math.abs(on) / (mag * top));
+      if (k > 0.01) { const dx = at.x - b.pos.x, dz = at.z - b.pos.z, d = Math.hypot(dx, dz) || 1, v = Math.max(Math.abs(on), 0.55 * mag * top); wx += (dx / d * v - wx) * k; wz += (dz / d * v - wz) * k; }
+    }
+    let face = null; if (mag > 0.05) face = inp.focus ? a : Math.atan2(wx, wz); else if (inp.focus) face = a; else if (this.light && Math.abs(wrap(a - b.yaw)) > 1.5 && cam.idle < 0.6) face = a;   // standing, he can be looked at from every side; only with the lamp on does he turn to where it points
     if (sq > 0.5) face = yawAt(b.pos.z) - Math.PI / 2;                          // chest to the armour, back to the rock
     if (this.auto) { const A = this.auto, dx = A.x - b.pos.x, dz = A.z - b.pos.z, d = Math.hypot(dx, dz), k = arrive(d, 1.25); A.t += dt; drive(b, d > 0.05 ? dx / d * k : 0, d > 0.05 ? dz / d * k : 0, d > 0.45 ? Math.atan2(dx, dz) : A.yaw, dt, AUTO); this.g.move(b, dt, this.radius - sq * 0.07, []); } else if (!this.locked) { drive(b, wx, wz, face, dt); this.g.move(b, dt, this.radius - sq * 0.07, others); } else b.vel.multiplyScalar(Math.exp(-dt * 9));
     // eyes: the thing of interest if there is one in front, else where the camera points
     let ly = wrap(a - b.yaw), lp = cam.pitch; const L = this.lookAt;
-    if (L) { b.boneWorld('head', v); w.copy(L).sub(v); const y = wrap(Math.atan2(w.x, w.z) - b.yaw); if (Math.abs(y) < 1.6) { ly = y; lp = -Math.atan2(w.y, Math.hypot(w.x, w.z)); } }
-    b.look.yaw = Math.abs(ly) > 2.3 ? 0 : ly; b.look.pitch = lp; this.pk = damp(this.pk, this.pose ? 1 : 0, 4, dt); if (this.pose) this.last = this.pose;
+    if (L) { b.boneWorld('head', v); w.copy(L).sub(v); const y = wrap(Math.atan2(w.x, w.z) - b.yaw); if (Math.abs(y) < (this.far ? 2.1 : 2.3)) { ly = y; lp = -Math.atan2(w.y, Math.hypot(w.x, w.z)); this.far = false; } else this.far = true; } const held = L && !this.far; if (!L) this.far = false;
+    b.look.yaw = held ? ly : ly * (1 - smooth(1.5, 2.3, Math.abs(ly))); b.look.pitch = lp; { const r = this.pr ||= new Ramp(this.pk), w = this.pose ? 1 : 0; if (r.x !== this.pk) r.set(this.pk); if (r.to !== w) r.go(w, w ? 0.95 : 1.05); this.pk = clamp(r.step(dt), 0, 1); } if (this.pose) this.last = this.pose;
     const sp = Math.hypot(b.vel.x, b.vel.z); b.effort = damp(b.effort, o.strain ?? (sp > 2.6 ? 0.85 : 0.12), sp > 2.6 || o.strain ? 0.35 : 0.16, dt);
-    for (const n in b.add) b.add[n] = Z0; b.stand.L[0] = b.stand.L[1] = b.stand.R[0] = b.stand.R[1] = 0; b.hipOff.set(0, 0, 0);
+    if (b.al) b.al.quiet = 0; for (const n in b.add) b.add[n] = Z0; b.stand.L[0] = b.stand.L[1] = b.stand.R[0] = b.stand.R[1] = 0; b.hipOff.set(0, 0, 0);
     if (sq > 0.02) { b.add.sp2 = [-6 * sq, 0, 0]; b.add.uarmL = [-26 * sq, 0, 26 * sq]; b.add.uarmR = [-26 * sq, 0, -26 * sq]; b.add.farmL = [-50 * sq, 0, 0]; b.add.farmR = [-50 * sq, 0, 0]; b.add.chest = [-4 * sq, 0, 0]; }
     if (this.pk > 0.01 && this.last) this.last(b, this.pk, dt); else if (!o.handsBusy) for (const side of ['L', 'R']) wallTouch(b, side, dt, !run && sp < 2.2 && !this.locked && sq < 0.3);
     this.dread?.step(dt, this.threat, this.locked); b.update(dt);

@@ -53,6 +53,9 @@ const CAMO = `float vh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; retu
 float vn3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(vh(i), vh(i + vec3(1, 0, 0)), f.x), mix(vh(i + vec3(0, 1, 0)), vh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(vh(i + vec3(0, 0, 1)), vh(i + vec3(1, 0, 1)), f.x), mix(vh(i + vec3(0, 1, 1)), vh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 vec3 camo(vec3 c, vec3 b, float s) { b = floor(b * 130.0) / 130.0; float a1 = vn3(b * vec3(11.0, 8.0, 11.0) + s) + vn3(b * 31.0 + s) * 0.35, a2 = vn3(b * vec3(13.0, 9.0, 13.0) + 7.0 + s) + vn3(b * 37.0) * 0.35; c = mix(c, c * 0.36, step(0.78, a1)); return mix(c, c * 2.15 + 0.008, step(0.86, a2)); }
 `;
+// uGone 0..1: how much of somebody is let through, pixel by pixel, when the lens stands too close behind them
+export const dissolve = (f) => f.replace('#include <common>', '#include <common>\nuniform float uGone;').replace('#include <clipping_planes_fragment>', `if (uGone > 0.004 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr * 1.3) < uGone * 1.02) discard;
+#include <clipping_planes_fragment>`);
 export function skinMaterial(table, noise, opts = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0 });
   const u = {
@@ -61,7 +64,7 @@ export function skinMaterial(table, noise, opts = {}) {
     tNoise: { value: noise },
     uEmit: { value: new THREE.Color(...(opts.emit || [0, 0, 0])) },
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
-    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(table.who?.no || '0') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
+    uGone: { value: 0 }, uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(table.who?.no || '0') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
   const who = opts.live ? table.who : null; if (who) makePores(); if (who) Object.assign(u, { ...scanU, ...poreU, ...faceUniforms(), uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) }, uCut: { value: new THREE.Vector2(0, 0) }, uTrs: { value: new THREE.Color(...(who.trs || [0, 0, 0])) }, uCloth: { value: new THREE.Vector2(who.cloth || 0, 0) }, uMouth: { value: who.mouth ? 1 : 0 }, uFem: { value: who.fem ? 1 : 0 }, ...foldUniforms(who.civil ? (who.coat ? (who.fem ? 'coatF' : 'coatM') : 'shirt') : who.old > 0.9 ? 'suitB' : 'suitA') });
   const arm = table === TABLES.soldier; if (arm) Object.assign(u, { ...scanU, ...foldUniforms('suitA') });
@@ -171,6 +174,7 @@ reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * 
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
 reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.10, 0.04, 0.03);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');   // tells the frame builder that this moves by itself
+    sh.fragmentShader = dissolve(sh.fragmentShader);
     patchLamps(sh, { ao: 'gAO', fade: true, sss: !!who, fill: who ? 0.38 : dead ? 0.15 : 0.30 });
   };
   return m;
