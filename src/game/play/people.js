@@ -10,7 +10,7 @@ import { UP, CAGE, cx } from '../mine/line.js';
 const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4(), fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n * 127.1) * 43758.5453);
 // eyes and mouth of a living person. u: uniforms of the face being worn
 export function face(b, u, dt, o = {}) {
-  const t = b.faceT = (b.faceT ?? b.seed * 3.7) + dt, k = Math.floor(t * 0.9 + noise2(t * 0.3, b.seed) * 0.8), fix = o.fix ?? 0.35, gx = (h1(k + b.seed) - 0.5) * 0.30 * fix, gy = (h1(k * 1.7 + b.seed) - 0.5) * 0.16 * fix, want = clamp((b.look.yaw - (b.lookS?.[0].x ?? 0)) * 0.9, -0.34, 0.34); b.eyeX = damp(b.eyeX ?? 0, gx + want, 26, dt); b.eyeY = damp(b.eyeY ?? 0, gy + (o.down ?? 0), 26, dt);
+  const t = b.faceT = (b.faceT ?? b.seed * 3.7) + dt, k = Math.floor(t * 0.9 + noise2(t * 0.3, b.seed) * 0.8), fix = o.fix ?? 0.35, gx = (h1(k + b.seed) - 0.5) * 0.30 * fix, gy = (h1(k * 1.7 + b.seed) - 0.5) * 0.16 * fix, want = clamp((b.look.yaw - (b.lookS?.[0].x ?? 0)) * 0.9, -0.34, 0.34); b.eyeX = damp(b.eyeX ?? 0, gx + want, 26, dt); b.eyeY = damp(b.eyeY ?? 0, gy + (o.down ?? 0) - clamp((b.look.pitch - (b.lookS?.[1].x ?? 0)) * 0.7, -0.22, 0.22), 26, dt);
   const e = o.period ?? 3.4, c = Math.floor(t / e), p = fr(t / e) * e - h1(c + b.seed) * (e - 0.5), bl = p > 0 && p < 0.24 ? Math.sin(Math.min(1, p / 0.24) * Math.PI) : 0; b.lidK = damp(b.lidK ?? 1, o.lid ?? 1, 8, dt); const q = Math.max(0, b.lidK - bl * 1.3);
   for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, q); const a = o.talk > 0.15 ? Math.max(0, noise2(t * 6.3, b.seed + 3) * 0.9 + 0.22) * (0.5 + 0.5 * Math.abs(noise2(t * 1.9, b.seed + 9) + 0.4)) * 0.62 : 0; b.jaw = damp(b.jaw, a, 20, dt);
 }
