@@ -3,9 +3,10 @@
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { serve } from '../serve.mjs';
 import { BOT } from './bot.js';
+import { poseFaults } from './pose.js';
 const [list = 'start', secs = '60', fps = '60'] = process.argv.slice(2), parts = list.split(','), from = parts[0], srv = await serve(0), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 200, height: 120 } }), t0 = Date.now();
 p.on('pageerror', (e) => console.log('pageerror', (e.stack || e.message).slice(0, 400))); p.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
-await p.goto(`http://127.0.0.1:${srv.address().port}/game-dev.html?auto=1&q=low&from=${from === 'start' ? '' : from}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 }); await p.evaluate(BOT);
+await p.goto(`http://127.0.0.1:${srv.address().port}/game-dev.html?auto=1&q=low&from=${from === 'start' ? '' : from}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 }); await p.evaluate(BOT); await p.evaluate('window.POSE = ' + poseFaults);
 await p.evaluate(() => {
   const g = window.G, F = window.F = { t: 0, hits: new Map(), prev: new Map(), log: '' }, say = g.ui.say.bind(g.ui); g.ui.say = (w, t, s) => { F.log = t; say(w, t, s); }; g.ui.end = () => { F.end = true; };
   const put = (kind, who, v, lim) => { if (!(v > lim)) return; const k = kind + ' ' + who, h = F.hits.get(k) || { n: 0, max: 0, at: 0, log: '', first: F.t }; h.n++; if (v > h.max) { h.max = v; h.at = F.t; h.log = F.log; h.z = g.hero.pos.z; } F.hits.set(k, h); };
@@ -27,12 +28,14 @@ await p.evaluate(() => {
       if (near && !dead && b.feet && !(b.crouch > 0.05) && b.hipOff.y > -0.02) put('sunk hips cm', n, (0.86 - (hip[1] - b.floor)) * 100, 0); F.prev.set(n, q);
       if (near) for (const [m, c] of all) if (m > n && !dead && !m.startsWith('dead')) { const h2 = W(c, 'hips'); if (Math.abs(h2[1] - hip[1]) < 0.6) put('bodies overlap cm', n + '+' + m, (0.30 - Math.hypot(h2[0] - hip[0], h2[2] - hip[2])) * 100, 0); }
     }
+    // is the pose possible at all? Every other step, and who is nearer than 12 m
+    if ((F.n = (F.n || 0) + 1) % 2) for (const [n, b] of all) { const h = W(b, 'hips'); if (D(h, cam.p) < 12 && Number.isFinite(h[1])) window.POSE(b, dt * 2, !n.startsWith('dead'), (k, s, v) => put(k, s ? n + ' ' + s : n, v, 0)); }
     const h = g.hero.pos, M = F.stuck ||= { x: 0, z: 0, n: 0 }; if (F.go && Math.hypot(h.x - M.x, h.z - M.z) < 0.15 * dt) M.n += dt; else M.n = Math.max(0, M.n - dt * 2); put('stuck s', '', M.n, 9); M.x = h.x; M.z = h.z;
   };
 });
 for (const from of parts) {
   if (from !== parts[0]) await p.evaluate((n) => { const g = window.G; F.t = 0; F.hits.clear(); F.prev.clear(); F.log = ''; F.end = F.stuck = F.yaw = F.cy = undefined; F.i = F.hand = F.bl = 0; g.story.tries = 0; g.story.reset(n); }, from);
   let t = 0, end = false; const w0 = parts.length > 1 ? Date.now() : t0; while (t < +secs && !end && Date.now() - w0 < 85000) [t, end] = await p.evaluate((fps) => { const g = window.G; for (let i = 0; i < fps * 2 && !F.end; i++) { F.i = (F.i || 0) + 1; const [inp, go] = window.BOTIN(Math.floor(F.i * 30 / fps)); F.go = go; g.step(1 / fps, inp); F.t += 1 / fps; window.CHECK(1 / fps, inp.yaw); } return [F.t, !!F.end]; }, +fps);
-  const r = await p.evaluate(() => [...F.hits].map(([k, h]) => [k, h])); console.log(`== ${from}: ${t.toFixed(0)}s${end ? ' reached the end' : ''}, ${r.length} kinds of fault`); for (const [k, h] of r.sort((a, c) => c[1].n - a[1].n)) console.log(`  ${k.padEnd(34)} x${String(h.n).padEnd(5)} worst ${h.max.toFixed(1).padStart(7)} at ${h.at.toFixed(1)}s z${(h.z ?? 0).toFixed(1)} 「${h.log.slice(0, 18)}」`);
+  const r = await p.evaluate(() => [...F.hits].map(([k, h]) => [k, h])); console.log(`== ${from}: ${t.toFixed(0)}s${end ? ' reached the end' : ''}, ${r.length} kinds of fault`); for (const [k, h] of r.sort((a, c) => c[1].n - a[1].n)) console.log(`  ${k.padEnd(44)} x${String(h.n).padEnd(5)} worst ${h.max.toFixed(1).padStart(7)} at ${h.at.toFixed(1)}s z${(h.z ?? 0).toFixed(1)} 「${h.log.slice(0, 18)}」`);
 }
 await b.close(); srv.close();

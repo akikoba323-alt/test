@@ -115,7 +115,7 @@ export class Body {
     this.gv = this.first ? speed : damp(this.gv, speed, 9, dt); this.gt.set(this.gv, run);
     // inertia
     const ax = (this.vel.x - this.prevVel.x) / dt, az = (this.vel.z - this.prevVel.z) / dt;
-    this.prevVel.copy(this.vel); { const k = 1 - Math.exp(-dt * 14); this.acc.x += (clamp(ax, -8, 8) - this.acc.x) * k; this.acc.z += (clamp(az, -8, 8) - this.acc.z) * k; }
+    this.prevVel.copy(this.vel); const dYaw = wrap(this.yaw - this.prevYaw); { const k = 1 - Math.exp(-dt * 14); this.acc.x += (clamp(ax, -8, 8) - this.acc.x) * k; this.acc.z += (clamp(az, -8, 8) - this.acc.z) * k; }
     const af = clamp(ax * sy + az * cy, -14, 14), al = clamp(ax * cy - az * sy, -14, 14);
     this.yawRate = damp(this.yawRate, wrap(this.yaw - this.prevYaw) / dt, 14, dt); this.prevYaw = this.yaw;
     const turn = clamp(this.yawRate, -6, 6);
@@ -150,7 +150,7 @@ export class Body {
     const skip = this.jump || this.skip, ahead = Math.max(0, fk), some = Math.min(1, v00 * 2.2), strike = G.at('foot', 0) * ahead * some * (1 - S.drag * 0.8) + 14 * Math.max(0, -fk) * v01;
     for (const s of ['L', 'R']) {
       const f = this.feet[s], pf = (p + (s === 'R' ? 0.5 : 0)) % 1;
-      f.age += dt; const gx = f.g.x, gz = f.g.z, p0 = f.pitch, h0 = f.h;
+      f.age += dt; const gx = f.g.x, gz = f.g.z; if (!f.air && dYaw) this.swivel(f, dYaw); const p0 = f.pitch, h0 = f.h;
       const lame = S.drag && s === this.lame ? S.drag : 0;
       const other = this.feet[s === 'L' ? 'R' : 'L'], keep = () => { f.vx = (f.g.x - gx) / dt; f.vz = (f.g.z - gz) / dt; f.pv = (f.pitch - p0) / dt; f.hv = (f.h - h0) / dt; this.solveAnkle(f); };
       // a foot the body has left behind is picked up at once, whatever the beat says
@@ -294,7 +294,9 @@ export class Body {
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, true);
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
       setWorldQuat(B['foot' + s], q1);
-      f.toe = damp(f.toe || 0, f.air ? -clamp(f.pitch, 0, 60) * 0.2 : -clamp(f.pitch, 0, TOES), f.air ? 14 : 60, dt); qdeg(f.toe, 0, 0, B['toe' + s].quaternion);
+      f.toe = damp(f.toe || 0, f.air ? -clamp(f.pitch, 0, 60) * 0.2 : -clamp(f.pitch, 0, TOES), f.air ? 14 : 60, dt);
+      { const k = f.pitch * DEG, up = f.ankle.y - this.floor - (this.P.ankle - 0.018) * Math.cos(k) - this.P.foot * Math.sin(k); if (f.pitch > 0 && up < 0.077) f.toe = Math.max(-64, Math.min(f.toe, Math.asin(clamp(up / 0.0771, -1, 1)) / DEG - 13.5 - f.pitch)); }   // the tips of the toes stay above the floor
+      qdeg(f.toe, 0, 0, B['toe' + s].quaternion);
     }
     // ---- hands on things
     for (const s of ['L', 'R']) this.solveHand(s);
@@ -330,9 +332,14 @@ export class Body {
     const a = W ? W.a || (w > v ? 5 : 6.8) : 5, D = Math.abs(w - v), g = Math.sign(w - v), E = W?.e || 0, d1 = E ? Math.max(0, D - a / E) : D, t1 = Math.min(t, d1 / a), v1 = v + g * a * t1; let d = v * t1 + g * a * t1 * t1 * 0.5; if (t > t1) { const r = D - a * t1, q = t - t1; d += E ? w * q - g * r * (1 - Math.exp(-E * q)) / E : v1 * q; }   // a steady push, then easing into the wished speed
     d = Math.max(0, d - less); return out.set(ux * d, 0, uz * d);
   }
+  // a planted foot goes along with the turning body when hip and knee are turned as far as they go: it swivels on its ball
+  swivel(f, dy) {
+    const d = wrap(f.yaw - this.yaw - f.m * this.style.toeOut * DEG) / DEG, k = d * dy < 0 ? smooth(26, 46, Math.abs(d)) : 0; if (k <= 0) return;
+    const a = f.yaw, b = wrap(a + dy * k), fo = this.P.foot; f.g.x += (Math.sin(a) - Math.sin(b)) * fo; f.g.z += (Math.cos(a) - Math.cos(b)) * fo; f.yaw = b;
+  }
   // a hip that turns takes the leg in the air round with it, or the thighs would cross
   carry(f, k) {
-    const d = wrap(this.yaw - f.y0) * 0.8 * smooth(0, 0.35, k); f.y0 = this.yaw; if (Math.abs(d) < 1e-5) return;
+    const d = wrap(this.yaw - f.y0) * 0.8 * smooth(0, 0.35, k); f.y0 = this.yaw; if (Math.abs(d) < 1e-5) return; f.fromYaw = wrap(f.fromYaw + d);
     const c = Math.cos(d), n = Math.sin(d), x = f.from.x - this.pos.x, z = f.from.z - this.pos.z; f.from.x = this.pos.x + x * c + z * n; f.from.z = this.pos.z - x * n + z * c;
   }
   // the foot in the air on a whole step: how far along, how high and how steep it is follows what people do
