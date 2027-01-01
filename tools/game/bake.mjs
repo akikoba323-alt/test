@@ -15,7 +15,7 @@ import { SOLDIER } from '../../src/game/sculpt/soldier.js';
 import { ZOMBIE } from '../../src/game/sculpt/zombie.js';
 import { JONAH, MARCUS, JONAH0, MARCUS0, MAN, WOMAN, MAN1, MAN2, WOMAN1, FACES } from '../../src/game/sculpt/staff.js';
 
-const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/game/assets');
+const out = process.env.OUT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/game/assets');
 await MeshoptSimplifier.ready;
 // quadric reduction that protects folds, straps and material borders; keeps the dense normals
 // a face has to bend: an even net of points that must stay, finest round the lips and the eyes
@@ -59,12 +59,12 @@ function evenLids(m, n) {
 // Somebody else's head on the same triangles: every point of the head is carried to where it belongs on the other face
 // and laid on that surface. What is written is only how far each point moved, which packs to a tenth of a whole model
 function reface(m, defA, oA, defB, oB, rig, file) {
-  const A = faceOf(oA), B = faceOf(oB), a = marks(oA), b = marks(oB), pB = defB.sculpt(rig).filter((p) => !p.ghost), index = buildPrimIndex(pB, 0.08), D = (x, y, z) => evalIndexed(index, x, y, z), hard = []; for (const h of defB.hard(rig, pB)) for (let i = 0; i < h.pos.length / 3; i++) hard.push([h, i]);
+  const A = faceOf(oA), B = faceOf(oB), a = marks(oA), b = marks(oB), pB = defB.sculpt(rig).filter((p) => !p.ghost), index = buildPrimIndex(pB, 0.08), D = (x, y, z) => evalIndexed(index, x, y, z), hard = [], hB = defB.hard(rig, pB); defA.hard(rig, defA.sculpt(rig).filter((p) => !p.ghost)).forEach((g, k) => { const h = hB[k], ok = h && h.pos.length === g.pos.length && (h.bones || []).every((b) => b === 'head' || b === 'jaw'); for (let i = 0; i < g.pos.length / 3; i++) hard.push(ok ? [h, i] : null); });   // only what sits on the head: clothes stay as they are
   const sm = (p, q, x) => { const t = Math.max(0, Math.min(1, (x - p) / (q - p))); return t * t * (3 - 2 * t); }, n = m.nV, dP = new Int16Array(n * 3), dN = new Int8Array(n * 3), U = 2.4 / 32767; let moved = 0, worst = 0;
   const root = (f, c, d) => { let s0 = 0.2, s1 = 2.2, v0 = f(c[0] + d[0] * s0, c[1] + d[1] * s0, c[2] + d[2] * s0); for (let s = 0.3; s <= 2.2; s += 0.1) { const v = f(c[0] + d[0] * s, c[1] + d[1] * s, c[2] + d[2] * s); if (v0 < 0 && v >= 0) { s1 = s; break; } s0 = s; v0 = v; } for (let i = 0; i < 24; i++) { const k = (s0 + s1) / 2; if (f(c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k) < 0) s0 = k; else s1 = k; } return (s0 + s1) / 2; };
   for (let v = 0; v < n; v++) {
     const P = [m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]], N = [m.nrm[v * 3], m.nrm[v * 3 + 1], m.nrm[v * 3 + 2]], skin = m.mat[v * 8] + m.mat[v * 8 + 4] + m.mat[v * 8 + 7]; let Q, M; const h = m.from[v] && hard[m.from[v] - 1];
-    if (h) { if (P[1] < 1.50) continue; Q = [0, 1, 2].map((k) => h[0].pos[h[1] * 3 + k]); M = [0, 1, 2].map((k) => h[0].nrm[h[1] * 3 + k]); } else {
+    if (m.from[v]) { if (!h || P[1] < 1.50) continue; Q = [0, 1, 2].map((k) => h[0].pos[h[1] * 3 + k]); M = [0, 1, 2].map((k) => h[0].nrm[h[1] * 3 + k]); } else {
       if (skin < 0.5 || P[1] < 1.515 || Math.abs(P[0]) > 0.11) continue; const x = P[0], y = P[1] - 1.605, z = P[2], s = x < 0 ? -1 : 1, off = A(x, y, z), nearNeck = y < 0 && A.neck(x, y, z) < off; let q;
       const [eu, ev, ew] = a.toEar(Math.abs(x) * 1000, y * 1000, z * 1000); if (off > 0.0016 && eu > -7 && ev > -34 && ev < 36 && m.mat[v * 8] > 0.5) { const t = b.fromEar(eu, ev, ew + Math.max(0, eu + 3) * (b.out - a.out) * 0.29); q = [s * t[0] / 1000, t[1] / 1000, t[2] / 1000]; }
       else if (nearNeck) { const c = [0, y, -0.021], d = [x, 0, z + 0.021], sa = root(A.neck, c, d), sb = root(B.neck, c, d); q = [x * (sb + 1 - sa), y, c[2] + d[2] * (sb + 1 - sa)]; }
@@ -79,7 +79,7 @@ const TARGET = { soldier: 78000, zombie: 40000, jonah: 74000, marcus: 74000, jon
 const DEFS = { soldier: [SOLDIER, [0, 1]], zombie: [ZOMBIE, [0, 1]], jonah: [JONAH, [0]], marcus: [MARCUS, [0]], jonah0: [JONAH0, [0]], marcus0: [MARCUS0, [0]], man: [MAN, [0]], woman: [WOMAN, [0]] };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(DEFS);
 for (const n of names) {
-  let [def, lods] = DEFS[n]; const HEAD = process.env.HEAD; if (HEAD) { const d = def; def = { ...d, parts: (r, l) => d.parts(r, l).filter((p) => p.name === 'head') }; TARGET[n] -= 24000; }   // HEAD=1: only the head, for trying things out
+  let [def, lods] = DEFS[n]; const HEAD = process.env.HEAD; if (HEAD) { const d = def; def = { ...d, parts: (r, l) => d.parts(r, l).filter((p) => p.name === 'head') }; TARGET[n] -= 24000; } const PART = process.env.PART; if (PART) { const d = def; def = { ...d, parts: (r, l) => d.parts(r, l).filter((p) => PART.includes(p.name)) }; }   // HEAD=1: only the head, for trying things out
   const t = Date.now(), rig = makeRig(), say = (m, file, shade, more = []) => { const raw = packMesh(m, [shade, ...more]), z = zlib.gzipSync(raw, { level: 9 }); fs.writeFileSync(path.join(out, file + '.bin'), z); console.log(`${file}: ${m.nV} verts ${m.idx.length / 3} tris (shadow ${shade.length / 3}), ${(raw.length / 1024) | 0} KB -> ${(z.length / 1024) | 0} KB, ${((Date.now() - t) / 1000).toFixed(1)}s`); };
   const m = reduce(buildMesh(def, rig, 0), TARGET[n], 0.02, /0$|man$/.test(n) ? 1.1 : 0.4, ['LockBorder'], 0.35, !/soldier|zombie/.test(n)); occlusion(m); evenLids(m, n); say(m, n, coarse(m, /soldier|zombie/.test(n) ? 2400 : 4000), /soldier|zombie/.test(n) ? [] : [thin(m, 12000), scalp(m, 2600)]);
   for (const [k, base, first, other, to] of [['man1', 'man', 'holt', MAN1, 'man1'], ['man2', 'man', 'holt', MAN2, 'man2'], ['woman1', 'woman', 'irena', WOMAN1, 'woman1']]) if (base === n) reface(m, def, FACES[first], other, FACES[to], rig, k);

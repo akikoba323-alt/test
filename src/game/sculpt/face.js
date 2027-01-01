@@ -112,6 +112,8 @@ export function makeFace(o0) {
 const curveS = curve([[-112, 15], [-90, 23], [-60, 38], [-30, 56], [0, 78], [30, 102], [50, 112]]);
 
 const LINE = [[0.20, 0.158], [0.062, 0.157], [0.052, 0.150], [0.043, 0.136], [0.035, 0.120], [0.025, 0.111], [0.012, 0.103], [0.004, 0.090], [0.000, 0.070], [-0.009, 0.066], [-0.012, 0.086], [-0.016, 0.108], [-0.026, 0.113], [-0.038, 0.104], [-0.043, 0.082], [-0.047, 0.060], [-0.056, 0.040], [-0.085, 0.029], [-0.20, 0.026]];
+// how far inside the hair a point of the head lies, below nothing outside it
+export function hairEdge(o, x, Y, Zz) { const X = abs(x), f0 = o.hairline ?? 0.158, rec = o.recede ?? 0; let q = 9, yl = 0; for (let i = 0; i + 1 < LINE.length; i++) { const [z0, y0] = LINE[i], [z1, y1] = LINE[i + 1], f = Zz > 0.03 ? f0 - 0.158 + 0.0030 * g1(X, 0.016) + rec * 0.016 * g1(X - 0.040, 0.016) * sm(0.03, 0.05, Zz) : 0, ax = Zz - z0, ay = Y - y0 - f, bx = z1 - z0, by = y1 - y0, t = max(0, min(1, (ax * bx + ay * by) / (bx * bx + by * by))); q = min(q, hypot(ax - bx * t, ay - by * t)); if (Zz <= z0 && Zz > z1) yl = y0 + f + (y1 - y0) * (z0 - Zz) / (z0 - z1); } return Y < yl ? -q : q; }
 const MEMO = new Map(); export const faceOf = (o) => { if (!MEMO.has(o)) MEMO.set(o, makeFace(o)); return MEMO.get(o); };
 
 // An ear: one thin sheet of gristle that stands off the head, folded at its rim. u: back from the ear canal, v: up, both mm.
@@ -135,10 +137,10 @@ export function marks(o) {
   return { nb: (N.wide ?? 1), ty: N.up ?? 0, pr: (N.out ?? 0) + q.mid * 0.6, root: N.root ?? 0, out: e.out ?? 1, toEar: (x, y, z) => { const a = -z + cz, b = y - cy; return [(a * ct - b * st) / k, (b * ct + a * st) / k, (x - cx) / k]; }, fromEar: (u, v, w) => { const a = (u * ct + v * st) * k, b = (v * ct - u * st) * k; return [w * k + cx, b + cy, cz - a]; } };
 }
 
-// Head, neck, ears, eyes, mouth, hair. P: material slots. o.neckK: how softly the neck meets what is under it
+// Head, neck, ears, eyes, mouth, hair. The skin under the jaw runs over into the neck in a soft bend. P: material slots. o.neckK: how softly the neck meets what is under it
 export function liveHead(p, rig, P, o) {
   const { J } = rig, H = J.head, F = (x, y, z) => off(H, x, y, z), sk = P.SKIN, hb = ['head'], face = faceOf(o.face || o), q0 = face.o, a = q0.age, fem = q0.fem, S = (k, bones = hb, mat = sk) => ({ k, mat, bones }), add = (q) => p.push(q);
-  add(custom([H.x - 0.088, H.y - 0.128, H.z - 0.110, H.x + 0.088, H.y + 0.100, H.z + 0.056], (x, y, z) => face.neck(x - H.x, y - H.y, z - H.z), { k: o.neckK ?? 0.03, mat: sk, bones: ['neck', 'head', 'chest'] }));
+  add(custom([H.x - 0.088, H.y - 0.128, H.z - 0.110, H.x + 0.088, H.y + 0.100, H.z + 0.056], (x, y, z) => { const X = x - H.x, Y = y - H.y, Zz = z - H.z, n = face.neck(X, Y, Zz); if (n > 0.03 || Y > 0.085) return n; const h = face(X, Y, Zz), K = 0.0035 + 0.0095 * sm(0.055, -0.004, Y), e = max(0, K - abs(n - h)) / K; return min(n, h) - e * e * K * 0.25 + (h < n ? 0.0012 * (1 - e) + max(0, n - h - K) : 0); }, { k: o.neckK ?? 0.03, mat: sk, bones: ['neck', 'head', 'chest'] }));
   add(custom([H.x - 0.10, H.y - 0.055, H.z - 0.125, H.x + 0.10, H.y + 0.225, H.z + 0.115], (x, y, z) => face(x - H.x, y - H.y, z - H.z), S(0.013)));
   // ---- nose: a ridge with sloping sides, then the tip, the wings and what is between the nostrils
   const N = q0.nose, nb = (N.wide ?? 1) * (1 - fem * 0.13), br = (N.bridge ?? 1) * (1 - fem * 0.14), tw = (N.tip ?? 1) * (1 - fem * 0.14), ty = 52.5 + (N.up ?? 0) + fem * 1.2, pr = 106.0 + (N.out ?? 0) - fem * 2.4 + q0.mid * 0.6, hump = N.hump ?? 0, dev = N.bent ?? 0, root = 83.2 + (N.root ?? 0) - fem * 1.6;
@@ -158,9 +160,9 @@ export function liveHead(p, rig, P, o) {
   // ---- mouth: sculpted just open, teeth behind it. The jaw joint closes it again
   const lw = (q0.mouthW ?? 1) * 0.0242 * (1 - fem * 0.10); add(custom([H.x - 0.028, H.y + 0.002, H.z + 0.020, H.x + 0.028, H.y + 0.036, H.z + 0.110], (x, y, z) => { const X = (x - H.x) / lw, k = 1 - X * X, s = -face(x - H.x, y - H.y, z - H.z) + 0.0006, hh = GAP * max(0, k) ** 0.6 + max(0, min(0.0112, (s - 0.0062) * 7)) * sqrt(max(0, k)); return max(abs(y - H.y - LIP) - hh, (abs(x - H.x) - lw) * 0.8, H.z + 0.030 - z); }, { op: 'sub', k: 0.0012 }));
   // ---- hair grows out of the surface: nothing at the hairline, full depth a finger's breadth behind it
-  const T = o.hair, f0 = o.hairline ?? 0.158, rec = o.recede ?? 0; add(custom([H.x - 0.115, H.y + 0.01, H.z - 0.155, H.x + 0.115, H.y + 0.245, H.z + 0.115], (x, y, z) => {
+  const T = o.hair; add(custom([H.x - 0.115, H.y + 0.01, H.z - 0.155, H.x + 0.115, H.y + 0.245, H.z + 0.115], (x, y, z) => {
     const X = abs(x - H.x), Y = y - H.y, Zz = z - H.z, d = face(x - H.x, Y, Zz); if (d > 0.05) return d - 0.02;
-    let q = 9, yl = 0; for (let i = 0; i + 1 < LINE.length; i++) { const [z0, y0] = LINE[i], [z1, y1] = LINE[i + 1], f = Zz > 0.03 ? f0 - 0.158 + 0.0030 * g1(X, 0.016) + rec * 0.016 * g1(X - 0.040, 0.016) * sm(0.03, 0.05, Zz) : 0, ax = Zz - z0, ay = Y - y0 - f, bx = z1 - z0, by = y1 - y0, t = max(0, min(1, (ax * bx + ay * by) / (bx * bx + by * by))); q = min(q, hypot(ax - bx * t, ay - by * t)); if (Zz <= z0 && Zz > z1) yl = y0 + f + (y1 - y0) * (z0 - Zz) / (z0 - z1); } if (Y < yl) q = -q; q += noise3(x * 75, y * 75, z * 75) * 0.0028; const crown = sm(0.10, 0.17, Y);
+    const q = hairEdge(o, x - H.x, Y, Zz) + noise3(x * 75, y * 75, z * 75) * 0.0028; const crown = sm(0.10, 0.17, Y);
     const th = T * (0.30 + 0.70 * crown) * (1 + fem * (0.35 * sm(0.0, -0.06, Zz) + 0.25 * g1(Zz - 0.035, 0.03) * crown)) * sm(-0.001, 0.014 + crown * 0.010, q) + 0.0008 * sm(0, 0.004, q) - 0.0040 * (1 - sm(-0.005, 0.001, q)), ph = atan2(x - H.x, Y - 0.095), lock = fem ? noise3(ph * 9, Zz * 5, 9) * 0.0016 + noise3(ph * 30, Zz * 8, 3) * 0.0012 : noise3(ph * 12, Zz * 26, Y * 20 + 9) * 0.0013 + noise3(ph * 34, Zz * 50, Y * 30) * 0.0008; return max(d - th - max(0, th) / max(T, 0.004) * lock, min(Zz - 0.020, 0.102 - Y));   // never inside the mouth or behind the eyes
   }, { k: 0.0006, mat: P.HAIR, bones: hb }));
   if (fem) { // gathered behind; a strand or two that got away

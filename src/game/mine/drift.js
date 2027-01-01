@@ -7,6 +7,7 @@ import { SignSet } from '../world/signs.js';
 import { sheet, SALT, SALTF } from './salt.js';
 import { OLIVE, GALV, lump } from './kit.js';
 import { carrier, turret, bags, heavyGun } from '../world/arms.js';
+import { banks, cable, litter, tracks } from './foot.js';
 import { noise3 } from '../../core/rng.js';
 import { BAR } from '../actor/moves.js';
 import { cx, yawAt, LEN, W, H, CAGE } from './line.js';
@@ -37,6 +38,10 @@ export function buildLevel(noise) {
   for (let i = 0; i * 6 < LEN; i++) { const z0 = i * 6, zc = z0 + 3, see = [cx(zc), 1.6, zc];
     sheet(g, (u, v) => { const a = -0.05 + u * (Math.PI + 0.1), z = z0 + v * 6, c = cx(z); return rough(c + W * sp(Math.cos(a), 0.30), H * sp(Math.sin(a), 0.34), z, Math.min(1, 0.35 + Math.abs(Math.sin(a)) * 2)); }, 76, 30, { ...SALT, w: 0.3 }, zc, see, (x, y, z) => hole(x, y, z) || (z < 2.8 && y > 2.85));
     sheet(g, (u, v) => { const z = z0 + v * 6, x = (u * 2 - 1) * (W + 0.25), rut = -Math.exp(-(((Math.abs(x) - 1.05) / 0.24) ** 2)) * 0.035; return [cx(z) + x, rut + n3(x * 1.5, 2, z * 1.5, 3) * 0.018 + Math.max(0, Math.abs(x) - 2.35) * 0.35 * (0.6 + n3(x, 3, z * 2, 2)), z]; }, 30, 22, SALTF, zc, see); }
+  { // the foot of the walls, and who has walked here
+    const ground = (x, z) => -Math.exp(-(((Math.abs(x) - 1.05) / 0.24) ** 2)) * 0.035 + n3(x * 1.5, 2, z * 1.5, 3) * 0.018 + Math.max(0, Math.abs(x) - 2.35) * 0.35 * (0.6 + n3(x, 3, z * 2, 2)), gap = (z, s) => CELLS.reduce((k, r) => r.s === s ? k * Math.min(1, Math.max(0, (Math.abs(z - r.z) - 1.9) / 0.7)) : k, 1), o = { z0: 3.2, z1: LEN - 8, cx, hw: () => W - 0.10, ground, gap };
+    banks(g, { ...o, high: 0.13 }); cable(g, { ...o, off: (z) => -W + 0.50 + 0.10 * Math.sin(z * 0.31), r: 0.014, seed: 1 }); cable(g, { ...o, z1: 30, off: (z) => W - 0.62 + 0.14 * Math.sin(z * 0.43 + 1), r: 0.009, seed: 4, m: M.yellow }); litter(g, { ...o, n: 90, seed: 5 });
+    const wet = { ...SALTF, c: SALTF.c.map((v) => v * 0.52), r: 0.6 }; tracks(g, { ...o, z1: 62, off: (z) => 0.25 + 0.35 * Math.sin(z * 0.21), yaw: yawAt, m: wet, seed: 2 }); tracks(g, { ...o, z0: 52, z1: 3.4, off: (z) => -0.35 + 0.30 * Math.sin(z * 0.17 + 2), yaw: yawAt, m: wet, seed: 31 }); }
   const on = (G, z, off, y = 0, turn = 0) => G.at(cx(z) + off, y, z, yawAt(z) + turn), block = (z, off, hx, hz, h, turn = 0) => solid.push([cx(z) + off, z, hx, hz, yawAt(z) + turn, h]);
   // ---- sealed rooms
   const mesh = openMaterial(noise, 'mesh');
