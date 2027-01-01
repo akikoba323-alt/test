@@ -76,7 +76,7 @@ export class Body {
   newFoot(m) { return { m, g: new THREE.Vector3(), yaw: 0, from: new THREE.Vector3(), fromYaw: 0, to: new THREE.Vector3(), air: false, u: 0, dur: 0.4, pitch: 0, fromPitch: 0, solo: false, planted: true, h: 0, ankle: new THREE.Vector3(), age: 1, fresh: true, po: 0, pa: 9, T: 0.4, t: 0, late: false, free: false, lack: 0, al: 0, a0: 0, st: 0, peel: 0 }; }
 
   place(x, y, z, yaw) {
-    this.pos.set(x, y, z); this.floor = y; this.yaw = this.prevYaw = yaw; this.vel.set(0, 0, 0); this.prevVel.set(0, 0, 0);
+    this.pos.set(x, y, z); this.at?.copy(this.pos); this.floor = y; this.yaw = this.prevYaw = yaw; this.vel.set(0, 0, 0); this.prevVel.set(0, 0, 0);
     for (const s of ['L', 'R']) { const f = this.feet[s]; this.neutral(f, f.g); f.yaw = yaw + f.m * this.style.toeOut * DEG; f.air = f.solo = f.late = f.free = false; f.fresh = true; f.pitch = f.h = f.vx = f.vz = f.pv = f.hv = f.al = f.a0 = f.lack = f.peel = f.st = 0; f.age = 1; this.solveAnkle(f); }
     this.cs = 0; this.fk = 1; this.moving = 0; this.amp = 0; this.ampS.x = this.ampS.v = 0; this.acc.set(0, 0, 0); if (this.wish) this.wish.x = this.wish.z = 0; this.first = true;
   }
@@ -102,6 +102,8 @@ export class Body {
     if (dt <= 0) return;
     const S = this.style, B = this.b;
     this.nerves?.step(dt); this.settle(dt); this.t += dt; this.steps.length = 0;
+    // put somewhere else between two pictures (the story does that behind a cut): the feet come along, they do not stay metres behind
+    { const P = this.at ||= this.pos.clone(), x = this.pos.x - P.x, z = this.pos.z - P.z; P.copy(this.pos); if (Math.hypot(x - this.vel.x * dt, z - this.vel.z * dt) > 0.35) for (const s of ['L', 'R']) { const f = this.feet[s]; for (const q of [f.g, f.from, f.to]) { q.x += x; q.z += z; } } }
     const t = this.t, sd = this.seed * 13.7;
     { const w = 9.5, n = Math.max(1, Math.ceil(dt * 30)), h = dt / n; for (let i = 0; i < n; i++) { this.crouchV = (this.crouchV || 0) + (w * w * (this.crouchT - this.crouch) - 2 * w * (this.crouchV || 0)) * h; this.crouch += this.crouchV * h; } }   // going down and up starts and ends softly
     const speed = Math.hypot(this.vel.x, this.vel.z);
