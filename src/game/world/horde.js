@@ -2,6 +2,7 @@
 // characters use and baked into a bone-matrix texture; the vertex shader blends two clips per
 // instance. Individuals hear noise: they turn to it and raise their arms.
 import * as THREE from 'three';
+import { scanU, SCAN_GLSL } from '../render/scan.js';
 import { Body } from '../actor/body.js';
 import { BONE_NAMES } from '../sculpt/rig.js';
 import { LAMP_GLSL, lampU } from '../render/lamps.js';
@@ -30,13 +31,13 @@ export function bakeClips(clips) {
 
 function material(tex, table, frag, o) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...lampU, tB: { value: tex }, uTab: { value: table.map((t) => new THREE.Color(...t.c)) }, uT: lampU.uTime, uPack: { value: o.pack ?? 0 }, uVar: { value: o.vary ?? 0 }, uArmy: { value: o.army ?? 0 } },
+    uniforms: { ...lampU, ...scanU, tB: { value: tex }, uTab: { value: table.map((t) => new THREE.Color(...t.c)) }, uT: lampU.uTime, uPack: { value: o.pack ?? 0 }, uVar: { value: o.vary ?? 0 }, uArmy: { value: o.army ?? 0 } },
     vertexShader: `
 ${frag ? '' : '#define SPOTS 5'}
 attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO;
 attribute vec4 iA; attribute vec4 iB; attribute vec4 iC;   // xyz yaw | clip, phase, scale, seed | clip2, blend, pitch, -
 uniform highp sampler2D tB; uniform vec3 uTab[8]; uniform float uPack, uVar;
-varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK; uniform float uArmy;
+varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK; varying vec3 vBN; uniform float uArmy;
 ${frag ? 'uniform float uTime;' : LAMP_GLSL}
 ${CAMO}
 void bone(int row, float bi, float w, inout vec4 a, inout vec4 b, inout vec4 c) { int x = int(bi) * 3; a += texelFetch(tB, ivec2(x, row), 0) * w; b += texelFetch(tB, ivec2(x + 1, row), 0) * w; c += texelFetch(tB, ivec2(x + 2, row), 0) * w; }
@@ -65,7 +66,7 @@ void main() {
     col = mix(col, vec3(0.045, 0.034, 0.022), clamp(0.25 + s2 * 0.45 + aEx.y * 0.35 + smoothstep(0.9, 0.1, position.y) * 0.4, 0.0, 0.88));
     col = mix(col, vec3(0.050, 0.007, 0.005), clamp(aEx.z * 1.5 * step(0.2, s3), 0.0, 1.0) * 0.85);
   }
-  col *= mix(1.0, 0.65, aEx.y); vB = vec4(position, h11(iB.w) * 9.0); vK = vec2(w[1] + w[4] * 0.8 + w[5] * 0.8, w[0] + w[5] * 0.7 + w[6] + w[2] * 0.4) * uArmy;
+  col *= mix(1.0, 0.65, aEx.y); vB = vec4(position, h11(iB.w) * 9.0); vBN = normal; vK = vec2(w[1] + w[4] * 0.8 + w[5] * 0.8, w[0] + w[5] * 0.7 + w[6] + w[2] * 0.4) * uArmy;
   ${frag ? '' : 'if (uArmy > 0.5) col = mix(col, camo(col, position, vB.w), clamp(vK.x, 0.0, 1.0));'}
   vA = clamp(aAO, 0.0, 1.0) * mix(1.0, smoothstep(-0.35, 1.72, ly) * 0.93 + 0.07, uPack * (1.0 - 0.75 * k * 0.0));
   vC = col; vR = 0.75;
@@ -75,13 +76,14 @@ void main() {
     fragmentShader: `
 #define SPOTS 5
 #define KEYROT
-varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK;
-${frag ? LAMP_GLSL + CAMO : ''}
+varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK; varying vec3 vBN;
+${frag ? LAMP_GLSL + CAMO + 'precision highp sampler2DArray;\n' + SCAN_GLSL : ''}
 void main() { ${frag ? `vec3 n = normalize(vN), d, s, c = vC; float px = length(fwidth(vB.xyz)), cl = clamp(vK.x, 0.0, 1.0), hd = clamp(vK.y, 0.0, 1.0), near = 1.0 - smoothstep(0.002, 0.012, px);
   if (cl > 0.02) c = mix(c, camo(c, vB.xyz, vB.w), cl);
   float h = (vn3(vB.xyz * vec3(26.0, 17.0, 26.0) + vB.w) * 0.010 + vn3(vB.xyz * 95.0) * 0.0022) * (1.0 - hd * 0.85) * near; vec3 px1 = dFdx(vP), py1 = dFdy(vP), r1 = cross(py1, n), r2 = cross(n, px1); float det = dot(px1, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
+  float soft = 1.0 - hd; { vec3 bn = normalize(vBN), bx = dFdx(vB.xyz), by = dFdy(vB.xyz); Scan W = scan(6, vB.xyz, bn, 0.13, bx, by), F = scan(2, vB.xyz + vB.w, bn, 0.62, bx, by); vec3 td = W.dn * 0.55 * near + F.dn * 0.55; td -= bn * dot(td, bn); vec3 up3 = abs(bn.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), t1 = normalize(cross(up3, bn)), t2 = cross(bn, t1), q1 = normalize(cross(vec3(0.0, 1.0, 0.0) + n * 1e-3, n)), q2 = cross(n, q1); n = normalize(n + (q1 * dot(td, t1) + q2 * dot(td, t2)) * soft); c *= mix(1.0, mix(1.0, lumi(W.c), near) * (0.62 + 0.38 * lumi(F.c)), soft); }
   vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55), wear = smoothstep(0.90, 1.02, vA) * hd; c = mix(c, c * 2.2 + 0.012, wear * 0.5); c *= 0.86 + 0.28 * vn3(vB.xyz * 7.0 + vB.w); c = mix(c, vec3(0.30, 0.285, 0.26), smoothstep(0.34, 0.0, vB.y) * (0.15 + 0.6 * vn3(vB.xyz * 19.0)) * step(0.01, vK.x + vK.y) * 0.45);
-  hallLight(vP, n, V, mix(0.72, 0.32, hd), d, s); gl_FragColor = vec4(c * d * ao + s * ao * mix(0.5, 1.9, hd), 1.0);` : 'gl_FragColor = vec4(vC, 1.0);'} }`,
+  hallLight(vP, n, V, mix(0.86, 0.50, hd), d, s); gl_FragColor = vec4(c * d * ao + s * ao * mix(0.18, 0.75, hd), 1.0);` : 'gl_FragColor = vec4(vC, 1.0);'} }`,
   });
 }
 
