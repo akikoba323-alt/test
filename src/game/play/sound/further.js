@@ -94,13 +94,13 @@ export class Further {
   }
 
   // what he had in his pockets: whoever takes it out is told here what it is
-  what(p) { for (const [n, o] of Object.entries(this.own || {})) if (o?.position && Math.hypot(o.position.x - p.x, o.position.z - p.z) < 0.02) return n; return null; }
+  what(p) { for (const [n, o] of Object.entries(this.g.stage.air.pk || {})) if (o?.position && Math.hypot(o.position.x - p.x, o.position.z - p.z) < 0.02) return n; return null; }
   // ---- his sleeve. What is wound round it comes off turn by turn: uCut.y says how much of it is left
   sleeve(dt) {
-    const { S, g } = this, u = g.uCut, y = u.y, from = this.b0 ?? y; this.b0 = y; const A = g.stage.air; if (A.pocket && !A.pocket.told) { const f = A.pocket; (A.pocket = (...a) => this.own = f(...a)).told = true; }
+    const { S, g } = this, u = g.uCut, y = u.y, from = this.b0 ?? y; this.b0 = y;
     // and round it again
-    if (y > from && y - from < 0.1 && u.x > 1.5) { this.up = (this.up ?? 0) + y - from; if (this.up > 0.01 && !(S.c.currentTime < this.wound)) { this.wound = S.c.currentTime + 2; const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), q = P(p.x, p.y, p.z); S.put('tape', -31, q, { wet: -4, vary: 1 }); S.put('cloth', -42, q, { delay: 0.9, wet: -6, rate: 1.2 }); } return; } this.up = 0;
-    if (!(y < from && from - y < 0.2 && u.x > 1.5)) { this.un = 0; return; } this.un += from - y; if (this.un < 0.02) return; if (!this.peeled || S.c.currentTime > this.peeled) { const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), e = S.peel(P(p.x, p.y, p.z), 0.8 + 0.5 * (1 - y)); this.peeled = S.c.currentTime + (e ? e.s.buffer.duration * 0.72 : 0.6) + U(0.10, 0.34); if (Math.random() < 0.5) S.put('cloth', -40, P(p.x, p.y, p.z), { delay: U(0.3, 0.6), wet: -6, rate: 1.2 }); }
+    if (y > from && y - from < 0.1) { this.up = (this.up ?? 0) + y - from; if (this.up > 0.01 && !(S.c.currentTime < this.wound)) { this.wound = S.c.currentTime + 2; const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), q = P(p.x, p.y, p.z); S.put('tape', -31, q, { wet: -4, vary: 1 }); S.put('cloth', -42, q, { delay: 0.9, wet: -6, rate: 1.2 }); } return; } this.up = 0;
+    if (!(y < from && from - y < 0.2)) { this.un = 0; return; } this.un += from - y; if (this.un < 0.02) return; if (!this.peeled || S.c.currentTime > this.peeled) { const p = g.mate.b.boneWorld('ftwR', this.v2 ||= g.mate.b.pos.clone()), e = S.peel(P(p.x, p.y, p.z), 0.8 + 0.5 * (1 - y)); this.peeled = S.c.currentTime + (e ? e.s.buffer.duration * 0.72 : 0.6) + U(0.10, 0.34); if (Math.random() < 0.5) S.put('cloth', -40, P(p.x, p.y, p.z), { delay: U(0.3, 0.6), wet: -6, rate: 1.2 }); }
   }
   // paper on a couch, when somebody sits down on it or cannot sit still
   couch(dt) { const { S, T, g } = this, s = g.mate.sat; if (!s || s.x === undefined || !s.k) { this.seat = 0; return; } const p = P(s.x, 0.66, s.z); if (!this.seat && s.k > 0.55) { this.seat = 1; S.paper(1.9, p); S.put('cloth', -32, p, { wet: -4, rate: 0.9 }); S.put('chain', -44, P(s.x, 0.3, s.z), { delay: 0.12, rate: 0.6 }); S.put('crinkle', -40, p, { delay: 0.55, wet: -5, rate: 0.9 }); } else if (this.seat && due(T, 'fidget', dt, () => U(5, 13))) S.paper(0.5, p); }
