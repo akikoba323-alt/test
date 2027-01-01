@@ -109,8 +109,8 @@ export class Body {
     this.yawRate = damp(this.yawRate, wrap(this.yaw - this.prevYaw) / dt, 14, dt); this.prevYaw = this.yaw;
     const turn = clamp(this.yawRate, -6, 6);
     // what somebody is about to do shows in the body before the speed does: he leans into it and his hips go down
-    const wi = this.wish, will = this.will = damp(this.will || 0, wi ? clamp((wi.x - this.vel.x) * sy + (wi.z - this.vel.z) * cy, -3.4, 3.4) : 0, 14, dt), eager = will * (0.9 + 0.75 * Math.abs(will)) * (S.jerk ? 0.4 : 1);
-    const leanF = this.leanF.step(af * 1.2 + eager + run * 9 * fk + v01 * 2.2 * fk, dt), leanS = this.leanS.step(-al * 1.1 - turn * speed * 0.9, dt);
+    const wi = this.wish, will = this.will = damp(this.will || 0, wi ? clamp((wi.x - this.vel.x) * sy + (wi.z - this.vel.z) * cy, -3.4, 3.4) : 0, 14, dt), eager = will * Math.max(1.2, 2.5 * Math.abs(will) - 1.8) * (S.jerk ? 0.4 : 1);
+    const leanF = this.leanF.step(af * 1.2 + eager + run * 12 * fk + v01 * 2.2 * fk, dt), leanS = this.leanS.step(-al * 1.1 - turn * speed * 0.9, dt);
     this.chestX.step(-af * 0.55, dt); this.chestZ.step(al * 0.45, dt); this.headX.step(-af * 0.5, dt); this.headZ.step(al * 0.4, dt);
     this.twist.step(-turn * 4.2, dt); const ahd = (this.headTurn ||= new Spring(2.4, 1)).step(clamp(this.turnTo || 0, -1.1, 1.1) * 26, dt);   // the head turns first, the chest with the body, the hips after them
     const dip = this.dip.step(-sat(Math.abs(af) / 14) * 0.035 - Math.min(0.06, will * will * 0.0055), dt);
@@ -144,7 +144,7 @@ export class Body {
       if (f.free) {
         f.t += dt; const k = sat(f.t / f.T), ah = (1 - k) * f.T + (go ? duty * T * 0.42 : 0), w = S.gap; f.u = k; this.coast(ah, 0, v2);
         v3.set(this.pos.x + v2.x + cy * w * f.m, this.floor, this.pos.z + v2.z - sy * w * f.m); if (k < 0.12) f.to.copy(v3); else f.to.lerp(v3, 1 - Math.exp(-dt * 11)); this.fly(f, k, wrap(this.yaw + f.m * S.toeOut * DEG), strike * 0.4, 0.045 + run * 0.05);
-        if (k >= 1) { this.land(s, f, Math.max(0.6, speed)); if (go) { this.phase = s === 'R' ? 0.5 : 0; this.jump = true; } } keep(); continue;
+        if (k >= 1) { this.land(s, f, Math.max(0.6, speed)); if (go && !(other.air && !other.free && pf < duty - 0.12)) { this.phase = s === 'R' ? 0.5 : 0; this.jump = true; } } keep(); continue;
       }
       if (go) {
         const broken = f.air && f.solo; f.solo = false;
@@ -153,15 +153,16 @@ export class Body {
           if ((!f.air || broken || f.late) && (1 - u) * (1 - duty) * T < 0.17) { this.liftoff(f); f.late = false; f.free = true; f.t = 0; f.T = 0.21; f.g.y = this.floor; keep(); continue; }   // too late in the beat for a whole step: a quick one of its own
           if (!f.air || broken || f.late) { this.liftoff(f); f.late = false; f.u0 = u; f.T = Math.max(0.12, (1 - u) * (1 - duty) * T); }
           const k = f.u0 < 0.98 ? sat((u - f.u0) / (1 - f.u0)) : 1; f.u = k;
-          { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * v01 - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.719 - hl * hl)) + back; if (d1 > lim) v2.multiplyScalar(lim / d1); }   // where the body will be, speeding up or slowing down as it is
+          { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * v01 - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.361 + 0.361 * Math.cos((6 + 9 * run) * DEG) - hl * hl)) + back - 0.005 - 0.015 * run; if (d1 > lim) v2.multiplyScalar(lim / d1); }   // where the body will be, speeding up or slowing down as it is
           const w = mixf(S.gap * 0.62, S.gap * 0.4, run) + this.crouch * 0.05 + (f.rw || 0); if (f.rl) v2.multiplyScalar(1 + f.rl);
           v3.set(this.pos.x + v2.x + cy * w * f.m, this.floor, this.pos.z + v2.z - sy * w * f.m); if (k < 0.12) f.to.copy(v3); else f.to.lerp(v3, 1 - Math.exp(-dt * 11));
           this.swing(f, k, pf, wrap(this.yaw + f.m * (S.toeOut + lame * 16) * DEG), strike, S.lift * (1 - lame * 0.75), f.big = k < 0.02 ? some * Math.max(0.2, ahead) : damp(f.big ?? 1, some * Math.max(0.2, ahead), 4, dt), dt);
         } else {
-          if (f.air && f.h > 0.006) { // the step is over before the foot is down: bring it down, do not drop it
+          if (f.air && f.h > 0.014 + run * 0.01) { // the step is over before the foot is down: bring it down, do not drop it
             if (!f.late) { this.liftoff(f); f.late = true; f.T = 0.13; f.t = 0; } f.t += dt; const k = sat(f.t / f.T); f.u = k; this.fly(f, k, wrap(this.yaw + f.m * S.toeOut * DEG), 0, 0, f.fromPitch * 0.4); if (k < 1) { keep(); continue; }
           }
-          if (f.air) this.land(s, f, speed);
+          if (f.air) { this.land(s, f, speed); f.sx = clamp(f.vx, -2, 2); f.sz = clamp(f.vz, -2, 2); }
+          if (f.age < 0.05 && (f.sx || f.sz)) { const e = Math.exp(-f.age / 0.015) * dt; f.g.x += f.sx * e; f.g.z += f.sz * e; } else f.sx = f.sz = 0;   // the heel does not stop dead: the last of its speed goes within a few hundredths of a second
           const st = Math.min(1, pf / duty); f.st = st;
           // down on the heel, flat at once, and up again on the ball
           const sole = (x) => { const q = G.at('foot', x); return (x < 0.10 ? strike * (1 - x / 0.10) ** 2 : 0) + q * smooth(1.5, 7, q) * smooth(0.10, 0.22, x) * some * Math.max(0.15, fk) * (1 - S.drag * 0.45) * (1 - lame * 0.5); }, want = sole(pf);
@@ -209,23 +210,23 @@ export class Body {
       const f = this.feet[s], pf = (p + (s === 'R' ? 0.5 : 0)) % 1; if (f.air) continue; const wl = go || f.st ? smooth(-0.03, 0.07, pf) * (1 - smooth(duty - 0.17, duty - 0.05, pf)) : 1;
       num += wl * topOf(f, legAt(mixf(3, Math.max(2, G.at('knee', pf)), A * v01))); den += wl;
     }
-    const mid = this.P.hipY + this.rideLow(speed, run), line = mixf(top0, mid + pvU * this.rideK(speed, run) * S.bounce, A * v01), off = den > 0.3 ? clamp(num / den - line, -0.03, 0.015) * idle : 0; this.hErr = this.first ? off : damp(this.hErr || 0, off, mixf(8, mixf(4, 2, run), A), dt);
+    const mid = this.P.hipY + this.rideLow(speed, run) - 0.014 * (1 - Math.abs(fk)), line = mixf(top0, mid + pvU * this.rideK(speed, run) * S.bounce, A * v01), off = den > 0.3 ? clamp(num / den - line, -0.03, 0.015) * idle : 0; this.hErr = this.first ? off : damp(this.hErr || 0, off, mixf(8, mixf(4, 2, run), A), dt);
     const base = line + this.hErr + low + H.y * A; let hy = base;
     // a leg that stands on something decides how high the pelvis can be; one in the air only as it comes down; one that trails goes up on its toes instead
-    const reach = R0 * 0.997, K = 0.010;
+    const reach = R0 * 0.997, K = 0.010, way = this.way ||= { x: sy, z: cy }; if (speed > 0.25) { way.x = this.vel.x / speed; way.z = this.vel.z / speed; }   // the way he goes, or went last
     for (const s of ['L', 'R']) {
-      const f = this.feet[s], trail = speed > 0.2 ? smooth(0.06, 0.22, -((f.g.x - f.jx) * this.vel.x + (f.g.z - f.jz) * this.vel.z) / speed) : 0, tip = f.trail = f.air ? 0 : trail * sat(fk + 0.25);
+      const f = this.feet[s], trail = smooth(0.06, 0.22, -((f.g.x - f.jx) * way.x + (f.g.z - f.jz) * way.z)), tip = f.trail = f.air ? 0 : trail * sat(fk + 0.25);
       let top = topOf(f, reach); if (tip > 0) { const q = f.pitch; f.pitch = Math.max(q, 68 * tip); this.solveAnkle(f); top = Math.max(top, topOf(f, reach)); f.pitch = q; this.solveAnkle(f); }
-      f.al = f.air ? Math.max(0.3 * (1 - smooth(0.55, 1, f.u)), (f.a0 || 0) * (1 - smooth(0, 0.9, f.u))) : f.st ? 0.13 * smooth(0.72, 1, f.st) * trail : 0; top += f.al; const d = hy - top;
+      f.al = f.air ? Math.max(0.3 * (1 - smooth(0.72, 1, f.u)), (f.a0 || 0) * (1 - smooth(0, 0.9, f.u))) : f.st ? 0.13 * smooth(0.72, 1, f.st) * trail : 0; top += f.al; const d = hy - top;
       f.lack = f.air ? 0 : base - top; hy = d > K ? top : d < -K ? hy : hy - (d + K) * (d + K) / (4 * K);
     }
     hy = Math.max(hy, base - 0.13) - base; if (this.first) { this.hipS.x = hy; this.hipS.v = 0; }
-    this.hipS.f = hy > this.hipS.x ? 5 : 9; this.hipY = base + this.hipS.step(hy, dt); this.first = false; B.hips.position.set(0, this.hipY, 0);
+    this.hipS.f = hy > this.hipS.x ? 5 : 7; this.hipY = base + this.hipS.step(hy, dt); this.first = false; B.hips.position.set(0, this.hipY, 0);
     // the heel comes up as the knee gives: as far as it takes for the knee to be bent the way it is at that moment of a step
-    if (go) for (const s of ['L', 'R']) {
+    for (const s of ['L', 'R']) {
       const f = this.feet[s]; if (f.air || f.free) continue; const pf = (p + (s === 'R' ? 0.5 : 0)) % 1, q = f.pitch, hj = this.hipY + f.o.y + this.floor, D = () => { this.solveAnkle(f); return Math.hypot(f.ankle.x - f.jx, f.ankle.y - hj, f.ankle.z - f.jz); };
-      const w = f.hw = clamp(smooth(0.45, 0.9, f.st) * ahead * some * A * f.trail * (1 - S.drag * 0.5), 0, (f.hw || 0) + dt * 7), d0 = D(), M = legAt(3 + 8 * run), m = 0.006; let L1 = mixf(d0, legAt(Math.max(3, G.at('knee', pf) + H['knee' + s])), w); { const e = L1 - M; if (e > -m) L1 = M - (e > m ? 0 : (m - e) * (m - e) / (4 * m)); }
-      if (Math.abs(L1 - d0) > 1e-4 && f.trail > 0) { let a = L1 < d0 ? q : Math.max(0, q - 25), b = L1 < d0 ? Math.max(q, 80 * f.trail) : q; for (let i = 0; i < 12; i++) { f.pitch = (a + b) * 0.5; if (D() > L1) a = f.pitch; else b = f.pitch; } f.pitch = (a + b) * 0.5; this.solveAnkle(f); }
+      const w = f.hw = clamp((go ? 1 : 0) * smooth(0.45, 0.9, f.st) * ahead * some * A * f.trail * (1 - S.drag * 0.5), 0, (f.hw || 0) + dt * 7), d0 = D(), M = legAt(3 + 8 * run), m = 0.006; let L1 = mixf(d0, legAt(Math.max(3, G.at('knee', pf) + H['knee' + s])) + Math.min(0, low), w); { const e = L1 - M; if (e > -m) L1 = M - (e > m ? 0 : (m - e) * (m - e) / (4 * m)); }
+      if (Math.abs(L1 - d0) > 1e-4 && f.trail > 0) { let a = L1 < d0 ? q : q * 0.6, b = L1 < d0 ? Math.max(q, 80 * f.trail) : q; for (let i = 0; i < 12; i++) { f.pitch = (a + b) * 0.5; if (D() > L1) a = f.pitch; else b = f.pitch; } f.pitch = (a + b) * 0.5; this.solveAnkle(f); }
       f.pv = (f.pitch - (f.lastP ?? f.pitch)) / dt;
     }
     for (const s of ['L', 'R']) this.feet[s].lastP = this.feet[s].pitch;
@@ -261,10 +262,10 @@ export class Body {
 
     // ---- legs
     for (const s of ['L', 'R']) {
-      const f = this.feet[s]; if (!f.air) f.ease = 0.008;
+      const f = this.feet[s]; if (!f.air && f.age >= 0.08) f.ease = 0.008;
       const ky = mixf(this.yaw, f.yaw, 0.55) + f.m * (0.05 + cr * 0.28);
       v2.set(Math.sin(ky), 0.12, Math.cos(ky));
-      if (f.air) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = legAt(0.5 + 8 * run), e = f.ease = damp(f.ease || 0.008, 0.008 + 0.034 * (1 - smooth(0.7, 1, f.u)) * smooth(0, 0.3, f.u), 20, dt); if (l > M - e) f.ankle.copy(v1).addScaledVector(v3, (M - e * Math.exp(-(l - M + e) / e)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
+      if (f.air || f.age < 0.08) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = legAt(0.5 + 8 * run * (f.air ? 1 : 1 - f.age / 0.08)), e = f.ease = damp(f.ease || 0.008, 0.008 + 0.034 * (1 - smooth(0.7, 1, f.u)) * smooth(0, 0.3 - 0.2 * run, f.u), 20 + 20 * run, dt); if (l > M - e) f.ankle.copy(v1).addScaledVector(v3, (M - e * Math.exp(-(l - M + e) / e)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, true);
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
       setWorldQuat(B['foot' + s], q1);
