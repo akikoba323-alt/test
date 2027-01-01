@@ -56,7 +56,8 @@ export class Ghoul {
   drop(x, z, yaw, hold = 0.9) { const B = this.b; this.rag = null; B.group.visible = true; B.place(x, 2.1, z, yaw); this.y = 2.1; this.v = -0.6; this.st = 'fall'; this.t = 0; this.hold = hold; B.crouch = B.crouchT = 1.15; B.first = true; }
   set(st) { this.st = st; this.t = 0; }
   shove(dir, v = 3.4) { this.set('reel'); this.b.vel.copy(dir).multiplyScalar(v); this.b.chestX.v -= 60; this.b.headX.v += 90; }
-  kill(dir, force = 6) { if (this.st === 'dead') return; const r = this.rag = new Ragdoll(this.b, null, 1 / 60, () => 0), k = (n, f) => r.kick(n, a.copy(dir).multiplyScalar(force * f)); k('headTop', 1); k('neck', 0.6); k('chest', 0.5); k('uarmR', 0.4); k('hips', 0.3); this.set('dead'); }
+  // force: metres a second at the head. A round stops in him, it does not throw him: he goes on the way he was going
+  kill(dir, force = 0.25) { if (this.st === 'dead') return; const r = this.rag = new Ragdoll(this.b, null, 1 / 60, () => 0), k = (n, f) => r.kick(n, a.copy(dir).multiplyScalar(force * f)); k('headTop', 1); k('neck', 0.6); k('chest', 0.5); k('uarmR', 0.4); k('hips', 0.3); this.set('dead'); }
   update(dt, T, others = []) {
     const B = this.b, A = B.add; this.t += dt; const t = this.t; if (this.st === 'off') return; if (this.st === 'dead') { if (t < 7) this.rag.step(dt); return; }
     for (const k in A) A[k] = [0, 0, 0]; for (const s of ['L', 'R']) B.hand[s].w = damp(B.hand[s].w, 0, 9, dt); d.set(T.pos.x - B.pos.x, 0, T.pos.z - B.pos.z); const dist = this.dist = d.length() || 1, yaw = Math.atan2(d.x, d.z); B.look.w = 1; B.look.yaw = 0;
@@ -110,11 +111,11 @@ export class Attack {
   reset() { this.duct.reset(); for (const z of this.z) z.hide(); this.burst = 0; const gun = this.g.stage.lv.gun; this.gunT = yawAt(26.6) + Math.PI; gun.rotation.y = this.gunT; this.men = {}; }
   get near() { let q = null; for (const z of this.z) if (z.alive && (!q || z.dist < q.dist)) q = z; return q; }
   // one round from a man's shoulder at something; blood where it lands
-  shoot(from, z, force = 6) { const g = this.g, t = z.b.boneWorld('head', V()); this.shots.fire(from, t); g.sfx?.gun(from); d.copy(t).sub(from).normalize(); g.fx.blood(t, d, 70, 1); z.kill(d, force); g.cam.shake(0.5); }
+  shoot(from, z, force = 0.25) { const g = this.g, t = z.b.boneWorld('head', V()); this.shots.fire(from, t); g.sfx?.gun(from); d.copy(t).sub(from).normalize(); g.fx.blood(t, d, 70, 1); z.kill(d, force); g.cam.shake(0.5); }
   fire(sec) { this.burst = sec; }
   update(dt, hero, busy) {
     const g = this.g; this.duct.update(dt); if (this.gone) { this.shots.update(dt, g.camera, g.h); return; } for (const z of this.z) { z.back = !!busy; if (!(busy && busy === z)) z.update(dt, hero, this.z); } this.shots.update(dt, g.camera, g.h);
     const gun = g.stage.lv.gun; gun.rotation.y += wrap(this.gunT - gun.rotation.y) * (1 - Math.exp(-dt * 2.6));
-    if (this.burst > 0) { this.burst -= dt; this.acc += dt * 9.5; while (this.acc > 1) { this.acc -= 1; const y = gun.rotation.y, p = V(gun.position.x + Math.sin(y) * 1.6, 1.13, gun.position.z + Math.cos(y) * 1.6), tg = this.z.filter((z) => z.alive), q = tg[(R() * tg.length) | 0]; let t; if (q && R() < 0.5) { t = q.b.boneWorld(R() < 0.5 ? 'chest' : 'neck', V()); t.x += (R() - 0.5) * 0.3; t.y += (R() - 0.5) * 0.4; q.hp = (q.hp ?? 3) - 1; d.copy(t).sub(p).normalize(); g.fx.blood(t, d, 46, 1.2); if (q.hp <= 0) q.kill(d, 9); } else { const L = 3.2 + R() * 3; t = V(p.x + Math.sin(y + (R() - 0.5) * 0.22) * L, 0.9 + R() * 1.0, p.z + Math.cos(y) * L); g.fx.sparks(t, 7); } this.shots.fire(p, t, 0.018, 0.62, [24, 11, 3]); g.sfx?.heavy(p); g.cam.shake(0.16); } }
+    if (this.burst > 0) { this.burst -= dt; this.acc += dt * 9.5; while (this.acc > 1) { this.acc -= 1; const y = gun.rotation.y, p = V(gun.position.x + Math.sin(y) * 1.6, 1.13, gun.position.z + Math.cos(y) * 1.6), tg = this.z.filter((z) => z.alive), q = tg[(R() * tg.length) | 0]; let t; if (q && R() < 0.5) { t = q.b.boneWorld(R() < 0.5 ? 'chest' : 'neck', V()); t.x += (R() - 0.5) * 0.3; t.y += (R() - 0.5) * 0.4; q.hp = (q.hp ?? 3) - 1; d.copy(t).sub(p).normalize(); g.fx.blood(t, d, 46, 1.2); if (q.hp <= 0) q.kill(d, 0.5); } else { const L = 3.2 + R() * 3; t = V(p.x + Math.sin(y + (R() - 0.5) * 0.22) * L, 0.9 + R() * 1.0, p.z + Math.cos(y) * L); g.fx.sparks(t, 7); } this.shots.fire(p, t, 0.018, 0.62, [24, 11, 3]); g.sfx?.heavy(p); g.cam.shake(0.16); } }
   }
 }

@@ -30,9 +30,10 @@ export class Ragdoll {
       for (let it = 0; it < 9; it++) {
         for (const [i, j, d, s] of this.rods) { const p = this.p[i], r = this.p[j]; a.copy(r).sub(p); const l = a.length() || 1e-5, k = (l - d) / l * s / (this.w[i] + this.w[j]); p.addScaledVector(a, k * this.w[i]); r.addScaledVector(a, -k * this.w[j]); }
         for (const [i, j, d] of this.min) { const p = this.p[i], r = this.p[j]; a.copy(r).sub(p); const l = a.length() || 1e-5; if (l < d) { const k = (l - d) / l * 0.5; p.addScaledVector(a, k); r.addScaledVector(a, -k); } }
-        // knees stay in front of the hip-ankle line, elbows behind the shoulder-wrist line
+        // knees stay in front of the hip-ankle line, elbows behind the shoulder-wrist line. What the joint is given, its two
+        // neighbours give back: a rule that only pushed the joint would throw the whole body about
         x.copy(this.p[I.thighL]).sub(this.p[I.thighR]).normalize(); y.copy(this.p[I.neck]).sub(this.p[I.hips]).normalize(); z.crossVectors(x, y);
-        for (const s of ['L', 'R']) { const k = this.p[I['shin' + s]]; b.copy(this.p[I['thigh' + s]]).add(this.p[I['foot' + s]]).multiplyScalar(0.5); let d = a.copy(k).sub(b).dot(z); if (d < 0.015) k.addScaledVector(z, (0.015 - d) * 0.5); const e = this.p[I['farm' + s]]; b.copy(this.p[I['uarm' + s]]).add(this.p[I['hand' + s]]).multiplyScalar(0.5); d = a.copy(e).sub(b).dot(z); if (d > -0.01) e.addScaledVector(z, -(d + 0.01) * 0.4); }
+        for (const s of ['L', 'R']) { const k = this.p[I['shin' + s]]; b.copy(this.p[I['thigh' + s]]).add(this.p[I['foot' + s]]).multiplyScalar(0.5); let d = a.copy(k).sub(b).dot(z); if (d < 0.015) { const u = (0.015 - d) * 0.25; k.addScaledVector(z, u); this.p[I['thigh' + s]].addScaledVector(z, -u * 0.35); this.p[I['foot' + s]].addScaledVector(z, -u * 0.5); } const e = this.p[I['farm' + s]]; b.copy(this.p[I['uarm' + s]]).add(this.p[I['hand' + s]]).multiplyScalar(0.5); d = a.copy(e).sub(b).dot(z); if (d > -0.01) { const u = (d + 0.01) * 0.2; e.addScaledVector(z, -u); this.p[I['uarm' + s]].addScaledVector(z, u * 0.35); this.p[I['hand' + s]].addScaledVector(z, u * 0.5); } }
         for (let i = 0; i < this.p.length; i++) {
           const p = this.p[i], f = this.floorAt(p.x, p.y, p.z) + this.r[i];
           if (p.y < f) { p.y = f; const o = this.o[i]; o.x += (p.x - o.x) * 0.22; o.z += (p.z - o.z) * 0.22; if (o.y < p.y) o.y = p.y - (p.y - o.y) * 0.1; }

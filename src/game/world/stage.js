@@ -6,7 +6,7 @@ import { openMaterial } from './mats.js';
 import { yawAt, UP, CAGE } from '../mine/line.js';
 import { KeyLights } from '../render/keylights.js';
 import { Horde, bakeClips } from './horde.js';
-import { CAGE_CLIPS, TROOP_CLIPS, rifleForHorde, withRifle } from '../actor/moves.js';
+import { CAGE_CLIPS, TROOP_CLIPS, GO, rifleForHorde, withRifle } from '../actor/moves.js';
 import { loadGeometry } from '../assets.js';
 import { hangSuits } from './suits.js';
 import { makeRig, BONE_INDEX } from '../sculpt/rig.js';
@@ -29,7 +29,7 @@ export class Stage {
   // the lamp nearest z stutters; power 0..1 dims the whole level
   lamps(dt) { const t = this.t, K = this.keys.lamps; K.forEach((k, i) => { let on = this.power; if (i % 7 === 3) on *= fr(Math.sin(Math.floor(t * 13) * 12.9 + i) * 43758) < 0.06 ? 0.25 : 1; if (this.flick > 0) on *= fr(Math.sin(Math.floor(t * 21) * 7.7 + i * 3) * 9631) < this.flick ? 0.04 : 1; const z = k.l.p[2]; for (const [a, b, v, y0] of this.off) if (z > a && z < b && k.l.p[1] > (y0 ?? 0)) on *= v; if (this.alarm > 0.01 && k.l.range === 8.5) { k.c0 ||= [...k.l.c]; const red = i % 2, pu = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.6 - z * 0.2)); k.l.c = k.c0.map((v, j) => v + ((red ? [7.5 * pu, 0.5 * pu, 0.3 * pu][j] : v * 0.45) - v) * this.alarm); } else if (k.c0) { k.l.c = k.c0; k.c0 = null; } if (k.l.p[1] < 0.6 && this.boost) on *= this.boost; k.on = on; }); lampU.uFloodI.value = this.power * (1 - this.flick * 0.45); }
   // send a man somewhere: he goes at v metres a second, then settles into clip c facing yaw
-  walk(i, x, z, v, c, yaw) { (this.going ||= {})[i] = { x, z, v, c, yaw }; this.man(i, { clip: v > 2 ? 7 : 2 }); }
+  walk(i, x, z, v, c, yaw) { (this.going ||= {})[i] = { x, z, v, c, yaw }; this.man(i, { clip: v > 2 ? GO.run : GO.walk }); }
   reset() { const T = this.troops; this.going = {}; T.to = {}; this.ps.forEach(([[x, , z, yaw, c], s], i) => { const q = i * 4; T.A[q] = x; T.A[q + 2] = z; T.A[q + 3] = T.yawT[i] = T.home[i] = yaw; T.B[q] = c; T.C[q + 1] = 0; s[0] = x; s[1] = z; }); for (const d of Object.values(this.up.doors)) { d.t = d.k = 0; } this.off.length = 0; this.boost = 0; this.alarm = 0; this.flick = 0; this.power = 1; this.quiet = 0; }
   // put a man somewhere doing something
   man(i, o) { const T = this.troops, q = i * 4; if (o.x !== undefined) T.A[q] = o.x; if (o.z !== undefined) T.A[q + 2] = o.z; if (o.x !== undefined || o.z !== undefined) { const s = this.ps[i][1]; s[0] = T.A[q]; s[1] = T.A[q + 2]; } if (o.yaw !== undefined) T.A[q + 3] = T.yawT[i] = T.home[i] = o.yaw; if (o.clip !== undefined) { T.C[q] = o.clip; T.C[q + 1] = 0; T.to ||= {}; T.to[i] = o.clip; } }
