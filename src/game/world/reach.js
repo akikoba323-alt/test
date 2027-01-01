@@ -42,8 +42,8 @@ class Arm {
     this.F = [0, 1, 2, 3, 4].map(() => ({ c: new Spring(4.2, 0.62, 0.3), tw: 0, next: 1 + 3 * R() })); this.soft = 0; this.first = true;
   }
   n(f, k) { return noise2(this.t * f + this.seed, k); }
-  // man: null, or what is known of the one who stands there this frame (see guard() below)
-  step(dt, slit, on, want, man, others) {
+  // man: what is known of the one who stands there (Guard, below), body: whether he is there now
+  step(dt, slit, on, want, man, body, others) {
     this.t += dt; const L = this.life, { x, z } = slit, p = this.past, near = want ? smooth(3.4, 1.25, Math.hypot(want.x - x, want.z - z)) : 0, hot = on * (0.25 + 0.75 * near) * L, open = slit.open ?? 1;
     this.near += ((man && p ? man.near : 0) - this.near) * (1 - Math.exp(-dt * 3)); const held = this.held = man && p?.by === 1 ? man.held : 0;
     // throwing itself forward: out in a quarter of a second, straining there, and back slowly
@@ -62,7 +62,7 @@ class Arm {
     if (this.near > 0.01) { const Q = man.gate(p, d), l = n.copy(Q).sub(G).length(), on1 = reach - l; n.multiplyScalar(Math.max(0, Math.min(reach, l)) / l).add(G); this.past1 = on1; if (on1 > 0) n.addScaledVector(man.to, on1); n.y += 0.010 * this.n(0.4, 17); n.addScaledVector(man.side, (p.over || p.by) * (0.012 + 0.012 * this.n(0.3, 18)) * (1 - held)); aim.lerp(n, this.near); }
     for (let k = 0; k < 3; k++) this.P[k].step(aim.getComponent(k), dt); const T = c.set(this.P[0].x, this.P[1].x, this.P[2].x); if (this.first) { for (let k = 0; k < 3; k++) { this.P[k].x = aim.getComponent(k); this.P[k].v = 0; } T.copy(aim); }
     // he is in the way: they give, and go by on the side that is nearer to the one they want
-    let soft = 0; if (man) for (let pass = 0; pass < 2; pass++) man.limbs.forEach(([A0, A1, rr], j) => { for (const [k, lim] of [[0.085, 0.052], [0.165, 0.030], [-0.02, 0.036], [-0.13, 0.044]]) {
+    let soft = 0; if (body) for (let pass = 0; pass < 2; pass++) man.limbs.forEach(([A0, A1, rr], j) => { for (const [k, lim] of [[0.085, 0.052], [0.165, 0.030], [-0.02, 0.036], [-0.13, 0.044]]) {
       if (k < -0.1 && !(this.near > 0.3)) continue; const mine = held > 0 && j === man.hand; u.copy(T).sub(G); const l = u.length() || 1; u.divideScalar(l); d.copy(T).addScaledVector(k > 0 && this.near > 0.3 ? this.H : k < -0.1 ? this.Fd : u, k); const t = clamp(n.copy(d).sub(A0).dot(w.copy(A1).sub(A0)) / Math.max(1e-6, w.lengthSq()), 0, 1); n.copy(d).sub(w.multiplyScalar(t).add(A0)); const e = n.length(), gap = e - (mine ? 0.012 : rr) - (mine ? 0.022 : lim); if (!mine) soft = Math.max(soft, smooth(0.10, 0.015, gap)); if (gap > (mine ? 0 : 0.012)) continue;
       n.divideScalar(e || 1); const back = n.dot(u); n.addScaledVector(u, -back); if (this.near > 0.3) { w.copy(p.over ? UP : man.side).multiplyScalar(p.over ? 1 : p.by).addScaledVector(u, -u.dot(p.over ? UP : man.side) * (p.by || 1)); n.lerp(w, j > 2 ? this.near : 0.5 * this.near); } if (n.lengthSq() < 0.02) n.set(0, 1, -0.35).addScaledVector(u, -u.y); n.normalize(); const s = Math.min(0.10, 0.012 - gap); T.addScaledVector(n, s * 0.8).addScaledVector(u, -s * (this.near > 0.3 ? 0.1 : 0.45));
     } });
@@ -112,6 +112,8 @@ class Guard {
     if (want) { u.set(want.x - this.mid.x, 0, want.z - this.mid.z).normalize(); u.x = Math.min(u.x, -0.6); u.normalize(); this.to.lerp(u, 1 - Math.exp(-dt * 4)).normalize(); }
     const h = this.limbs[this.hand][1], k = this.back > 0 ? smooth(0.16, 0.07, Math.min(h.distanceTo(touch), u.setFromMatrixPosition(body.b.handL.matrixWorld).distanceTo(touch))) * this.near : 0; this.held += (k - this.held) * (1 - Math.exp(-dt * 6)); return this;
   }
+  // he is gone: what is known of him serves the arms that are still on their way back from where he was
+  leave(dt) { this.dt = dt; this.near = 0; this.held *= Math.exp(-dt * 6); return this.limbs ? this : null; }
   // the place beside him where an arm finds room
   gate(p, o) { o = this.way(p, o); o.x = Math.min(o.x, this.door - (p.off || 0.28)); return o; }
   way(p, o) {
@@ -136,8 +138,8 @@ export class Reachers {
   reset() { this.on = this.k = 0; this.want = this.ignore = null; this.slit.set?.(0); this.update(0); }
   update(dt) {
     this.k += clamp(this.on - this.k, -0.9 * dt, 0.7 * dt); const see = this.k > 0.01, K = this.keys; if (see !== this.group.visible) { this.group.visible = see; if (K) { const mine = new Set(this.meshes); K.actors = K.actors.filter((o) => !mine.has(o)); if (see) K.actors.push(...mine); } for (const q of this.arms) q.first = true; } if (!see) { this.slit.set?.(0); return; } if (dt <= 0) return;
-    const b0 = this.ignore && this.ignore.group.visible !== false ? this.ignore : null, man = b0 ? this.man.read(b0, this.slit, this.want, this.touch, dt) : null; let push = 0; for (const q of this.arms) push += q.push * q.m; this.slit.set?.(smooth(0.02, 0.75, this.k), clamp(this.shake.step(push * 0.5, dt), -1.5, 1.5));
-    for (const q of this.arms) q.step(dt, this.slit, this.k, this.want, man, this.arms);
+    const b0 = this.ignore && this.ignore.group.visible !== false ? this.ignore : null, man = b0 ? this.man.read(b0, this.slit, this.want, this.touch, dt) : this.man.leave(dt); let push = 0; for (const q of this.arms) push += q.push * q.m; this.slit.set?.(smooth(0.02, 0.75, this.k), clamp(this.shake.step(push * 0.5, dt), -1.5, 1.5));
+    for (const q of this.arms) q.step(dt, this.slit, this.k, this.want, man, !!b0, this.arms);
     // the back of the dead hand beside him, on the side where he is; a palm's half thickness away from it
     const q0 = this.arms.find((o) => o.past?.by === 1); d.copy(q0.W).addScaledVector(q0.H, 0.125); if (man) d.addScaledVector(man.side, -0.044); this.touch.lerp(d, 1 - Math.exp(-dt * 8));
   }
