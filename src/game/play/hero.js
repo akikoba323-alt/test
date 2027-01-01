@@ -63,7 +63,7 @@ export class Hero {
   get pos() { return this.b.pos; }
   // clothes: every outfit is a mesh on the same bones
   outfit(list) { this.fits = list; this.wear(0); }
-  wear(i) { this.fit = i; this.fits.forEach((q, k) => { q.visible = k === i; }); this.b.mesh = this.fits[i]; this.b.shut = i ? 0 : 2.35; }
+  wear(i) { this.fit = i; this.fits.forEach((q, k) => { q.visible = k === i; }); this.b.mesh = this.fits[i]; this.b.shut = i ? 0 : 2.35; this.b.mask = i > 0; }
   update(dt, inp, cam, others, o = {}) {
     const b = this.b; let mag = Math.min(1, Math.hypot(inp.x, inp.y));
     if (inp.crouch && !this.locked) { this.crouch = !this.crouch; this.held = this.crouch && inp.run; }   // going down at a run: the run key has to be let go before it stands him up again
