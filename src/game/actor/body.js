@@ -153,7 +153,7 @@ export class Body {
 
     // ---- gait phase
     // the legs keep the beat they are about to need: quick at a start, and still quick while coming to a stop
-    const soon = this.wish ? Math.min(Math.max(speed, Math.hypot(this.wish.x, this.wish.z)), speed + 1.3) : speed, cs = this.cs = Math.max(soon, speed, damp(this.cs ?? 0, speed, 2.2, dt)), L = this.strideLen(speed), T = clamp(this.strideLen(cs) / Math.max(cs, 0.05), 0.5, 2.1);
+    const soon = this.wish ? Math.min(Math.max(speed, Math.hypot(this.wish.x, this.wish.z)), speed + 1.3) : speed, cs = this.cs = Math.max(soon, speed, damp(this.cs ?? 0, speed, 2.2, dt)), L = this.strideLen(speed), brisk = this.brisk = damp(this.brisk || 0, smooth(0.5, 1.7, Math.abs(this.turnTo || 0)) * (1 - smooth(1.0, 2.0, speed)) * (1 - smooth(3.2, 5, Math.abs(this.yawRate))), 9, dt), T = clamp(this.strideLen(cs) / Math.max(cs, 0.05) * (1 - 0.4 * brisk), 0.5, 2.1);   // turning round takes more and quicker steps
     const duty = mixf(0.612 - 0.034 * Math.min(speed, 2) + 0.015 * (this.load || 0), 0.405 - 0.03 * clamp(speed, 2, 4.5), run), G = this.gt;   // how much of a stride a foot stands
     // hold: knocked, he stands on the old feet for a moment before the first step comes
     this.hold = Math.max(0, (this.hold || 0) - dt); const go = speed > 0.12 && !(this.hold > 0);
@@ -374,7 +374,7 @@ export class Body {
   }
   // a planted foot goes along with the turning body when hip and knee are turned as far as they go: it swivels on its ball
   swivel(f, dy) {
-    const d = wrap(f.yaw - this.yaw - f.m * this.style.toeOut * DEG) / DEG, k = d * dy < 0 ? smooth(26, 46, Math.abs(d)) : 0; if (k <= 0) return;
+    const d = wrap(f.yaw - this.yaw - f.m * this.style.toeOut * DEG) / DEG, k = d * dy < 0 ? (d * f.m < 0 ? smooth(10, 32, Math.abs(d)) : smooth(26, 46, Math.abs(d))) : 0; if (k <= 0) return;   // toes in it goes less far than toes out
     const a = f.yaw, b = wrap(a + dy * k), fo = this.P.foot; f.g.x += (Math.sin(a) - Math.sin(b)) * fo; f.g.z += (Math.cos(a) - Math.cos(b)) * fo; f.yaw = b;
   }
   // a hip that turns takes the leg in the air round with it, or the thighs would cross
@@ -470,7 +470,7 @@ export class Body {
     const B = this.b, w = this.handE[s].w, S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld), el = v1.setFromMatrixPosition(B['farm' + s].matrixWorld), wr = v2.setFromMatrixPosition(B['hand' + s].matrixWorld), ti = v3.set(0, -0.13, 0).applyMatrix4(B['hand' + s].matrixWorld); let e = -9;
     for (const [a, b, k, m] of [[el, wr, 0, 0.026], [el, wr, 0.4, 0.022], [el, wr, 0.8, 0.020], [wr, ti, 0.4, 0.016], [wr, ti, 1, 0.012]]) {
       sv.copy(a).lerp(b, k); const far = Math.max(0.2, S0.distanceTo(sv)); e = Math.max(e, (this.inside(sv) + m) / far);
-      if (b === ti || k > 0.7) for (const q of ['L', 'R']) { sw.copy(sv).applyMatrix4(mb.copy(B['thigh' + q].matrixWorld).invert()); if (sw.y > 0.02 || sw.y < -0.42) continue; e = Math.max(e, (0.072 + 0.022 * (1 + sw.y / 0.43) + m - Math.hypot(sw.x, sw.z)) / far); }
+      if (b === ti || k > 0.7) for (const q of SIDES) { const t = B['thigh' + q].matrixWorld.elements, x = sv.x - t[12], y = sv.y - t[13], z = sv.z - t[14], Y = t[4] * x + t[5] * y + t[6] * z; if (Y > 0.02 || Y < -0.42) continue; const X = t[0] * x + t[1] * y + t[2] * z, Z = t[8] * x + t[9] * y + t[10] * z; e = Math.max(e, (0.072 + 0.022 * (1 + Y / 0.43) + m - Math.sqrt(X * X + Z * Z)) / far); }
     }
     const c = this.clear; e = clamp(e / DEG, -4, 14) * (1 - w); c[s] = clamp(c[s] + e * (1 - Math.exp(-dt * (e > 0 ? 36 : 1))), 0, 28) * (1 - w * (1 - Math.exp(-dt * 8)));
   }
@@ -546,7 +546,7 @@ function turnTo(a, b0, k, m) { const b = tq.copy(b0); m.la ||= a.clone(); m.lb |
 const TRUNK = ['hips', 'sp1', 'sp2', 'chest', 'neck', 'head'], eu = new THREE.Euler(), soft = (a, m) => { const b = Math.abs(a) / m; return b < 0.8 ? a : Math.sign(a) * m * (0.8 + 0.2 * Math.tanh((b - 0.8) / 0.2)); };   // near its limit a joint gives less and less
 const tq = new THREE.Quaternion(), mb = new THREE.Matrix4(), LATE = { hips: 0, sp1: 0.03, sp2: 0.06, chest: 0.09, neck: 0.12, head: 0.15, clav: 0, uarm: 0, farm: 0.05, hand: 0.11 };   // seconds each part starts after the hips
 const TORSO = [['hips', [0, -0.005, 0], [0.150, 0.100, 0.105]], ['sp1', [0, 0.03, 0.012], [0.135, 0.120, 0.100]], ['sp2', [0, 0.05, 0.008], [0.142, 0.120, 0.104]], ['chest', [0, 0.035, 0], [0.152, 0.170, 0.113]]];
-const BULK = [...TORSO, ['head', [0, 0.085, 0.015], [0.072, 0.108, 0.092]]], DOWN = new THREE.Vector3(0, -1, 0);
+const SIDES = ['L', 'R'], BULK = [...TORSO, ['head', [0, 0.085, 0.015], [0.072, 0.108, 0.092]]], DOWN = new THREE.Vector3(0, -1, 0);
 const q3 = new THREE.Quaternion(), q4 = new THREE.Quaternion(), hp = new THREE.Vector3(), ha = new THREE.Vector3(), hb = new THREE.Vector3(), hc = new THREE.Vector3(), hv = new THREE.Vector3(), he = new THREE.Vector3(), hx1 = new THREE.Vector3(), hx2 = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hq = new THREE.Quaternion(), hf = new THREE.Quaternion(), hr = new THREE.Quaternion();
 // as it is up to a tenth before the end of what a joint does, and then softly against it
 const lim = (x, lo, hi) => { const c = (lo + hi) / 2, r = (hi - lo) / 2, a = Math.abs(x - c) / r; return a < 0.88 ? x : c + Math.sign(x - c) * r * (0.88 + 0.12 * Math.tanh((a - 0.88) / 0.12)); };
