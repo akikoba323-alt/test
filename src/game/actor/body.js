@@ -200,7 +200,7 @@ export class Body {
     qdeg(0, 0, 0, B.root.quaternion).setFromAxisAngle(UP, this.yaw);
     const add = (n) => this.addE[n] || Z3;
     const rot = (n, x, y, z) => { const a = add(n); qdeg(x + a[0], y + a[1], z + a[2], B[n].quaternion); };
-    const pyaw = (-5.2 * c1 * v01 * fk * A) * (1 + run * 0.7), list = listW * 3.6 * v01 * A * (1 - run * 0.3) - wt * 3.4;
+    const pyaw = (-5.2 * c1 * v01 * fk * A) * (1 + run * 0.7), list = listW * 3.6 * v01 * A * (1 - run * 0.3) + wt * 3.4;
     const cr = this.crouch, hun = S.hunch + jerk * 6;
     B.hips.position.set(0, this.hipY, 0);
     rot('hips', 2.5 * A + leanF * 0.42 + cr * 17 + hun * 0.2, pyaw + wt * 3.0, list + leanS * 0.35 + noise2(t * 0.2 + sd, 7) * 0.8 * idle);
