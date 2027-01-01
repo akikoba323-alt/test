@@ -52,7 +52,7 @@ export class Body {
   settle(dt) {
     const J = this.style.jerk ? 2.4 : 1, E = this.ez ||= { add: {}, hip: new Glide(3, 0.9, 7.5), mass: new Mass(26, 7, 0.11), L: null, R: null }; if (!E.L) for (const s of ['L', 'R']) E[s] = { p: new Glide(3, 2.6 * J, 11 * J), pole: new Glide(3, 7 * J, 10 * J), w: new Glide(1, 5 * J, 11 * J), g: new Glide(2, 6, 12), q: new Turn(7 * J, 9 * J), qw: 0 };
     if (this.first) { this.rw?.set(0, 0, 0); for (const n in E.add) E.add[n].reset(); E.hip.reset(); E.mass.reset(); for (const s of ['L', 'R']) { const h = E[s]; h.p.reset(); h.pole.reset(); h.w.reset(); h.g.reset(); h.q.reset(); h.qw = this.hand[s].q ? 1 : 0; } }
-    const B = this.addE ||= {}; for (const n in this.add) B[n] = (E.add[n] ||= new Glide(3, 300 * J, 10.5 * J)).step(this.add[n] || Z3, dt);
+    const B = this.addE ||= {}; for (const n in this.add) { let G = E.add[n]; if (!G) { G = E.add[n] = new Glide(3, 300 * J, 10.5 * J); if (!this.first) G.step(Z3, dt); } B[n] = G.step(this.add[n] || Z3, dt); }
     const ho = this.hipOff; this.hipE = E.hip.step([ho.x, ho.y, ho.z], dt); const c = Math.cos(this.yaw), n = Math.sin(this.yaw), mo = this.off = E.mass.step(this.pos.x, this.pos.z, dt), ox = this.pos.x + mo[0], oz = this.pos.z + mo[1]; qy.setFromAxisAngle(UP, this.yaw); qi.copy(qy).invert();
     for (const s of ['L', 'R']) {
       const h = this.hand[s], e = E[s], H = (this.handE ||= {})[s] ||= { p: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion(), w: 0, qw: 0, grip: 0, pinch: 0 }, m = s === 'L' ? 1 : -1; H.w = sat(e.w.step([h.w], dt)[0]); const g = e.g.step([h.grip, h.pinch || 0], dt); H.grip = g[0]; H.pinch = g[1];
@@ -171,7 +171,7 @@ export class Body {
     const idle = 1 - A;
     const jerk = S.jerk ? noise2(t * 1.7 + sd, 3.1) * S.jerk : 0, jerk2 = S.jerk ? noise2(t * 2.6 + sd, 9.7) * S.jerk : 0;
     // everything that follows the phase of the step. When the step starts over somewhere else, what it was is let go of smoothly
-    const wave = this.wave(p, run, duty), W = this.w; if (this.jump) { for (let i = 0; i < wave.length; i++) W.o[i] = W.v[i] - wave[i]; W.t = 0; this.jump = false; } W.t += dt; { const e = (1 + 11 * W.t) * Math.exp(-11 * W.t); for (let i = 0; i < wave.length; i++) W.v[i] = wave[i] + W.o[i] * e; }
+    const wave = this.wave(this.phase, run, duty), W = this.w; if (this.jump) { for (let i = 0; i < wave.length; i++) W.o[i] = W.v[i] - wave[i]; W.t = 0; this.jump = false; } W.t += dt; { const e = (1 + 11 * W.t) * Math.exp(-11 * W.t); for (let i = 0; i < wave.length; i++) W.v[i] = wave[i] + W.o[i] * e; }
     const [bob, lat, rotW, listW, armL, armR, elL, elR, wrL, wrR] = W.v, c1 = rotW;
     // standing still the weight goes from one leg to the other, and the free knee gives
     this.restT -= dt; if (this.restT < 0) { this.restT = 4 + 5 * (0.5 + 0.5 * noise2(t * 1.3, sd + 2)); this.side = this.side > 0 ? -0.55 - 0.45 * Math.abs(noise2(t, sd)) : 0.55 + 0.45 * Math.abs(noise2(t, sd + 1)); if (noise2(t * 2.1, sd + 6) > 0.45) this.side *= 0.15; }

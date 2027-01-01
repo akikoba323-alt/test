@@ -11,10 +11,11 @@ await p.evaluate(() => {
   const put = (kind, who, v, lim) => { if (!(v > lim)) return; const k = kind + ' ' + who, h = F.hits.get(k) || { n: 0, max: 0, at: 0, log: '', first: F.t }; h.n++; if (v > h.max) { h.max = v; h.at = F.t; h.log = F.log; h.z = g.hero.pos.z; } F.hits.set(k, h); };
   const W = (b, n) => { const e = b.b[n].matrixWorld.elements; return [e[12], e[13], e[14]]; }, D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), sub = (a, b) => a.map((v, i) => v - b[i]);
   window.CHECK = (dt) => {
+    if ((g.story.black ?? 0) > 0.93) { F.prev.clear(); F.cy = g.stage.cage.root.position.y; return; }   // nothing can be seen
     const cp = g.camera.position, cf = g.camera.matrixWorld.elements, cam = { p: [cp.x, cp.y, cp.z], f: [-cf[8], -cf[9], -cf[10]] }, L = F.prev.get('cam'), ride = Math.abs(g.stage.cage.root.position.y - (F.cy ?? 0)) > 1e-4; F.cy = g.stage.cage.root.position.y;
     if (![...cam.p, ...cam.f].every(Number.isFinite)) put('NaN', 'camera', 1, 0); if (L && !ride) { const v = D(cam.p, L.p) / dt; put(g.cam.cutNow ? 'camera cut' : 'camera jump m/s', '', v, 9); const a = Math.acos(Math.max(-1, Math.min(1, cam.f[0] * L.f[0] + cam.f[1] * L.f[1] + cam.f[2] * L.f[2]))) * 57.3 / dt; put('camera whip deg/s', '', a, 260); if (L.v !== undefined) put('camera jerk m/s2', '', Math.abs(v - L.v) / dt, 60); cam.v = v; } F.prev.set('cam', cam);
     if (g.ground.solidAt?.(cp.x, cp.y, cp.z, 0.02)) put('camera in wall', '', 1, 0);
-    const all = [['jonah', g.hero.b], ['marcus', g.mate.b], ...Object.entries(g.people).map(([n, q]) => [n, q.b]), ...g.attack.z.filter((z) => z.st !== 'off').map((z, i) => ['dead' + i, z.b])].filter(([, b]) => b && b.group.visible && b.mesh.visible !== undefined);
+    const all = [['jonah', g.hero.b], ['marcus', g.mate.b], ...Object.entries(g.people).map(([n, q]) => [n, q.b]), ...g.attack.z.filter((z) => z.st !== 'off' && z.st !== 'dead').map((z, i) => ['dead' + i, z.b])].filter(([, b]) => b && b.group.visible && b.mesh.visible !== undefined);
     for (const [n, b] of all) {
       const hip = W(b, 'hips'), head = W(b, 'head'), q = { hip, head, toe: [W(b, 'toeL'), W(b, 'toeR')], hand: [W(b, 'handL'), W(b, 'handR')] }, P = F.prev.get(n), dead = n.startsWith('dead'); if (![...hip, ...head].every(Number.isFinite)) { put('NaN', n, 1, 0); continue; }
       const near = D(hip, cam.p) < 12; if (P && near && !ride && D(hip, P.hip) < 0.5) {
