@@ -101,7 +101,7 @@ vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
 }
 float gH;
 `)
-      .replace('#include <color_fragment>', who ? `{ vec3 bp = vBind.xyz; Live L = live(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = max(0.0, L.sss); gEye = L.eye; gGrad = L.g; gAO = (vMB.w > 0.5 ? (vEx.w > 0.5 ? 1.0 : 0.9) : clamp(vBind.w, 0.0, 1.0)) * gOcc; }` : arm ? `{ vec3 bp = vBind.xyz; Live L = troop(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = 0.0; gEye = 0.0; gGrad = L.g; gAO = clamp(vBind.w, 0.0, 1.0); }` : dead ? `{ vec3 bp = vBind.xyz; Dead D = dead(bp, uSeed, vMA, vMB, vEx, normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = D.c; gRgh = clamp(D.r, 0.05, 1.0); gH = D.h; gGrad = D.g; gSSS = vMA.x * 0.3; gEye = 0.0; gAO = clamp(vBind.w, 0.0, 1.0); }` : `
+      .replace('#include <color_fragment>', who ? `{ vec3 bp = vBind.xyz; Live L = live(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = max(0.0, L.sss); gEye = L.eye; gGrad = L.g; gAO = (vMB.w > 0.5 ? (vEx.w > 0.5 ? 1.0 : 0.9) : mix(clamp(vBind.w, 0.0, 1.0), 0.30 + 0.70 * clamp(vBind.w, 0.0, 1.0), gFuzz)) * gOcc; /* a seam is a groove a thread deep, not a line drawn in ink */ }` : arm ? `{ vec3 bp = vBind.xyz; Live L = troop(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = 0.0; gEye = 0.0; gGrad = L.g; gAO = clamp(vBind.w, 0.0, 1.0); }` : dead ? `{ vec3 bp = vBind.xyz; Dead D = dead(bp, uSeed, vMA, vMB, vEx, normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = D.c; gRgh = clamp(D.r, 0.05, 1.0); gH = D.h; gGrad = D.g; gSSS = vMA.x * 0.3; gEye = 0.0; gAO = clamp(vBind.w, 0.0, 1.0); }` : `
 {
   vec3 bp = vBind.xyz;
   float w[8] = float[8](vMA.x, vMA.y, vMA.z, vMA.w, vMB.x, vMB.y, vMB.z, vMB.w);
@@ -171,7 +171,7 @@ float gH;
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 ${who?.civil ? '' : 'totalEmissiveRadiance += uEmit * vEx.r * smoothstep(0.5, 0.9, vMB.z + vMB.w);'}`)
       .replace('#include <aomap_fragment>', `
-reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
+reflectedLight.indirectDiffuse *= mix(vec3(gAO), pow(vec3(max(gAO, 0.02)), vec3(0.42, 0.78, 0.90)), clamp(gSSS, 0.0, 1.0)); reflectedLight.indirectSpecular *= gAO * gAO;   /* in a fold of skin it is red, not black: the light comes through from both sides */
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
 reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.10, 0.04, 0.03);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${who ? 'gFine > 0.5 ? 0.42 : 0.5' : '0.5'};`);   // tells the frame builder that this moves by itself

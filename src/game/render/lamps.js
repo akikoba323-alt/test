@@ -185,9 +185,10 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
 }
 `;
 
-// Inject the hall lighting into a built-in lit material. Needs world position and normal.
+// Inject the hall lighting into a built-in lit material. Needs world position and normal. thin: for wires a few millimetres
+// wide, on which nobody can see whether the edge of a shadow is soft: one look into the shadow map a lamp
 export function patchLamps(sh, o = {}) {
-  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n#define KEYROT\n' + (o.sss ? '#define SSS\n' : '') + (o.hair ? '#define HAIRKK\n' : '');
+  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n' + (o.thin ? '' : '#define KEYROT\n') + (o.sss ? '#define SSS\n' : '') + (o.hair ? '#define HAIRKK\n' : '');
   Object.assign(sh.uniforms, lampU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPl;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -212,7 +213,8 @@ ${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 
     // stands on, a little above the eyes and from the side the strongest lamp is on. Only as much as there is light around
     vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), wV) + vec3(1e-4, 0.0, 0.0)), Lf = normalize(wV * 0.72 + rt * clamp(dot(gDom, rt) * 3.0, -1.0, 1.0) * 0.60 + vec3(0.0, 0.40, 0.0)); float nf = dot(wN, Lf);
     vec3 E = mix(vec3(1.0), gTint / max(dot(gTint, vec3(0.3, 0.6, 0.1)), 1e-4), 0.55) * uBounce * gAmb / (gAmb + 0.035);
-    ${o.sss ? `float m = max(gSoft, min(1.0, gEye * 2.0)); ld += E * m * skinN(nf, Lf); float a = max(roughnessFactor * roughnessFactor, 0.10), nh = max(dot(wN, normalize(Lf + wV)), 0.0), a2 = a * a, dn = nh * nh * (a2 - 1.0) + 1.0; ls += E * m * max(nf, 0.0) * min(a2 / (3.1416 * dn * dn), 6.0) * 0.045; ls += E * gEye * 2.2 * smoothstep(0.962, 0.985, dot(reflect(-wV, wN), Lf));   /* the spark in the eye */`
+    ${o.sss ? `{ vec3 rf = reflect(-wV, wN), e0, e1; giAt(vWPl + rf * 1.1, wN, e0, e1); float fv = 1.0 - max(dot(wN, wV), 0.0), f2 = fv * fv; ls += e0 * (0.035 + 0.55 * f2 * f2 * fv) * (1.15 - roughnessFactor) * (1.0 - 0.7 * gFuzz); }   /* the room itself, as an oily forehead, a wet eye or a helmet shows it: as bright as the light is a good step away in the direction it is thrown to. Hardly there from the front, strong along the edge */
+    float m = max(gSoft, min(1.0, gEye * 2.0)); ld += E * m * skinN(nf, Lf); float a = max(roughnessFactor * roughnessFactor, 0.10), nh = max(dot(wN, normalize(Lf + wV)), 0.0), a2 = a * a, dn = nh * nh * (a2 - 1.0) + 1.0; ls += E * m * max(nf, 0.0) * min(a2 / (3.1416 * dn * dn), 6.0) * 0.045; if (gFuzz > 0.0) { float rm = 1.0 - max(dot(wN, wV), 0.0); rm *= rm; ld *= 1.0 + 0.85 * gFuzz * rm * rm; }   /* cloth is full of loose fibres that catch the light where one looks along it */ ls += E * gEye * 2.2 * smoothstep(0.962, 0.985, dot(reflect(-wV, wN), Lf));   /* the spark in the eye */`
     : `ld += E * clamp((nf + 0.4) / 1.4, 0.0, 1.0) * 0.8; ls += E * 0.55 * smoothstep(-0.2, 0.4, nf) * strand(Lf, wV, wN);`} }` : ''}
   ${o.fill ? `{ vec3 R0, D; giAt(vWPl, wV, R0, D); ld += (vec3(0.060) + mix(R0, vec3(dot(R0, vec3(0.3, 0.5, 0.2))), 0.5) * 0.85) * (0.35 + 0.65 * max(dot(wN, wV), 0.0)) * ${o.fill.toFixed(2)}; }` : ''}   // what comes back from the walls on the side you look from, too fine for the baked light
   reflectedLight.indirectDiffuse += ld * material.diffuseColor * aoL * ${(o.gain ?? 1).toFixed(2)};
