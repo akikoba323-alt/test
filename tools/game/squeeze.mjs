@@ -23,12 +23,12 @@ export function squeeze(file) {
 }
 
 // More sets of triangles over the same points, worked out here from the model as it is, so they can never belong to an older one.
-// Lists in a file: shade, far, hair, off, off shade. Of a person: the one drawn from a few steps away. Of a crowd model: one for
-// whoever stands at the back, and one for his shadow
+// Lists in a file: shade, far, hair, off, off shade. Of a person, off is the one drawn from two or three steps away (far is for
+// the other side of a room). Of a crowd model, off is for whoever stands at the back, and the last one for his shadow
 export function further(file, crowd) {
   const raw = zlib.gunzipSync(file), N = raw.readUInt32LE(0), ni = raw.readUInt32LE(4), is = raw.readUInt32LE(8), sc = raw.readFloatLE(12), S = 32, pos = new Float32Array(N * 3), at = new Float32Array(N * 7); let o = 16 + N * S; const list = (c) => { const a = new Uint32Array(c); for (let i = 0; i < c; i++) a[i] = is === 4 ? raw.readUInt32LE(o + i * 4) : raw.readUInt16LE(o + i * 2); o += Math.ceil(c * is / 4) * 4; return a; };
   for (let v = 0; v < N; v++) { const b = 16 + v * S; for (let a = 0; a < 3; a++) { pos[v * 3 + a] = raw.readInt16LE(b + a * 2) * sc; at[v * 7 + a] = raw.readInt8(b + 8 + a) / 127; } for (let k = 0; k < 4; k++) at[v * 7 + 3 + k] = (raw[b + 20 + k * 2] + raw[b + 21 + k * 2] * 0.5) / 255; }
   const I = list(ni), L = []; if (o + 4 <= raw.length) { let c = raw.readUInt32LE(o); o += 4; while (c--) { const k = raw.readUInt32LE(o); o += 4; L.push(list(k)); } } while (L.length < 3) L.push(new Uint32Array(0)); const less = (tris, n, m, err) => MeshoptSimplifier.simplifyWithAttributes(I, pos, 3, at, 7, [n, n, n, m, m, m, m], null, tris * 3, err, ['Prune'])[0];
-  if (crowd) { L[3] = less(2600, 0.12, 0.3, 0.5); L[4] = MeshoptSimplifier.simplifySloppy(I, pos, 3, null, 460 * 3, 0.3)[0]; } else L[1] = less(21000, 0.15, 0.4, 0.06);
+  if (crowd) { L[3] = less(2600, 0.12, 0.3, 0.5); L[4] = MeshoptSimplifier.simplifySloppy(I, pos, 3, null, 460 * 3, 0.3)[0]; } else L[3] = less(21000, 0.15, 0.4, 0.06);
   const head = raw.subarray(0, 16 + N * S + Math.ceil(ni * is / 4) * 4), out = [head], u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; }; out.push(u32(L.length)); for (const l of L) { const b = Buffer.alloc(Math.ceil(l.length * is / 4) * 4); for (let i = 0; i < l.length; i++) if (is === 4) b.writeUInt32LE(l[i], i * 4); else b.writeUInt16LE(l[i], i * 2); out.push(u32(l.length), b); } return zlib.gzipSync(Buffer.concat(out), { level: 9 });
 }
