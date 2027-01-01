@@ -29,6 +29,7 @@ import { Sfx } from './play/sfx.js';
 import { Bank } from './play/sound/bank.js';
 import { Around } from './play/sound/around.js';
 import { Ui } from './play/ui.js';
+import { PadMenu } from './play/padmenu.js';
 import { damp, smooth } from './actor/ik.js';
 
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -97,7 +98,7 @@ class Game {
     story.update(dt); const C = story.clinch; if (C) { clinch(hero, C.z, Math.max(0, Math.min(1, C.k)), C.t, dt, this.ground); hero.b.effort = damp(hero.b.effort, 1, 1.4, dt); } else hero.update(dt, story.noRun ? { ...inp, run: false } : inp, cam, this.around(hero), { slow: story.slow }); mate.update(dt, hero, [hero]); this.attack.update(dt, hero, C?.z); const above = hero.pos.z < 0 || this.camera.position.z < 0; if (above) { for (const p of Object.values(this.people)) if (p.b.group.visible) p.update(dt, hero); this.ductUp.update(dt); } this.ductUp.mesh.visible = above; face(hero.b, hero.b.mesh.material.userData.u, dt, { talk: hero.talk, ...(hero.b.faceO || {}) }); face(mate.b, mate.b.mesh.material.userData.u, dt, { talk: mate.talk });
     const sp = Math.hypot(hero.b.vel.x, hero.b.vel.z), z = hero.pos.z; stage.sounds.push(sp < 0.2 ? { x: hero.pos.x, z, r: 1.6, k: 0.3 } : { x: hero.pos.x, z, r: hero.crouch ? 3.5 : 5 + sp * 2, k: hero.crouch ? 0.35 : 0.5 + sp * 0.14 }); if (mate.talk > 0) stage.sounds.push({ x: mate.pos.x, z: mate.pos.z, r: 7, k: 0.7 });
     const mode = story.mode || ((z > 0 && z < 2.9) || z < UP + 2.9 ? 'cage' : z < 0 ? (inp.focus && !hero.locked ? 'focus' : z < -49.5 ? 'walk' : 'indoor') : hero.sq > 0.4 ? 'squeeze' : hero.crouch ? 'crouch' : inp.focus && !hero.locked ? 'focus' : hero.running && sp > 2 ? 'run' : 'walk');
-    this.ground.me = hero.pos; cam.update(dt, hero.b, mode, story.shot && cam.stage > 0.6 ? { ...inp, yaw: inp.yaw * 0.15, pitch: inp.pitch * 0.15 } : inp, { release: 1.7, folk: this.folk(), shot: story.shot, lookAt: story.lookAt, lookK: 0.9, follow: Math.max(story.follow, this.input.device === 'kb' ? 0 : 1) }); hero.b.mesh.visible = this.camera.position.distanceTo(hero.b.boneWorld('neck', _a)) > 0.22;
+    this.ground.me = hero.pos; cam.update(dt, hero.b, mode, story.shot && cam.stage > 0.6 ? { ...inp, yaw: inp.yaw * 0.15, pitch: inp.pitch * 0.15 } : inp, { release: 1.7, folk: this.folk(), shot: story.shot, lookAt: story.lookAt, lookK: 0.9, follow: Math.max(story.follow, this.opt.assist === 'on' || (this.opt.assist !== 'off' && this.input.device === 'touch') ? 1 : 0) }); hero.b.mesh.visible = true; this.gone = damp(this.gone ?? 0, cam.stage > 0.35 && story.shot ? 0 : 1 - smooth(0.34, 0.56, this.camera.position.distanceTo(hero.b.boneWorld('neck', _a))), 14, dt); for (const q of hero.fits) { q.material.userData.u.uGone.value = this.gone; if (q.userData.hair) q.userData.hair.userData.u.uGone.value = this.gone; }   // he dissolves when the lens comes too close; his shadow stays
     stage.update(dt, this.camera); lampU.uNear.value = cam.stage > 0.35 && story.shot ? 0 : 1; this.fx.update(dt, this.camera, this.h, this.lamp, []); this.grains(dt); this.ui.update(dt); this.lights(dt);
     // a fault in the sound must never stop the picture
     if (S && !this.deaf) { try { if (this.hears?.S !== S) this.hears = new Around(this, S); this.hears.update(dt); } catch (e) { console.error(e); this.deaf = true; } }
@@ -137,6 +138,13 @@ async function boot() {
   let last = performance.now(), slowN = 0, fastN = 0, busy = false;
   const pause = () => { if (g.state !== 'play') return; g.state = 'pause'; document.body.classList.remove('playing'); g.input.on = false; g.input.unlock(); g.sfx?.pause(); $('lead').textContent = '一時停止中'; go.textContent = '再開'; $('menu').classList.remove('off'); };
   g.input.onUnlock = pause; $('tpause').onclick = pause; document.addEventListener('visibilitychange', () => { if (!document.hidden) return; pause(); g.sfx?.pause(); }); for (const n of ['pointerdown', 'touchend', 'keydown']) addEventListener(n, () => { if (g.state === 'play') g.sfx?.wake(); }, true); addEventListener('keydown', (e) => { if (e.code === 'Escape') pause(); });
+  // another window in front, or the address bar: nothing goes on behind his back
+  addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) pause(); }, 60));
+  // the mouse is asked for inside the click itself, not after the sound has been made: a click is only good for a few seconds
+  const grab = (e) => { const I = g.input, k = e.pointerType; if (k === 'mouse') I.device = 'kb'; else if (k === 'touch') I.device = 'touch'; if (k) document.body.classList.remove('pad'); if (I.device === 'touch') wide(); else if (I.device !== 'pad') I.lock(); }; go.addEventListener('click', grab); cont.addEventListener('click', grab); g.input.onLock = () => { if (g.state !== 'play' && !busy) g.input.unlock(); };
+  // a telephone held upright: full screen and lying down where the browser lets us, and the page asks for it where not
+  const wide = async () => { if (innerHeight <= innerWidth) return; try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* asked for in words */ } };
+  const padMenu = new PadMenu(g.input, $('menu'), (e) => { const u = navigator.userActivation; if (u && !u.hasBeenActive && !g.sfx) { $('lead').textContent = 'キーボードかマウスを一度押すと始められます'; return; } e.click(); });
   const hold = (v) => () => { g.input.touchHold = v; }; $('tact').addEventListener('pointerdown', hold(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('tact').addEventListener(n, hold(false));
   go.onclick = async () => {
     if (busy) return; busy = true; go.disabled = true; const word = go.textContent;
@@ -144,7 +152,8 @@ async function boot() {
     try { if (!g.sfx) { g.sfx = new Sfx(null, bank); g.sfx.onlost = pause; } g.sfx.volume(g.opt.volume); const up = g.sfx.resume(), all = g.state === 'title' && from !== 'start'; await g.sfx.build((k) => { go.textContent = `音を用意しています　${Math.round(k * 100)}%`; }, all); await up; g.sfx.start(); } catch (e) { console.warn(e); g.sfx = null; } finally { busy = false; go.disabled = false; go.textContent = word; }
     if (g.state === 'end' || g.state === 'title') { g.play(from); from = 'start'; } cont.hidden = true; $('menu').classList.add('off'); $('view').focus?.(); g.state = 'play'; document.body.classList.add('playing'); g.input.on = true; if (g.input.device !== 'touch') g.input.lock(); last = performance.now(); };
   let tt = 0; const loop = (now) => {
-    requestAnimationFrame(loop); const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
+    requestAnimationFrame(loop); if (g.state === 'play') padMenu.open = false; else { if (!padMenu.open) { padMenu.open = true; padMenu.settle(); } padMenu.step(now, go); }
+    const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
     if (g.state === 'play') { const inp = g.input.read(dt); if (inp.pause) pause(); const n = Math.max(1, Math.ceil(dt / 0.024)); for (let i = 0; i < n; i++) g.step(dt / n, i ? { ...inp, yaw: 0, pitch: 0, act: false, light: false, crouch: false, swap: false } : inp); } else if (g.state === 'title') { tt += dt; lampU.uTime.value += dt; const c = g.camera; c.position.set(cx(-4) + 0.95 + Math.sin(tt * 0.12) * 0.05, 1.42 + Math.sin(tt * 0.17) * 0.02, -3.35 + Math.sin(tt * 0.07) * 0.1); c.lookAt(cx(-5) - 0.35, 1.18, -5.6); if (c.fov !== 42) { c.fov = 42; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); g.stage.update(dt, c); g.ductUp.update(dt); g.fx.update(dt, c, g.h, g.lamp, []); } else if (g.state !== 'end' && g.state !== 'pause') return; if (g.state === 'pause') return; g.draw();
     // keep the frame rate by trading resolution
     if (g.auto) g.pace(ms);
