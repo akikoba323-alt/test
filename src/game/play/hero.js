@@ -51,7 +51,10 @@ export class Hero {
     b.crouchT = this.crouch ? 1 : 0; const run = inp.run && mag > 0.6 && !this.crouch && !inp.focus && !o.noRun; this.running = run;
     const sq = this.sq = this.g.squeeze(b.pos.z); let top = this.crouch ? 0.95 : run ? 3.35 : inp.focus ? 0.95 : 1.55; if (o.slow) top *= o.slow; top *= 1 - sq * 0.58;
     if (this.locked) mag = 0;
-    const a = cam.yaw, s = Math.sin(a), c = Math.cos(a), l = mag > 0.02 ? Math.hypot(inp.x, inp.y) : 1;
+    // forward is where the picture looks. While a staged view hands back to him that is not yet where his own will look: a push that
+    // starts meanwhile goes by the picture, one held since before keeps its way
+    const a = cam.yaw, busy = Math.abs(wrap((cam.seen ?? a) - a)) > 0.03; if (Math.hypot(inp.x, inp.y) < 0.05) this.bySight = busy; const m0 = this.bySight && busy ? cam.seen : a;
+    const s = Math.sin(m0), c = Math.cos(m0), l = mag > 0.02 ? Math.hypot(inp.x, inp.y) : 1;
     const wx = (s * inp.y - c * inp.x) / l * mag * top, wz = (c * inp.y + s * inp.x) / l * mag * top;
     let face = null; if (mag > 0.05) face = inp.focus ? a : Math.atan2(wx, wz); else if (inp.focus) face = a; else if (Math.abs(wrap(a - b.yaw)) > 1.5 && cam.idle < 0.6) face = a;
     if (sq > 0.5) face = yawAt(b.pos.z) - Math.PI / 2;                          // chest to the armour, back to the rock
