@@ -150,7 +150,7 @@ export class Body {
           }
           if (f.air) this.land(s, f, speed);
           const st = Math.min(1, pf / duty); f.st = st;
-          const want = (st < 0.16 ? strike * (1 - smooth(0, 0.16, st)) : 0) + push * Math.pow(smooth(0.50, 1.0, st), 1.5) * (1 - lame * 0.5);
+          const want = (st < 0.17 ? strike * (1 - st / 0.17) ** 2 : 0) + push * Math.pow(smooth(0.50, 1.0, st), 1.5) * (1 - lame * 0.5);
           if (f.fresh) { f.po = f.pitch - want; f.pa = 0; f.fresh = false; }
           f.pa += dt; f.pitch = want + f.po * (1 + 30 * f.pa) * Math.exp(-30 * f.pa); f.h = 0;
         }
@@ -178,14 +178,14 @@ export class Body {
     const wt = this.weight.step(this.side * idle * (1 - this.crouch) * (this.calm ?? 1) * (S.jerk ? 0.4 : 1), dt);
     const sway = lat * v01 * (1 - run * 0.6) * A * S.sway + wt * 0.030 + noise2(t * 0.23 + sd, 0.5) * 0.008 * idle * S.sway;
     // how high the hips ride: between what the spread legs allow and a knee that is never locked
-    const R0 = this.P.thigh + this.P.shin, half = clamp(L * 0.5 * duty - mixf(0.115, 0.20, run) * v01, 0, 0.5), hds = this.P.ankle + 0.013 + Math.sqrt(R0 * R0 * 0.972 - half * half) + 0.035, top0 = this.P.hipY - 0.012 - Math.abs(wt) * 0.006, walk = mixf(Math.min(hds, top0), Math.min(top0, hds + 0.046), 0.5 + 0.5 * bob), runH = this.P.hipY - 0.062 + bob * 0.030;
+    const R0 = this.P.thigh + this.P.shin, half = clamp(L * 0.5 * duty - mixf(0.115, 0.20, run) * v01, 0, 0.5), hds = this.P.ankle + 0.013 + Math.sqrt(R0 * R0 * 0.990 - half * half) + 0.035, top0 = this.P.hipY - 0.0055 - Math.abs(wt) * 0.006, walk = mixf(Math.min(hds, top0), Math.min(top0, hds + 0.046), 0.5 + 0.5 * bob), runH = this.P.hipY - 0.062 + bob * 0.030;
     let hy = mixf(top0, mixf(walk, runH, run), A * v01) * 1 - this.crouch * 0.3 + dip + breath * 0.0016 * bA + this.hipE[1] - S.hunch * 0.0016;
     if (S.bounce !== 1) hy += bob * 0.006 * (S.bounce - 1) * A;
     const hx = sway + this.hipE[0], hz = leanF * 0.0022 + this.hipE[2] - this.crouch * 0.05;
     const px = this.pos.x + this.off[0] + cy * hx + sy * hz, pz = this.pos.z + this.off[1] - sy * hx + cy * hz;
     // a leg that stands on something decides how high the pelvis can be; one in the air only as it comes down
-    const reach = R0 * 0.990, hd = hy;
-    const K = 0.032;
+    const reach = R0 * 0.997, hd = hy;
+    const K = 0.014;
     for (const s of ['L', 'R']) {
       const f = this.feet[s], jx = px + cy * f.m * this.P.hipX, jz = pz - sy * f.m * this.P.hipX, topOf = () => f.ankle.y - this.floor + Math.sqrt(Math.max(0.02, reach * reach - (f.ankle.x - jx) ** 2 - (f.ankle.z - jz) ** 2)) + 0.035;
       let top = topOf();
@@ -239,7 +239,7 @@ export class Body {
       const f = this.feet[s];
       const ky = mixf(this.yaw, f.yaw, 0.55) + f.m * (0.05 + cr * 0.28);
       v2.set(Math.sin(ky), 0.12, Math.cos(ky));
-      if (f.air) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = R0 * 0.988; if (l > M - 0.02) f.ankle.copy(v1).addScaledVector(v3, (M - 0.02 * Math.exp(-(l - M + 0.02) / 0.02)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
+      if (f.air) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = R0 * 0.996; if (l > M - 0.02) f.ankle.copy(v1).addScaledVector(v3, (M - 0.02 * Math.exp(-(l - M + 0.02) / 0.02)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, true);
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
       setWorldQuat(B['foot' + s], q1);
