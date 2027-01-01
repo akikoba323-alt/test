@@ -185,6 +185,10 @@ export class ShoulderCam {
     }
     const w0 = this.w0 ||= new THREE.Vector3(); w0.copy(c); this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : 1.5, st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3, [...(this.folk || []), body.pos], this.box.solidAt ? (x, y, z) => this.box.solidAt(x, y, z, 0.07) : null);   // handing the view back does not keep a running player waiting
     c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
+    if (!st && this.trip.t < this.trip.T) {   // from one side of him to the other the way back goes round him, not through his head; also when the player whirls the view about meanwhile
+      const R = this.trip, k = Q5(Math.min(1, R.t / R.T), 1, 0, R.T), x0 = R.st.x - body.pos.x, z0 = R.st.z - body.pos.z, x1 = w0.x - body.pos.x, z1 = w0.z - body.pos.z, t0 = Math.atan2(x0, z0); let arc = wrap(Math.atan2(x1, z1) - t0); if (!next) arc += Math.PI * 2 * Math.round((this.arc - arc) / (Math.PI * 2)); this.arc = arc;
+      const w = smooth(1.6, 2.5, Math.abs(arc)); if (w > 0) { const r = Math.hypot(x1, z1) + (Math.hypot(x0, z0) - Math.hypot(x1, z1)) * k, t = t0 + arc * (1 - k); c.x += (body.pos.x + Math.sin(t) * r - c.x) * w; c.z += (body.pos.z + Math.cos(t) * r - c.z) * w; }
+    }
     if (!st && this.trip.t < this.trip.T && this.box.solidAt) {   // on the way back to the player the view keeps out of the walls as well
       let f = 1; w1.set(body.pos.x, py + 0.08, body.pos.z); for (const s of [0, 0.10, 0.20, 0.30]) f = Math.min(f, this.out(w1, this.trip.at(w0, s), 0.07));   // where it is, and where it will be in a moment
       this.f2 = damp(this.f2 ?? 1, f, f < (this.f2 ?? 1) ? 15 : 3, dt); } else this.f2 = damp(this.f2 ?? 1, 1, 3, dt); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);
