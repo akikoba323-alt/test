@@ -7,11 +7,11 @@ import { surfU, SURF_GLSL } from '../render/surf.js';
 import { scanU, SCAN_GLSL } from '../render/scan.js';
 
 const HEAD = `#include <common>
-precision highp sampler3D;
+precision highp sampler3D; precision highp sampler2DArray;
 varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;
 uniform sampler3D tNoise;
-${SURF_GLSL}
 ${SCAN_GLSL}
+${SURF_GLSL}
 float gR, gM; vec3 gE, gN;
 vec4 nz(vec3 p) { return texture(tNoise, p); }`;
 
@@ -62,8 +62,8 @@ export function setMaterial(noise) {
       float yy = P.y + (nz(vec3(P.x * 0.011, 0.3, P.z * 0.011)).r - 0.5) * 6.0 + (a.r - 0.5) * 1.1 + (b.r - 0.5) * 0.30, q1 = yy * 0.62 + 0.42 * sin(yy * 1.31) + 0.25 * sin(yy * 2.83 + 1.0), i1 = floor(q1), f1 = fract(q1), ft = smoothstep(0.0, 0.16, f1); float ha = mix(hash1(i1 + 70.0), hash1(i1 + 71.0), ft), hb = mix(hash1(i1 + 2.0), hash1(i1 + 3.0), ft);
       vec3 tint = vec3(mix(0.62, 1.12, hb)); tint = mix(tint, tint * vec3(0.46, 0.45, 0.46), smoothstep(0.30, 0.18, ha) * 0.85); tint = mix(tint, tint * vec3(1.02, 0.74, 0.54), smoothstep(0.74, 0.86, ha) * 0.75); tint = mix(vec3(0.92), tint, mix(0.25, 0.9, side));
       Scan A, B; float flo = smoothstep(0.55, 0.8, N.y);
-      if (flo < 0.99) { A = scan(0, P + vec3(0.0, a.g * 0.25, 0.0), N, 2.3, dx, dy); B = scan(1, P + vec3(0.9, 0.37, 0.4), N, 2.9, dx, dy); float m = smoothstep(0.40, 0.60, a.b * 0.6 + b.g * 0.4 + (lumi(B.c) - lumi(A.c)) * 0.10); A.c = mix(A.c, B.c, m); A.dn = mix(A.dn, B.dn, m); A.r = mix(A.r, B.r, m); }
-      if (flo > 0.01) { Scan F = scan(7, P, N, 2.1, dx, dy), G = scan(3, P + 0.5, N, 1.5, dx, dy); float path = smoothstep(0.35, 0.65, a.g * 0.5 + b.r * 0.5), g2 = (1.0 - path) * 0.9; F.c = mix(F.c, G.c, g2); F.dn = mix(F.dn, G.dn, g2); F.r = mix(F.r, G.r, g2); F.c *= 0.82; if (flo > 0.99) A = F; else { A.c = mix(A.c, F.c, flo); A.dn = mix(A.dn, F.dn, flo); A.r = mix(A.r, F.r, flo); } }
+      if (flo < 0.99) { float m = a.b * 0.6 + b.g * 0.4; if (m < 0.61) A = scan(0, P + vec3(0.0, a.g * 0.25, 0.0), N, 2.3, dx, dy); if (m > 0.39) { B = scan(1, P + vec3(0.9, 0.37, 0.4), N, 2.9, dx, dy); if (m >= 0.61) A = B; else { m = smoothstep(0.43, 0.57, m + (lumi(B.c) - lumi(A.c)) * 0.08); A.c = mix(A.c, B.c, m); A.dn = mix(A.dn, B.dn, m); A.r = mix(A.r, B.r, m); } } }   /* two kinds of fracture; only where they meet are both looked up */
+      if (flo > 0.01) { Scan F = scan(7, P, N, 2.1, dx, dy); float path = smoothstep(0.35, 0.65, a.g * 0.5 + b.r * 0.5), g2 = (1.0 - path) * 0.9; if (g2 > 0.02) { Scan G = scan(3, P + 0.5, N, 1.5, dx, dy); F.c = mix(F.c, G.c, g2); F.dn = mix(F.dn, G.dn, g2); F.r = mix(F.r, G.r, g2); } F.c *= 0.82; if (flo > 0.99) A = F; else { A.c = mix(A.c, F.c, flo); A.dn = mix(A.dn, F.dn, flo); A.r = mix(A.r, F.r, flo); } }
       vec3 pc = mix(vec3(lumi(A.c)), A.c, 0.45); alb *= tint * pow(pc, vec3(1.12)); dn = A.dn * mix(0.95, 0.75, flo); gR = clamp(A.r * 0.92, 0.25, 1.0);
       if (dist < 7.0) { Scan C = scan(2, P + 0.21, N, 0.62, dx, dy); float nr = smoothstep(7.0, 2.0, dist); alb *= mix(1.0, 0.45 + 0.55 * lumi(C.c), nr * 0.8); dn += C.dn * 0.55 * nr; }
       float brine = smoothstep(0.60, 0.74, st.g) * side; alb *= mix(1.0, 0.5, brine); gR = mix(gR, 0.20, brine * 0.8); alb = mix(alb, alb * vec3(0.52, 0.48, 0.43), flo * smoothstep(0.42, 0.62, b.b) * 0.55);
@@ -106,7 +106,7 @@ float rust = smoothstep(0.50, 0.68, nn.g);
 diffuseColor.rgb = mix(diffuseColor.rgb * (0.6 + nn.r * 0.6), vec3(0.085, 0.036, 0.016), rust * 0.75);
 diffuseColor.a = cov(vG); if (diffuseColor.a < 0.02) discard;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.42, 0.9, rust);');
-    patchLamps(sh);
+    patchLamps(sh, { thin: true });
     sh.fragmentShader = sh.fragmentShader.replace('reflectedLight.indirectDiffuse += ld * material.diffuseColor', 'reflectedLight.indirectDiffuse += ld * diffuseColor.rgb');
   };
   return m;
