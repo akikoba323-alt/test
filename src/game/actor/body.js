@@ -247,7 +247,7 @@ export class Body {
       const f = this.feet[s];
       const ky = mixf(this.yaw, f.yaw, 0.55) + f.m * (0.05 + cr * 0.28);
       v2.set(Math.sin(ky), 0.12, Math.cos(ky));
-      if (f.air) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = R0 * 0.988; if (l > M - 0.02) f.ankle.copy(v1).addScaledVector(v3, (M - 0.02 * Math.exp(-(l - M + 0.02) / 0.02)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
+      if (f.air) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), e = o ? mixf(1, smooth(0, 0.4, f.u), still) : 1, M = R0 * mixf(0.9985, 0.988, e), z = mixf(0.003, 0.02, e); if (l > M - z) f.ankle.copy(v1).addScaledVector(v3, (M - z * Math.exp(-(l - M + z) / z)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, o ? mixf(0.016, 0.009, still) : true);
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
       setWorldQuat(B['foot' + s], q1);
