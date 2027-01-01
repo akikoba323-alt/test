@@ -86,8 +86,8 @@ export class Alive {
   // now and then the thumb goes over the fingers, or the hand closes and opens once
   rubs(s) { const R = this.rb; return R && R.s === s ? R.a * Math.sin(PI * sat(R.t / R.T)) * (R.n ? 0.6 + 0.4 * Math.sin(2 * PI * R.n * R.t / R.T) : 1) : 0; }
   nod(A = 4, n = 1, at = 0) { this.nods.push({ at, A, f: 1.5, n }); }
-  // a bang: the shoulders come up and the head goes in before anybody has thought anything
-  start(k = 1) { this.jolted = { t: -0.07 - 0.07 * this.rnd(), k: k * (0.8 + 0.4 * this.rnd()) }; this.small('still', 0.95, 1.2); }
+  // after a bang nobody goes on with what his hands were saying, and for a moment he does not breathe either. The start itself is in react.js
+  start() { this.small('still', 0.95, 1.2); }
   // what the head and the breath do by themselves. at: seconds from now when it shows most
   small(name, at = 0, z = 1) {
     if (name === 'nod' || name === 'nods') this.nod(4.2 * z, name === 'nods' ? 2 : 1, Math.max(0, at - 0.3)); else if (name === 'tilt') this.tilt = [(this.rnd() < 0.5 ? 1 : -1) * 5 * z, 2 * z];
@@ -113,7 +113,7 @@ export class Alive {
     if (idle > 0.9) { this.hold -= dt; if (this.hold < 0) this.shift(); } this.load.step(dt); if (this.pend && this.load.x * (this.pend[0] === 'L' ? 1 : -1) < -0.38) { const [s, v] = this.pend; this.foot[s] = v; this.move[s] = true; this.pend = null; }   // not before the other leg has him
     this.fid -= dt; if (this.fid < 0) { this.fid = this.norm(50, 16, 15) / this.o.restless; this.fd = { t: 0, T: 1.6 + this.rnd(), x: (0.10 + 0.14 * this.rnd()) * (this.rnd() < 0.5 ? 1 : -1), z: 0.012 * this.g1() }; }
     let fx = 0, fz = 0; if (this.fd) { const F = this.fd; F.t += dt; const e = Math.sin(PI * sat(F.t / F.T)) ** 2; fx = F.x * e; fz = F.z * e; if (F.t > F.T) this.fd = null; }
-    o.clav = 0; o.jolt = 0; if (this.jolted) { const j = this.jolted; j.t += real; if (j.t > 0) { const x = j.t / 0.09; o.jolt = j.k * (x < 1 ? x * x * (3 - 2 * x) : Math.exp(-(j.t - 0.09) / 0.42)); o.clav = 5.5 * o.jolt; if (j.t > 2.5) this.jolted = null; } }
+    o.clav = 0;
     o.load = (this.load.x + fx) * idle; const ml = 0.0052 * (0.75 * this.n(0.06, 1) + 0.5 * this.n(0.2, 2) + 0.2 * this.n(0.6, 3)), ap = 0.0100 * (0.75 * this.n(0.05, 4) + 0.5 * this.n(0.17, 5) + 0.2 * this.n(0.55, 6));
     o.sx = ml * idle; o.sz = (0.045 + ap + fz) * idle; o.turn = (1.6 * this.n(0.13, 7) + 0.9 * this.n(0.45, 8)) * idle; o.pitch = ap / 0.93 * 57.3 * idle; o.roll = -ml / 0.93 * 57.3 * idle;
     // ---- breath: in faster than out, a rest at the bottom, no two alike
@@ -125,7 +125,7 @@ export class Alive {
     o.eye[0] = o.eye[1] = 0; if (this.away) { const w = this.away; w.at += dt; if (w.at > w.T) this.away = null; else { o.eye[0] = w.d[0]; o.eye[1] = w.d[1]; } }
     // ---- nods: down first, each swing smaller
     let nod = 0; for (const q of this.nods) { q.at -= dt; if (q.at < 0) { const x = -q.at * q.f; if (x < q.n) nod += q.A * 0.5 * (1 - Math.cos(2 * PI * x)) * Math.pow(0.6, Math.floor(x)); else q.done = true; } } if (this.nods.length) this.nods = this.nods.filter((q) => !q.done);
-    o.head[0] = nod + 5 * o.jolt + 1.6 * this.n(0.12, 11) + 1.3 * this.n(0.45, 12); o.head[1] = 2.2 * this.n(0.1, 13) + 1.7 * this.n(0.4, 14); o.head[2] = 1.8 * this.n(0.07, 15) + 1.0 * this.n(0.35, 16);
+    o.head[0] = nod + 1.6 * this.n(0.12, 11) + 1.3 * this.n(0.45, 12); o.head[1] = 2.2 * this.n(0.1, 13) + 1.7 * this.n(0.4, 14); o.head[2] = 1.8 * this.n(0.07, 15) + 1.0 * this.n(0.35, 16);
     this.doing(real, o); dt = real;
     // ---- the hands
     for (const g of this.q) g.at -= dt; o.chest[0] = o.chest[1] = o.chest[2] = 0; if (!this.g) { const i = this.q.findIndex((g) => g.at < g.G.pts[0][3] * T + g.G.pts[1][3]); if (i >= 0) { this.g = this.q.splice(i, 1)[0]; const H = this.g.hand, O = H === 'L' ? 'R' : 'L'; if (this.only) this.g.hand = this.only; else if (this.held?.[H] && !this.held[O]) this.g.hand = O; this.g.t = 0; this.g.k = new Ramp(0); } }

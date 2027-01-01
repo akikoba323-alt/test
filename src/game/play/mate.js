@@ -2,12 +2,12 @@
 // fall behind, looks at you when he talks, writes the number down, goes sideways where you must.
 import * as THREE from 'three';
 import { Body, HUMAN_STYLE } from '../actor/body.js';
-import { drive, wallTouch } from './hero.js';
+import { drive, arrive, wallTouch, PEOPLE } from './hero.js';
 import { cx, yawAt } from '../mine/drift.js';
 import { damp, clamp, wrap, smooth } from '../actor/ik.js';
 import { palm } from './people.js';
 
-const v = new THREE.Vector3(), w = new THREE.Vector3(), Z = [0, 0, 0];
+const v = new THREE.Vector3(), w = new THREE.Vector3(), Z = [0, 0, 0], PACE = { ...PEOPLE, accel: 2.1, decel: 2.6, fastAccel: 3.8, turn: 3.3 };   // he keeps up with somebody who is quicker than people are
 // the line he walks: distance along the drift, metres left (+x) of its middle
 const LANE = [[-58.6, 0.45], [-57.3, 0.2], [-55, 0.0], [-51, -0.25], [-49.5, -0.25], [-48.4, -0.45], [-47.4, -0.95], [-43, -0.95], [-41.5, 0.15], [0, 0], [1.5, 0.42], [3.4, 0.25], [6.5, -0.45], [12, -0.1], [14.5, 0.35], [17, -0.5], [20.5, -0.75], [24, -0.55], [25.6, -0.2], [28.5, 0.6], [30.3, 1.86], [36.3, 1.84], [37.1, 1.60], [38.5, 1.60], [39.1, 0.45], [42, 0.1], [45, 0.0], [47.5, 0.9], [52, 0.2], [70, 0]];
 export const lane = (z) => { let i = 0; while (i < LANE.length - 2 && z > LANE[i + 1][0]) i++; const a = LANE[i], b = LANE[i + 1]; return a[1] + (b[1] - a[1]) * clamp((z - a[0]) / (b[0] - a[0]), 0, 1); };
@@ -25,12 +25,12 @@ export class Mate {
     if (G) {
       const way = G.z > b.pos.z ? 1 : -1, late = way * ahead > (G.hurry ? 6 : 3.6) && !G.stay; this.wait = late ? Math.min(1, this.wait + dt * 2) : way * ahead < 2.3 ? Math.max(0, this.wait - dt * 3) : this.wait;
       const lead = this.lead + hs * (G.hurry ? 0.7 : 0.35), tz = G.stay ? G.z : way > 0 ? Math.min(G.z, Math.max(h.pos.z + lead, b.pos.z)) : Math.max(G.z, Math.min(h.pos.z - lead, b.pos.z)), dz = tz - b.pos.z, near = Math.abs(G.z - b.pos.z) < 1.1 && G.off !== undefined, z1 = near ? G.z : b.pos.z + clamp(dz, -0.9, 0.9), ex = cx(z1) + (near ? G.off : lane(z1)) - b.pos.x, ez = z1 - b.pos.z, d = Math.hypot(ex, ez);
-      if (this.wait < 0.5 && (near ? d > 0.08 : Math.abs(dz) > 0.12)) { const pace = (near ? Math.min(1.3, d * 2.4) : clamp(1.35 + Math.abs(dz) * 0.5 + Math.max(0, hs - 1.5) * 0.8 + (G.hurry ? 0.9 : 0), 0.5, G.hurry ? 3.5 : 3.1)) * (1 - sq * 0.58); wx = ex / d * pace; wz = ez / d * pace; }
+      if (this.wait < 0.5 && (near ? d > 0.08 : Math.abs(dz) > 0.12)) { const pace = (near ? arrive(d, 1.3) : clamp(1.35 + Math.abs(dz) * 0.5 + Math.max(0, hs - 1.5) * 0.8 + (G.hurry ? 0.9 : 0), 0.5, hs > 2 || G.hurry ? 3.7 : 3.1)) * (1 - sq * 0.58); wx = ex / d * pace; wz = ez / d * pace; }
       if (Math.hypot(wx, wz) < 0.2 && G.yaw !== undefined && Math.abs(G.z - b.pos.z) < 0.5) face = G.yaw;
     }
     if (this.off > 0) { wx = wz = 0; face = null; } wx += this.px; wz += this.pz; this.px *= Math.exp(-dt * 6); this.pz *= Math.exp(-dt * 6);
     if (sq > 0.5) face = yawAt(b.pos.z) - Math.PI / 2; else if (Math.hypot(wx, wz) > 0.25) face = Math.atan2(wx, wz); else if (face === null && (this.wait > 0.5 || this.talk > 0)) face = Math.atan2(h.pos.x - b.pos.x, h.pos.z - b.pos.z);
-    drive(b, wx, wz, face, dt, { turn: 4.6, accel: 3.6, decel: 4.6 }); this.g.move(b, dt, this.radius - sq * 0.08, others);
+    drive(b, wx, wz, face, dt, PACE); this.g.move(b, dt, this.radius - sq * 0.08, others);
     const sp = Math.hypot(b.vel.x, b.vel.z); let L = this.lookAt; this.said = this.talk > 0 ? (this.said || 0) + dt : 0; if (!L && ((this.talk > 0 && (sp < 0.5 || this.said < 1.5)) || this.wait > 0.5)) L = h.boneWorld('head', v);
     if (L) { const p = b.b.head.matrixWorld.elements, dx = L.x - p[12], dy = L.y - p[13], dz2 = L.z - p[14], y = wrap(Math.atan2(dx, dz2) - b.yaw); b.look.yaw = Math.abs(y) > (this.behind ? 2.0 : 2.45) ? 0 : clamp(y, -1.25, 1.25); this.behind = Math.abs(y) > (this.behind ? 2.0 : 2.45); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz2)); } else { const e = b.al.rove(dt, 0, 0.14, sp > 0.5 ? 0.20 : 0.34, 0.13); b.look.yaw = sq > 0.5 ? 1.2 : e[0]; b.look.pitch = e[1]; }
     // the board in the crook of the left arm; the other hand writes, or talks
@@ -41,7 +41,7 @@ export class Mate {
     // the pen goes where the board is, wherever the arm that carries it has swayed to
     const writing = this.writeT > 0 && !this.noBoard && sq < 0.1 && sp < 1.2, wall = !writing && wr < 0.05 && sq < 0.1 && !this.hurt && !this.pose; if (!wall) { b.hand.R.w = damp(b.hand.R.w, 0, 8, dt); b.hand.R.pinch = 0; }
     if (writing) { const R = b.hand.R, s = Math.sin(b.yaw), k = Math.cos(b.yaw); this.pa = (this.pa || 0) + dt * ink; this.nib = ((this.nib || 0) + dt * (this.pen ? 0.016 : 0.03) * wr) % 0.08; this.nibS = damp(this.nibS ?? 0, this.nib, 11, dt); palm(R, v.set(k * 0.68, -0.72, -s * 0.68), w.set(k * 0.10 - s * 0.85, 0.34, -s * 0.10 - k * 0.85)); b.b.handL.localToWorld(R.p.set(-0.045 - (1 - ink) * 0.005, -0.055 - this.nibS - ink * Math.sin(this.pa * 27) * 0.0024, 0.03 + ink * Math.sin(this.pa * 22) * 0.0024)); R.p.sub(w.set(0.078, -0.0426, 0.0232).applyQuaternion(R.q)); R.pole = null; R.grip = 0.62; R.pinch = 1; R.w = 1; b.glance(this.eye ||= new THREE.Vector3(), 0.1); this.eye.copy(R.p); }
-    this.pose?.(b, dt); b.effort = damp(b.effort, this.hurt > 0 ? 0.75 : sq > 0.5 ? 0.5 : 0.18, 0.8, dt); if (wall) wallTouch(b, 'R', dt, sp < 2);
+    this.pose?.(b, dt); this.dread?.step(dt, this.threat, this.pose !== null); b.effort = damp(b.effort, this.hurt > 0 ? 0.75 : sq > 0.5 ? 0.5 : 0.18, 0.8, dt); if (wall) wallTouch(b, 'R', dt, sp < 2);
     b.update(dt);
   }
 }
