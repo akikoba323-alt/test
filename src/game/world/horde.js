@@ -30,14 +30,15 @@ export function bakeClips(clips) {
 
 function material(tex, table, frag, o) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...lampU, tB: { value: tex }, uTab: { value: table.map((t) => new THREE.Color(...t.c)) }, uT: lampU.uTime, uPack: { value: o.pack ?? 0 }, uVar: { value: o.vary ?? 0 } },
+    uniforms: { ...lampU, tB: { value: tex }, uTab: { value: table.map((t) => new THREE.Color(...t.c)) }, uT: lampU.uTime, uPack: { value: o.pack ?? 0 }, uVar: { value: o.vary ?? 0 }, uArmy: { value: o.army ?? 0 } },
     vertexShader: `
 ${frag ? '' : '#define SPOTS 5'}
 attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO;
 attribute vec4 iA; attribute vec4 iB; attribute vec4 iC;   // xyz yaw | clip, phase, scale, seed | clip2, blend, pitch, -
 uniform highp sampler2D tB; uniform vec3 uTab[8]; uniform float uPack, uVar;
-varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR;
+varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK; uniform float uArmy;
 ${frag ? 'uniform float uTime;' : LAMP_GLSL}
+${CAMO}
 void bone(int row, float bi, float w, inout vec4 a, inout vec4 b, inout vec4 c) { int x = int(bi) * 3; a += texelFetch(tB, ivec2(x, row), 0) * w; b += texelFetch(tB, ivec2(x + 1, row), 0) * w; c += texelFetch(tB, ivec2(x + 2, row), 0) * w; }
 float h11(float n) { return fract(sin(n * 78.233) * 43758.5453); }
 void main() {
@@ -64,7 +65,8 @@ void main() {
     col = mix(col, vec3(0.045, 0.034, 0.022), clamp(0.25 + s2 * 0.45 + aEx.y * 0.35 + smoothstep(0.9, 0.1, position.y) * 0.4, 0.0, 0.88));
     col = mix(col, vec3(0.050, 0.007, 0.005), clamp(aEx.z * 1.5 * step(0.2, s3), 0.0, 1.0) * 0.85);
   }
-  col *= mix(1.0, 0.65, aEx.y);
+  col *= mix(1.0, 0.65, aEx.y); vB = vec4(position, h11(iB.w) * 9.0); vK = vec2(w[1] + w[4] * 0.8 + w[5] * 0.8, w[0] + w[5] * 0.7 + w[6] + w[2] * 0.4) * uArmy;
+  ${frag ? '' : 'if (uArmy > 0.5) col = mix(col, camo(col, position, vB.w), clamp(vK.x, 0.0, 1.0));'}
   vA = clamp(aAO, 0.0, 1.0) * mix(1.0, smoothstep(-0.35, 1.72, ly) * 0.93 + 0.07, uPack * (1.0 - 0.75 * k * 0.0));
   vC = col; vR = 0.75;
   ${frag ? '' : 'vec3 d, s; hallLight(wp, vN, normalize(cameraPosition - wp), 0.7, d, s); vC = vC * d * vA + s * vA * 0.4;'}
@@ -72,9 +74,13 @@ void main() {
 }`,
     fragmentShader: `
 #define SPOTS 5
-varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR;
-${frag ? LAMP_GLSL : ''}
-void main() { ${frag ? 'vec3 n = normalize(vN), d, s; hallLight(vP, n, normalize(cameraPosition - vP), 0.65, d, s); gl_FragColor = vec4(vC * d * vA + s * vA * 0.6, 1.0);' : 'gl_FragColor = vec4(vC, 1.0);'} }`,
+varying vec3 vC; varying vec3 vP; varying vec3 vN; varying float vA; varying float vR; varying vec4 vB; varying vec2 vK;
+${frag ? LAMP_GLSL + CAMO : ''}
+void main() { ${frag ? `vec3 n = normalize(vN), d, s, c = vC; float px = length(fwidth(vB.xyz)), cl = clamp(vK.x, 0.0, 1.0), hd = clamp(vK.y, 0.0, 1.0), near = 1.0 - smoothstep(0.002, 0.012, px);
+  if (cl > 0.02) c = mix(c, camo(c, vB.xyz, vB.w), cl);
+  float h = (vn3(vB.xyz * vec3(26.0, 17.0, 26.0) + vB.w) * 0.010 + vn3(vB.xyz * 95.0) * 0.0022) * (1.0 - hd * 0.85) * near; vec3 px1 = dFdx(vP), py1 = dFdy(vP), r1 = cross(py1, n), r2 = cross(n, px1); float det = dot(px1, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
+  vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55), wear = smoothstep(0.90, 1.02, vA) * hd; c = mix(c, c * 2.2 + 0.012, wear * 0.5); c *= 0.86 + 0.28 * vn3(vB.xyz * 7.0 + vB.w); c = mix(c, vec3(0.30, 0.285, 0.26), smoothstep(0.55, 0.0, vB.y) * (0.25 + 0.5 * vn3(vB.xyz * 19.0)) * step(0.01, vK.x + vK.y) * 0.7);
+  hallLight(vP, n, V, mix(0.72, 0.32, hd), d, s); gl_FragColor = vec4(c * d * ao + s * ao * mix(0.5, 1.9, hd), 1.0);` : 'gl_FragColor = vec4(vC, 1.0);'} }`,
   });
 }
 
@@ -126,4 +132,8 @@ export class Horde {
     for (const l of L) { l.g.instanceCount = l.c; for (const a of l.at) { a.clearUpdateRanges(); a.addUpdateRange(0, l.c * 4); a.needsUpdate = true; } }
   }
 }
+const CAMO = `float vh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(vh(i), vh(i + vec3(1, 0, 0)), f.x), mix(vh(i + vec3(0, 1, 0)), vh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(vh(i + vec3(0, 0, 1)), vh(i + vec3(1, 0, 1)), f.x), mix(vh(i + vec3(0, 1, 1)), vh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+vec3 camo(vec3 c, vec3 b, float s) { b = floor(b * 130.0) / 130.0; float a1 = vn3(b * vec3(11.0, 8.0, 11.0) + s) + vn3(b * 31.0 + s) * 0.35, a2 = vn3(b * vec3(13.0, 9.0, 13.0) + 7.0 + s) + vn3(b * 37.0) * 0.35; c = mix(c, c * 0.36, step(0.78, a1)); return mix(c, c * 2.15 + 0.008, step(0.86, a2)); }
+`;
 const o2 = (react, seed) => (react ? react[Math.floor((seed * 13.7) % react.length)] : 0);

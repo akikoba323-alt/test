@@ -1,8 +1,8 @@
  // Quality presets and the per-frame list of visible lamp glows handed to the haze pass.
 export const QUALITY = {
   ultra: { name: '最高', scale: 1, msaa: 4, ao: true, lens: true, blur: true, bloom: 6, shadow: 2048, crowdGap: 0.68, crowdNear: 90, dpr: 1.5, tex: 1024, crowdMid: 1300, troopNear: 40 },
-  high: { name: '高', scale: 1, msaa: 2, ao: true, lens: true, blur: true, bloom: 6, shadow: 1024, crowdGap: 0.72, crowdNear: 60, dpr: 1.25, tex: 1024, crowdMid: 900, troopNear: 26 },
-  medium: { name: '中', scale: 0.85, msaa: 0, ao: true, lens: true, blur: true, bloom: 5, shadow: 1024, crowdGap: 0.86, crowdNear: 24, dpr: 1, tex: 512, crowdMid: 420, troopNear: 12 },
+  high: { name: '高', scale: 1, msaa: 2, ao: true, lens: true, blur: true, bloom: 6, shadow: 1024, crowdGap: 0.72, crowdNear: 40, dpr: 1.25, tex: 1024, crowdMid: 480, troopNear: 26 },
+  medium: { name: '中', scale: 0.85, msaa: 0, ao: true, lens: true, blur: true, bloom: 5, shadow: 1024, crowdGap: 0.86, crowdNear: 24, dpr: 1, tex: 512, crowdMid: 240, troopNear: 12 },
   low: { name: '低', scale: 0.62, msaa: 0, ao: false, lens: false, blur: false, bloom: 5, shadow: 512, crowdGap: 1.02, crowdNear: 10, dpr: 1, tex: 512, crowdMid: 180, troopNear: 5 },
 };
 import { LAMPS } from '../mine/plan.js';

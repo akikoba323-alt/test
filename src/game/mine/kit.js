@@ -1,7 +1,7 @@
 // Military engineering brought down the shaft: panel bridge, gabion walls, trucks, monorail hoist.
 import { MAT as M } from '../world/geo.js';
 const hs = (n) => { const s = Math.sin(n * 91.7) * 43758.5; return s - Math.floor(s); }, S2 = [-1, 1];
-export const OLIVE = { ...M.armour, w: 0.35 }, PLANK = { c: [0.135, 0.098, 0.062], r: 0.85, m: 0, k: 10, w: 1 }, GALV = { ...M.steel, c: [0.19, 0.195, 0.195], w: 0.5 };
+export const OLIVE = { ...M.armour, w: 0.35 }, PLANK = { c: [0.15, 0.112, 0.074], r: 0.85, m: 0, k: 13, w: 1 }, GALV = { ...M.steel, c: [0.19, 0.195, 0.195], w: 0.5 };
 // steel panel bridge: braced side panels 3 m long, cross beams, planked deck, hung from the roof
 export function bridge(g, gc, end, D, gap, roof) {
   const x0 = D + 0.07;

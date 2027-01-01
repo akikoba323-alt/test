@@ -19,7 +19,7 @@ export class Stage {
     await step('貯蔵槽を掘削', 0.25);
     const lv = this.lv = buildLevel(noise), posts = lv.posts; scene.add(lv.root);
     await step('保管物を搬入', 0.42);
-    const [z1, z2, z3, z4, s1, s2] = await Promise.all(['zombie1', 'zombie2', 'zombie3', 'zombie4', 'soldier1', 'soldier2'].map(loadGeometry));
+    const [z1, z2, z3, z4, z5, s1, s2] = await Promise.all(['zombie1', 'zombie2', 'zombie3', 'zombie4', 'zombie5', 'soldier1', 'soldier2'].map(loadGeometry));
     // ---- the stored
     const gap = q.crowdGap, P = [], E = 15.2; let cn = 0;
     for (let z = 2.2; z < LEN - 3; z += gap * 0.87) { const odd = Math.round(z / (gap * 0.87)) % 2; for (let x = -E; x < E; x += gap) {
@@ -29,7 +29,7 @@ export class Stage {
     // the fallen: they are what the others climb on
     const lie = []; for (let k = 0; k < 900; k++) { const a = h(k + 0.13) * 6.283, r = Math.sqrt(h(k + 0.71)), c = [[3.6, 72, 5.6, 8.8], [-11.5, 34, 4.4, 9], [12, 54, 3.8, 9], [-12, 112, 4, 10]][k < 420 ? 0 : k < 580 ? 1 : k < 740 ? 2 : 3]; const x = c[0] + Math.cos(a) * r * c[2], z = c[1] + Math.sin(a) * r * c[3]; if (Math.abs(x) < E) lie.push([x, z]); }
     const extra = 10; this.nStored = P.length + lie.length;
-    const dead = this.dead = new Horde(this.nStored + extra, bakeClips(DEAD_CLIPS), TABLES.zombie, [{ geo: z1, max: q.crowdNear, dist: 13, frag: true }, { geo: z2, max: q.crowdMid ?? 900, dist: 27, frag: false }, { geo: z3, max: 4200, dist: 62, frag: false }, { geo: z4, max: 14000, dist: 1e9, frag: false }], { pack: 1, vary: 1, react: [3, 4, 3, 5, 4] });
+    const dead = this.dead = new Horde(this.nStored + extra, bakeClips(DEAD_CLIPS), TABLES.zombie, [{ geo: z1, max: q.crowdNear, dist: 12, frag: true }, { geo: z2, max: q.crowdMid ?? 500, dist: 20, frag: false }, { geo: z3, max: 1900, dist: 38, frag: false }, { geo: z4, max: 5200, dist: 70, frag: false }, { geo: z5, max: 14000, dist: 1e9, frag: false }], { pack: 1, vary: 1, react: [3, 4, 3, 5, 4] });
     P.forEach(([x, z], i) => { const up = pile(x, z), on = up > 0.9; dead.set(i, x, PIT + up + (on ? (h(i + 4) - 0.5) * 0.5 : 0), z, on && h(i + 3) < 0.7 ? Math.atan2(3.4 - x, 72 - z) * (z > 60 && z < 84 ? 1 : 0) + (h(i) - 0.5) : h(i + 0.2) * 6.283, on ? (h(i + 8) < 0.55 ? 6 : 5) : [0, 0, 1, 2, 1, 0, 2][Math.floor(h(i + 0.6) * 7)], h(i + 0.8), 0.93 + h(i + 0.5) * 0.14, h(i + 0.11) * 977); });
     lie.forEach(([x, z], k) => { const i = P.length + k, up = pile(x, z), f = h(k + 0.4) < 0.5 ? 1 : -1; dead.set(i, x, PIT + up + 0.02 - h(k) * 0.12, z, h(k + 0.9) * 6.283, k % 3, h(k + 0.2), 0.95 + h(k + 0.6) * 0.1, h(k + 0.33) * 611); dead.C[i * 4 + 2] = f * (1.35 + h(k + 0.8) * 0.3); dead.live[i] = 0; });
     for (let k = 0; k < extra; k++) { const i = this.nStored + k; dead.set(i, 0, -200, 0, h(k) * 6, 1, h(k + 5), 0.95 + h(k) * 0.1, k * 31.7); dead.live[i] = 0; }
@@ -40,7 +40,7 @@ export class Stage {
     for (const [x, y, z, yaw] of posts.officers) T.push([x, y, z, yaw, 6]);
     this.patrol = []; for (const [x, y, z, d] of posts.squads) for (let k = 0; k < 14; k++) { this.patrol.push({ i: T.length, x: x + (k % 2 ? 0.55 : -0.55), y, z: z + Math.floor(k / 2) * 1.35, d, v: 1.2 }); T.push([0, y, 0, 0, 2]); }
     this.guards = []; for (const [x, z, yaw, c] of [[-4.6, 104.2, Math.PI - 0.5, 0], [4.4, 103.0, Math.PI + 0.4, 1], [-1.6, 105.4, Math.PI, 0], [2.1, 105.6, Math.PI - 0.2, 6]]) { this.guards.push(T.length); T.push([x, 0, z, yaw, c]); }
-    const tr = this.troops = new Horde(T.length, bakeClips(TROOP_CLIPS), TABLES.soldier, [{ geo: withRifle(s1, rf), max: q.troopNear ?? 26, dist: 34, frag: true }, { geo: withRifle(s2, rf), max: 420, dist: 1e9, frag: false }], { pack: 0, vary: 0 });
+    const tr = this.troops = new Horde(T.length, bakeClips(TROOP_CLIPS), TABLES.soldier, [{ geo: withRifle(s1, rf), max: q.troopNear ?? 26, dist: 26, frag: true }, { geo: withRifle(s2, rf), max: 420, dist: 1e9, frag: true }], { pack: 0, vary: 0, army: 1 });
     T.forEach(([x, y, z, yaw, c], i) => tr.set(i, x, y, z, yaw, c, h(i + 0.3), 1.0 + h(i) * 0.05, i * 17.3)); scene.add(tr.group);
 
     // ---- searchlights: every head turns, the four that matter to the view throw a real beam

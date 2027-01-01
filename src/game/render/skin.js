@@ -12,9 +12,9 @@ export const TABLES = {
     { c: lin(30, 40, 42), r: 0.06, k: 0 }, { c: lin(190, 187, 172), r: 0.56, k: 6 }, { c: lin(27, 27, 28), r: 0.5, k: 2 }, { c: lin(46, 62, 58), r: 0.42, k: 2 },
     { c: lin(42, 40, 35), r: 0.85, k: 1 }, { c: lin(196, 142, 34), r: 0.36, k: 0 }, { c: lin(74, 76, 75), r: 0.48, k: 0 }, { c: lin(150, 58, 32), r: 0.6, k: 0 },
   ],
-  soldier: [
-    { c: lin(12, 13, 14), r: 0.06, k: 0 }, { c: lin(76, 80, 76), r: 0.88, k: 1 }, { c: lin(27, 27, 28), r: 0.55, k: 2 }, { c: lin(44, 43, 40), r: 0.7, k: 2 },
-    { c: lin(60, 63, 58), r: 0.86, k: 1 }, { c: lin(74, 77, 72), r: 0.5, k: 0 }, { c: lin(33, 34, 35), r: 0.42, k: 0 }, { c: lin(206, 204, 192), r: 0.6, k: 1 },
+  soldier: [ // charcoal against white salt
+    { c: lin(10, 12, 14), r: 0.06, k: 0 }, { c: lin(70, 74, 78), r: 0.9, k: 9 }, { c: lin(27, 27, 28), r: 0.6, k: 2 }, { c: lin(34, 34, 35), r: 0.72, k: 2 },
+    { c: lin(44, 47, 50), r: 0.86, k: 9 }, { c: lin(58, 61, 64), r: 0.5, k: 0 }, { c: lin(25, 26, 27), r: 0.38, k: 0 }, { c: lin(214, 212, 200), r: 0.6, k: 1 },
   ],
   zombie: [
     { c: lin(142, 136, 116), r: 0.52, k: 3 }, { c: lin(122, 126, 128), r: 0.9, k: 1 }, { c: lin(50, 54, 66), r: 0.92, k: 1 }, { c: lin(38, 34, 31), r: 0.6, k: 2 },
@@ -39,6 +39,10 @@ export function print(text) { // lettering sewn or sprayed on a back
   if (prints[text]) return prints[text]; const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'); g.clearRect(0, 0, 1024, 256); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 218px "Noto Sans JP","Hiragino Sans","Yu Gothic","Noto Sans CJK JP","IPAGothic",sans-serif'; g.fillText(text, 512, 136, 1000);
   const t = prints[text] = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
+const CAMO = `float vh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(vh(i), vh(i + vec3(1, 0, 0)), f.x), mix(vh(i + vec3(0, 1, 0)), vh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(vh(i + vec3(0, 0, 1)), vh(i + vec3(1, 0, 1)), f.x), mix(vh(i + vec3(0, 1, 1)), vh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+vec3 camo(vec3 c, vec3 b, float s) { b = floor(b * 130.0) / 130.0; float a1 = vn3(b * vec3(11.0, 8.0, 11.0) + s) + vn3(b * 31.0 + s) * 0.35, a2 = vn3(b * vec3(13.0, 9.0, 13.0) + 7.0 + s) + vn3(b * 37.0) * 0.35; c = mix(c, c * 0.36, step(0.78, a1)); return mix(c, c * 2.15 + 0.008, step(0.86, a2)); }
+`;
 export function skinMaterial(table, noise, opts = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0 });
   const u = {
@@ -47,7 +51,7 @@ export function skinMaterial(table, noise, opts = {}) {
     tNoise: { value: noise },
     uEmit: { value: new THREE.Color(...(opts.emit || [0, 0, 0])) },
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
-    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, tPrint: { value: print(opts.print || '東和倉庫') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
+    uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(opts.print || '東和倉庫') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
   m.userData.u = u;
   m.customProgramCacheKey = () => 'game-skin' + (opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
@@ -62,7 +66,8 @@ vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
 uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform vec3 uEmit; uniform float uBlood, uWet, uGrime, uSplat; uniform vec4 uTear; uniform float uCivil; uniform sampler2D tPrint; uniform vec3 uGaze;   // gaze x, y, eyelid opening
-float gRgh, gSSS, gAO;
+float gRgh, gSSS, gAO; uniform float uArmy;
+${CAMO}
 ${COLOR_FN}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
@@ -110,7 +115,7 @@ float gH;
       alb = mix(vec3(0.62, 0.57, 0.53) * (1.0 - 0.35 * smoothstep(0.5, 1.0, abs(e.x))), iris, ir); alb = mix(alb, vec3(0.004), pu); alb *= 0.55 + 0.45 * smoothstep(0.46, 0.05, e.y); rg = 0.07; live = 0.0;
     }
   }
-  if (coat > 0.01) { // work coat: twill, seams with their stitching, company print
+  if (uArmy > 0.5) { alb = mix(alb, camo(alb, bp, 1.0), coat); gH += coat * (fine * sin((bp.x + bp.y) * 2100.0) * 0.0002 + mid * nC.g * 0.0012); } else if (coat > 0.01) { // work coat: twill, seams with their stitching, company print
     gH += coat * fine * (sin((bp.x + bp.y) * 2100.0 + bp.z * 900.0) * 0.00020 + nC.g * 0.0006); float ax = abs(bp.x), back = step(bp.z, -0.02);
     float s1 = abs(bp.y - (1.405 + ax * ax * 1.2)), s2 = abs(ax - (0.118 + (bp.y - 1.1) * 0.05)); float sd = min(mix(1.0, s1, back * step(ax, 0.19)), mix(1.0, s2, back * step(1.0, bp.y) * step(bp.y, 1.405))); sd = min(sd, abs(bp.y - 0.979)); float w1 = max(px, 0.0006);
     gH -= coat * (1.0 - smoothstep(0.0009, 0.0026, sd)) * 0.0016 * mid; float st = (1.0 - smoothstep(0.0, w1, abs(sd - 0.0045) - 0.0004)) * step(0.35, fract((ax * 1.0 + bp.y) * 260.0)) * fine; alb = mix(alb, alb * 1.5, coat * st * 0.7); alb *= 1.0 - coat * (1.0 - smoothstep(0.0, 0.0022 + px, sd)) * 0.35;
