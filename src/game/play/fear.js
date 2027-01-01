@@ -12,7 +12,7 @@ export class Dread {
   step(dt, near, locked = false) {
     const b = this.b, n = this.n, sp = Math.hypot(b.vel.x, b.vel.z), d = near ? near.dist : 99, want = near ? smooth(9, 3, d) : 0; this.k = damp(this.k, want, want > this.k ? 5 : 0.5, dt); const k = this.k, w = this.w;
     if (k < 0.01 && !this.trip && this.g < 0.01) { if (this.on) { n.with = null; n.low = 0; b.style.stride = this.s0; b.style.cvT = b.style.sdW = 0; this.on = false; } return; } this.on = true;
-    const to = near ? wrap(Math.atan2(near.pos.x - b.pos.x, near.pos.z - b.pos.z) - b.yaw) : 0, run = smooth(1.8, 3, sp), facing = near && Math.abs(to) < 1.3 ? smooth(4.2, 2.2, d) * (1 - run) : 0; this.g = damp(this.g, facing, facing > this.g ? 9 : 1.6, dt); const g = this.g;
+    const to = near ? wrap(Math.atan2(near.pos.x - b.pos.x, near.pos.z - b.pos.z) - b.yaw) : 0, run = smooth(1.8, 3, sp), facing = near && Math.abs(to) < 1.3 ? smooth(4.2, 2.2, d) * (1 - run) : 0; this.seen = facing > 0.05 ? (this.seen || 0) + dt : 0; if (facing > this.g || this.gv > 0) { const go = this.seen > 0.2 ? facing : Math.min(facing, this.g), c = (this.gv || 0) + 15 * (this.g - go), e = Math.exp(-15 * dt), x = go + (this.g - go + c * dt) * e; this.gv = ((this.gv || 0) - 15 * c * dt) * e; this.g = x; } else { this.gv = 0; this.g = damp(this.g, facing, 1.6, dt); } const g = this.g;       // his hands are up a good third of a second after it is there
     // the steps come quicker, shorter and less even
     b.style.stride = this.s0 * (1 - 0.07 * k * run); b.style.cvT = 0.05 * k; b.style.sdW = 0.014 * k * run;
     // running from it: a look over the shoulder, not at regular times
@@ -28,7 +28,7 @@ export class Dread {
     n.with = w; n.low = 0.05 * g + 0.10 * low + 0.02 * k;
   }
   stumble() { if (!this.trip) this.trip = { t: 0 }; }
-  end() { this.n.with = null; this.n.low = 0; this.k = this.g = 0; this.glance = this.trip = null; this.b.style.stride = this.s0; this.b.style.cvT = this.b.style.sdW = 0; this.on = false; }
+  end() { this.n.with = null; this.n.low = 0; this.k = this.g = this.gv = this.seen = 0; this.glance = this.trip = null; this.b.style.stride = this.s0; this.b.style.cvT = this.b.style.sdW = 0; this.on = false; }
 }
 
 // the board goes out of his hand with the first fright, turns over once and lies where it fell

@@ -1,6 +1,6 @@
 // Looks at a sculpt without a browser: a small software renderer (key light with its shadow, sky, rim, creases).
 //   node tools/game/clay.mjs OUT.png NAME "ANGLE,TILT,CX,CY,HEIGHT" ...     metres; angle 0 = from the front, 90 = their left side
-// NAME: a baked model (jonah0), or live:jonah0 to sculpt the head from the code right now (about ten seconds).
+// NAME: a baked model (jonah0), set:FILE for things of the world (see props below), or live:jonah0 to sculpt the head from the code right now (about ten seconds).
 // W H size of one picture, C columns, POSE=stand|reach|sit|walk puts a baked body on its feet, GREY=1 plain clay, BALD=1,
 // CELL=0.0016 how fine a live head is, KEY=40 where the key light stands, MOUTH=5 degrees of open jaw
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module';
@@ -53,5 +53,7 @@ function picture(m, view, file) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { acc.fill(0); for (let y = 0; y < SS; y++) for (let x = 0; x < SS; x++) { const k = ((j * SS + y) * w + i * SS + x) * 3; for (let c = 0; c < 3; c++) { const v = shade[k + c] * 0.95; acc[c] += Math.min(1, v * (2.51 * v + 0.03) / (v * (2.43 * v + 0.59) + 0.14)); } } for (let c = 0; c < 3; c++) B[(j * W + i) * 3 + c] = Math.round(255 * (acc[c] / SS / SS) ** (1 / 2.2)); }
   fs.writeFileSync(file, Buffer.concat([Buffer.from(`P6 ${W} ${H} 255\n`), B]));
 }
-const files = []; let m = null; for (const a of rest) { if (/^-?[\d.]+(,|$)/.test(a)) { const f = `${out}.${files.length}.ppm`; picture(m, a, f); files.push(f); } else m = a.startsWith('live:') ? liveHead(...a.slice(5).split(':')) : baked(a); }
+// things from the world: a module whose default export gets Geo and returns one or more of them
+async function props(file) { const { Geo } = await import('../../src/game/world/geo.js'), P = [], N = [], I = [], A = []; let bad = 0; for (const g of [(await import(path.resolve(file))).default(Geo)].flat()) for (const b of g.map.values()) { const o = P.length / 3; for (const v of b.p) P.push(v); for (const v of b.n) N.push(v); for (const v of b.c) A.push(v); for (const i of b.i) I.push(i + o); } for (let t = 0; t < I.length; t += 3) { const q = (a, k) => P[I[t + a] * 3 + k], u = [0, 1, 2].map((k) => q(1, k) - q(0, k)), v = [0, 1, 2].map((k) => q(2, k) - q(0, k)), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], s = [0, 1, 2].map((k) => N[I[t] * 3 + k] + N[I[t + 1] * 3 + k] + N[I[t + 2] * 3 + k]); if (n[0] * s[0] + n[1] * s[1] + n[2] * s[2] < -1e-12) bad++; } console.log(`${file}: ${I.length / 3} triangles, ${bad} of them inside out`); return { P, N, I, A, AO: new Float32Array(P.length / 3).fill(1) }; }
+const files = []; let m = null; for (const a of rest) { if (/^-?[\d.]+(,|$)/.test(a)) { const f = `${out}.${files.length}.ppm`; picture(m, a, f); files.push(f); } else if (a.startsWith('set:')) m = await props(a.slice(4)); else m = a.startsWith('live:') ? liveHead(...a.slice(5).split(':')) : baked(a); }
 execFileSync('python3', [path.join(root, 'tools/sheet.py'), E.C || String(Math.min(4, files.length)), out, ...files]); for (const f of files) fs.unlinkSync(f);

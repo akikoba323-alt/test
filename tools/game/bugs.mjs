@@ -1,9 +1,9 @@
 // Plays a stretch of the game without pictures and looks for everything that would look wrong:
-// node tools/game/bugs.mjs FROM SECONDS. Each kind of fault is listed with who, when and how bad.
+// node tools/game/bugs.mjs FROM[,FROM...] SECONDS. Several sections share one browser. Each kind of fault is listed with who, when and how bad.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { serve } from '../serve.mjs';
 import { BOT } from './bot.js';
-const [from = 'start', secs = '60', fps = '60'] = process.argv.slice(2), srv = await serve(0), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 200, height: 120 } }), t0 = Date.now();
+const [list = 'start', secs = '60', fps = '60'] = process.argv.slice(2), parts = list.split(','), from = parts[0], srv = await serve(0), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 200, height: 120 } }), t0 = Date.now();
 p.on('pageerror', (e) => console.log('pageerror', (e.stack || e.message).slice(0, 400))); p.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await p.goto(`http://127.0.0.1:${srv.address().port}/game-dev.html?auto=1&q=low&from=${from === 'start' ? '' : from}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 }); await p.evaluate(BOT);
 await p.evaluate(() => {
@@ -30,6 +30,9 @@ await p.evaluate(() => {
     const h = g.hero.pos, M = F.stuck ||= { x: 0, z: 0, n: 0 }; if (F.go && Math.hypot(h.x - M.x, h.z - M.z) < 0.15 * dt) M.n += dt; else M.n = Math.max(0, M.n - dt * 2); put('stuck s', '', M.n, 9); M.x = h.x; M.z = h.z;
   };
 });
-let t = 0, end = false; while (t < +secs && !end && Date.now() - t0 < 85000) [t, end] = await p.evaluate((fps) => { const g = window.G; for (let i = 0; i < fps * 2 && !F.end; i++) { F.i = (F.i || 0) + 1; const [inp, go] = window.BOTIN(Math.floor(F.i * 30 / fps)); F.go = go; g.step(1 / fps, inp); F.t += 1 / fps; window.CHECK(1 / fps, inp.yaw); } return [F.t, !!F.end]; }, +fps);
-const r = await p.evaluate(() => [...F.hits].map(([k, h]) => [k, h])); console.log(`== ${from}: ${t.toFixed(0)}s${end ? ' reached the end' : ''}, ${r.length} kinds of fault`); for (const [k, h] of r.sort((a, c) => c[1].n - a[1].n)) console.log(`  ${k.padEnd(34)} x${String(h.n).padEnd(5)} worst ${h.max.toFixed(1).padStart(7)} at ${h.at.toFixed(1)}s z${(h.z ?? 0).toFixed(1)} 「${h.log.slice(0, 18)}」`);
+for (const from of parts) {
+  if (from !== parts[0]) await p.evaluate((n) => { const g = window.G; F.t = 0; F.hits.clear(); F.prev.clear(); F.log = ''; F.end = F.stuck = F.yaw = F.cy = undefined; F.i = F.hand = F.bl = 0; g.story.tries = 0; g.story.reset(n); }, from);
+  let t = 0, end = false; const w0 = parts.length > 1 ? Date.now() : t0; while (t < +secs && !end && Date.now() - w0 < 85000) [t, end] = await p.evaluate((fps) => { const g = window.G; for (let i = 0; i < fps * 2 && !F.end; i++) { F.i = (F.i || 0) + 1; const [inp, go] = window.BOTIN(Math.floor(F.i * 30 / fps)); F.go = go; g.step(1 / fps, inp); F.t += 1 / fps; window.CHECK(1 / fps, inp.yaw); } return [F.t, !!F.end]; }, +fps);
+  const r = await p.evaluate(() => [...F.hits].map(([k, h]) => [k, h])); console.log(`== ${from}: ${t.toFixed(0)}s${end ? ' reached the end' : ''}, ${r.length} kinds of fault`); for (const [k, h] of r.sort((a, c) => c[1].n - a[1].n)) console.log(`  ${k.padEnd(34)} x${String(h.n).padEnd(5)} worst ${h.max.toFixed(1).padStart(7)} at ${h.at.toFixed(1)}s z${(h.z ?? 0).toFixed(1)} 「${h.log.slice(0, 18)}」`);
+}
 await b.close(); srv.close();

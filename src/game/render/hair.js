@@ -3,6 +3,7 @@
 // so the outline of a head is never a clean line. Same bones and same buffers as the body underneath.
 import * as THREE from 'three';
 import { patchLamps, lampU } from './lamps.js';
+import { dissolve } from './skin.js';
 
 // len: metres at the crown, side: how much of it is left above the ears, cell: spacing of strands, lean: how far
 // they lie over, flow: where they lie to, curl, lock: how strongly tips gather, long: drawn back into a knot
@@ -26,7 +27,7 @@ function scalp(g, top = 9) { // only the triangles hair grows on
 }
 export function addHair(mesh, name, who, seed = 1) {
   const cut = CUTS[name]; if (!cut) return null; const src = mesh.geometry, g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatB', 'aAO']) g.setAttribute(k, src.attributes[k]); g.setIndex(scalp(src, cut.below)); if (!g.index.count) return null; g.boundingSphere = src.boundingSphere;
-  const u = { uN: { value: 12 }, uLen: { value: new THREE.Vector4(cut.len, cut.side, cut.lean, cut.cell) }, uFlow: { value: new THREE.Vector3(...cut.flow) }, uCurl: { value: new THREE.Vector4(cut.curl, cut.lock, cut.long || 0, seed * 7.13) }, uHair: { value: new THREE.Color(...who.hair) }, uOld: { value: who.old }, uThin: { value: cut.thin || 0 } };
+  const u = { uN: { value: 12 }, uLen: { value: new THREE.Vector4(cut.len, cut.side, cut.lean, cut.cell) }, uFlow: { value: new THREE.Vector3(...cut.flow) }, uCurl: { value: new THREE.Vector4(cut.curl, cut.lock, cut.long || 0, seed * 7.13) }, uHair: { value: new THREE.Color(...who.hair) }, uOld: { value: who.old }, uThin: { value: cut.thin || 0 }, uGone: { value: 0 } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'hair'; m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -54,6 +55,7 @@ ${TAPER}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.55;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hAO; reflectedLight.directDiffuse *= mix(0.45, 1.0, hAO); reflectedLight.directSpecular *= hAO * 0.7; reflectedLight.indirectSpecular *= hAO * 0.6;')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');
+    sh.fragmentShader = dissolve(sh.fragmentShader);
     patchLamps(sh, { ao: 'hAO', fade: true, hair: true });
   };
   const h = new THREE.SkinnedMesh(g, m); h.frustumCulled = false; h.castShadow = false; h.receiveShadow = mesh.receiveShadow; h.renderOrder = 1; mesh.add(h); h.updateMatrixWorld(true); h.bind(mesh.skeleton, mesh.bindMatrix); h.userData.full = 12; h.userData.u = u; mesh.userData.hair = h; layers(h, 12); return h;
