@@ -289,17 +289,18 @@ export class Body {
     const B = this.b, W = this.rw ||= new THREE.Vector3(), E = this.handE, full = this.armLen ||= (B.farmL.position.length() + B.handL.position.length()) * 0.978; if (!E || (W.lengthSq() < 1e-7 && E.L.w < 0.05 && E.R.w < 0.05)) return;
     if (W.lengthSq() > 1e-7) {
       worldQuat(B.head, q2); const a = W.length(); v1.copy(W).applyAxisAngle(UP, this.yaw).divideScalar(a);
-      for (const [n, k] of [['sp1', 0.30], ['sp2', 0.36], ['chest', 0.34]]) { worldQuat(B[n], q1); setWorldQuat(B[n], qy.setFromAxisAngle(v1, a * k).multiply(q1)); B[n].updateMatrixWorld(true); }
+      for (const [n, k] of [['hips', 0.34], ['sp1', 0.30], ['sp2', 0.36], ['chest', 0.34]]) { worldQuat(B[n], q1); setWorldQuat(B[n], qy.setFromAxisAngle(v1, a * k).multiply(q1)); B[n].updateMatrixWorld(true); }
       worldQuat(B.head, q1); setWorldQuat(B.head, q1.slerp(q2, 0.75)); B.head.updateMatrixWorld(true);
     }
     const P = v3.setFromMatrixPosition(B.sp2.matrixWorld), add = sv.set(0, 0, 0);
     for (const s of ['L', 'R']) { const h = E[s]; if (h.w < 0.05) continue; v1.copy(h.p); if (h.qw > 0.002) v1.addScaledVector(sw.set(0, 0.075, 0).applyQuaternion(h.q), h.qw); const S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld); v1.sub(S0); const l = v1.length(), e = clamp(l - full, 0, 0.3) * h.w; if (e <= 0) continue; S0.sub(P); const r2 = Math.max(0.05, S0.lengthSq()); add.add(S0.cross(v1.multiplyScalar(e / l)).divideScalar(r2)); }
-    add.applyAxisAngle(UP, -this.yaw); W.addScaledVector(add, Math.min(0.5, dt * 15)).multiplyScalar(Math.exp(-dt * 0.7)); const m = W.length(); if (m > 0.62) W.multiplyScalar(0.62 / m);
+    add.applyAxisAngle(UP, -this.yaw); W.addScaledVector(add, Math.min(0.5, dt * 15)).multiplyScalar(Math.exp(-dt * 0.7)); const m = W.length(); if (m > 0.80) W.multiplyScalar(0.80 / m);
   }
   // hand.p is the palm contact point in world space, hand.q the world rotation of the hand
   solveHand(s) {
     const h = this.handE[s], B = this.b; if (h.w <= 0.002) return;
     v1.copy(h.p); if (h.qw > 0.002) { v3.set(0, 0.075, 0).applyQuaternion(h.q); v1.addScaledVector(v3, h.qw); }
+    h.miss = Math.max(0, v3.setFromMatrixPosition(B['uarm' + s].matrixWorld).distanceTo(v1) - (B['farm' + s].position.length() + B['hand' + s].position.length()));   // metres the arm is short of it
     twoBone(B['uarm' + s], B['farm' + s], B['hand' + s], v1, h.pole, false, h.w);
     if (h.qw > 0.002) { worldQuat(B['hand' + s], q2); q2.slerp(h.q, h.w * h.qw); setWorldQuat(B['hand' + s], q2); }
   }
