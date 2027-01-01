@@ -73,7 +73,7 @@ export function buildMesh(def, rig, lod = 0) {
     for (const b of allowed) {
       const d = segDist(x, y, z, J[b], tip[b]);
       let w = 1 / Math.pow(d * d + 0.0003, 2);   // a waistband stays on the hips whatever the thighs and the spine do, the top of a shoulder on the collarbone
-      if (b.startsWith('thigh')) w *= 1 - step3(0.875, 0.965, y); else if (b.startsWith('uarm')) { const A = J[b], E = J[b.replace('uarm', 'farm')], l = A.distanceTo(E); w *= 0.03 + step3(-0.030, 0.050, ((x - A.x) * (E.x - A.x) + (y - A.y) * (E.y - A.y) + (z - A.z) * (E.z - A.z)) / l); } else if (b === 'sp1' || b === 'sp2' || b === 'chest') w *= 0.0001 + step3(0.935, 1.055, y);
+      if (b.startsWith('thigh')) w *= 1 - step3(0.875, 0.965, y); else if (b.startsWith('uarm')) { const A = J[b], E = J[b.replace('uarm', 'farm')], l = A.distanceTo(E); w *= 0.03 + step3(-0.030, 0.050, ((x - A.x) * (E.x - A.x) + (y - A.y) * (E.y - A.y) + (z - A.z) * (E.z - A.z)) / l); } else if (b.startsWith('clav')) w *= 0.02 + step3(0.034, 0.086, Math.abs(x)); else if (b === 'sp1' || b === 'sp2' || b === 'chest') w *= 0.0001 + step3(0.935, 1.055, y);
       if (BONE_INDEX[b] === undefined) throw new Error('unknown bone ' + b);
       W[v * NB + BONE_INDEX[b]] += w; tot += w;
     }
@@ -94,11 +94,12 @@ export function buildMesh(def, rig, lod = 0) {
   // a definition may say outright what follows one bone (the jaw)
   if (def.follow) for (let v = 0; v < nV; v++) { if (given[v]?.keep) continue; const [bone, w] = def.follow(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], rig), i = BONE_INDEX[bone], o = v * NB; if (w === undefined) continue; const r = 1 - W[o + i]; for (let b = 0; b < NB; b++) W[o + b] = b === i ? w : r > 1e-4 ? W[o + b] / r * (1 - w) : b === BONE_INDEX.head ? 1 - w : 0; }
 
+  const stick = [];
   // what is sewn on moves exactly like the cloth it is sewn to: it takes the weights of the nearest sculpted points
   if (hard0 < nV && !lod) { const C = 0.012, cells = new Map(), key = (x, y, z) => (Math.floor(x / C) + 512) * 1048576 + (Math.floor(y / C) + 512) * 1024 + Math.floor(z / C) + 512; let any = false; for (let v = hard0; v < nV; v++) if (given[v].cling) { any = true; break; }
     if (any) { for (let v = 0; v < hard0; v++) { if (edge[v]) continue; const k = key(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); (cells.get(k) || cells.set(k, []).get(k)).push(v); }
       const acc = new Float64Array(NB); for (let v = hard0; v < nV; v++) { const ms = given[v].cling; if (!ms) continue; const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], L = []; for (let R = 1; R < 5 && !L.length; R++) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) for (const u of cells.get(key(x + a * C, y + b * C, z + c * C)) || []) { let w = 0; for (const m of ms) w += mat[u * 8 + m]; if (w > 0.6) L.push([Math.hypot(pos[u * 3] - x, pos[u * 3 + 1] - y, pos[u * 3 + 2] - z), u]); }
-        if (!L.length) continue; let d0 = 9; for (const [d] of L) d0 = Math.min(d0, d); acc.fill(0); let t = 0; for (const [d, u] of L) { const q = Math.exp(-(((d - d0) / 0.006) ** 2)); if (q < 0.01) continue; t += q; for (let b = 0; b < NB; b++) acc[b] += W[u * NB + b] * q; } for (let b = 0; b < NB; b++) W[v * NB + b] = acc[b] / t; } } }
+        if (!L.length) continue; let d0 = 9; for (const [d] of L) d0 = Math.min(d0, d); acc.fill(0); let t = 0; const st = stick[v] = []; for (const [d, u] of L) { const q = Math.exp(-(((d - d0) / 0.006) ** 2)); if (q < 0.01) continue; t += q; st.push(u, q); for (let b = 0; b < NB; b++) acc[b] += W[u * NB + b] * q; } for (let b = 0; b < NB; b++) W[v * NB + b] = acc[b] / t; for (let k = 1; k < st.length; k += 2) st[k] /= t; } } }
 
   // cloth folds and other surface displacement, then normals from the displaced triangles
   if (def.displace && !lod) {
@@ -109,6 +110,7 @@ export function buildMesh(def, rig, lod = 0) {
       P.m = mat.subarray(v * 8, v * 8 + 8);
       d[v] = given[v] ? 0 : def.displace(P, rig);
     }
+    for (const v in stick) { const s = stick[v]; for (let k = 0; k < s.length; k += 2) { const u = s[k], q = s[k + 1] * d[u]; if (q) for (let a = 0; a < 3; a++) pos[v * 3 + a] += nrm[u * 3 + a] * q; } }   // and goes where its folds go
     for (let v = 0; v < nV; v++) for (let a = 0; a < 3; a++) pos[v * 3 + a] += nrm[v * 3 + a] * d[v];
     const N = new Float64Array(nV * 3);
     for (let t = 0; t < idx.length; t += 3) {

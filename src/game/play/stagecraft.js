@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { cx } from '../mine/line.js';
 import { hold, palm } from './people.js';
+import { Ramp } from '../actor/alive.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士', H = 'ホルト', W = '女性職員', N = '男性職員';
 export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const K = Math.PI, at = (z, off, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
+export const K = Math.PI, at = (z, off = 0, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 // a hand on a thing that is somewhere in the world. X, Y: see people.js, in the body's own left, up and forward
 export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); };
 // somebody who comes along behind the player, along the way he went
@@ -33,3 +34,5 @@ export const putDown = (box, at1, ry) => { const from = box.position.clone(), q0
   u = Math.min(1, u + dt / 1.5); const e = smooth(0, 0.68, u), s = Math.sin(b.yaw), c = Math.cos(b.yaw), w = k * (1 - smooth(0.74, 0.95, u)); L.set(c, 0, -s); F.set(s, 0, c); box.position.lerpVectors(from, at1, e); box.position.y += 0.05 * Math.sin(Math.PI * e); box.quaternion.slerpQuaternions(q0, q1, e); f.gone = u >= 1; const lean = Math.sin(Math.PI * Math.min(1, u * 0.95)) * k; b.add.sp1 = [9 * lean, 0, 0]; b.add.sp2 = [9 * lean, 0, 0];
   for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.p.copy(box.position).addScaledVector(L, i * (0.185 + 0.06 * smooth(0.70, 0.95, u))).addScaledVector(F, -0.05); H.p.y += 0.06; palm(H, L, V().copy(F).multiplyScalar(-0.9).addScaledVector(L, i * 0.35).setY(0.12)); H.w = w; H.free = 1; H.grip = 0.22; H.pole = (H.pole || V()).copy(L).multiplyScalar(i * 0.7).setY(-0.75).addScaledVector(F, -0.4); }
 }; return f; };
+// both hands winding tape round something that is at `at`
+export const wrap2 = (at) => { const o = { t: 0, a: new Ramp(0.6), n: 0, w: 0.25 }; return (b, k, dt) => { o.t += dt; o.w -= dt; if (o.w < 0) { const T = 0.46 + 0.08 * ((o.n * 7) % 3); o.n++; o.a.go(0.6 + o.n * 2.35, T); o.w = T + 0.14; } o.a.step(dt); const pull = Math.sin(Math.PI * o.a.u), A = b.add, w = o.a.x, s = Math.sin(b.yaw), c = Math.cos(b.yaw); A.sp2 = [12 * k, 0, 0]; A.chest = [(8 + 1.2 * pull) * k, -2.5 * pull * k, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.q = null; H.pole = null; H.grip = i > 0 ? 0.55 + 0.12 * pull : 0.50 + 0.16 * pull; H.w = k; const q = i > 0 ? 0 : w; H.p.set(at.x + c * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - s * 0.03, at.y + (i < 0 ? Math.sin(q) * 0.07 : -0.05), at.z - s * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - c * 0.03); } }; };
