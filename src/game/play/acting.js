@@ -243,6 +243,10 @@ const S = `
 元を止めるしかない。|もとおとめるしかない。|worry|.7
 ……下にも、人がいるのよ。|…したにも、ひとがいるのよ。|sad|.9
 知ってる。|しってる。|sad|.8|nod*0.6
+……止まった。|…とまった。|fear|.7
+鳴らないほうが、いいでしょう。|ならないほうが、いいでしょお。|tired|.7
+それ、持っていくのか。|それ、もっていくのか。|doubt|.6
+空よ。……癖なの。|からよ。…くせなの。|tired|.8
 `;
 // fifth column, optional: what the hands do. name@phrase, then L or R if it matters, then *size: lift@1, beat@0R*0.8
 const cues = (c) => (c || '').split(',').filter(Boolean).map((x) => { const [, n, i, h, z] = x.trim().match(/^(\w+?)(?:@(\d+))?([LR])?(?:\*([\d.]+))?$/); return [n, +(i || 0), h, z ? +z : 1]; });

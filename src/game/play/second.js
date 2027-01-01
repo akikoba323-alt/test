@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { cx, yawAt, UP, LEVELS } from '../mine/line.js';
 import { stageAbove, shift } from './above.js';
-import { hold, sit, palm, carry } from './people.js';
+import { hold, sit, palm } from './people.js';
 import { Prowl } from './prowl.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士', H = 'ホルト', W = '女性職員', N = '男性職員';
@@ -140,16 +140,19 @@ function* mess(st) {
 }
 
 // what it looks like up here after one of them has come down through the pipe
-function dark(st) { const { stage, ductUp } = st.g; if (ductUp.torn === null) { ductUp.tear(-5.35); ductUp.k = 1; ductUp.want = 0; } stage.off.push([-20.4, -13.2, 0.05, 0, -1], [-14.5, -13.2, 0.05, 0, 1], [-19.5, -18.5, 0.05, 0, 1], [-9.6, -4.5, 0.42], [-3, -2, 1.9]); }
+function dark(st) { const { stage, ductUp } = st.g; if (ductUp.torn === null) { ductUp.tear(-5.35); ductUp.k = 1; ductUp.want = 0; } stage.off.push([-20.4, -13.2, 0.05, 0, -1], [-14.5, -13.2, 0.05, 0, 1], [-19.5, -18.5, 0.05, 0, 1], [-9.6, -4.5, 0.55], [-3, -2, 1.9]); }
 // Irena on the floor behind her table, where nobody can see her from the door: the receiver in one hand, a fingernail of the other on it
 function nest(st) {
-  const g = st.g, I = g.people.irena, ph = g.stage.up.phone, n = st.nest = { tap: 1, k: 1, t: 0, n: 0, hit: 0, hold: 1, up: 0 }, q1 = new THREE.Quaternion(), e1 = new THREE.Euler(), pos = V(); I.b.group.visible = true; I.soft = false; I.path.length = 0; I.place(cx(-4.3) + 0.06, -4.24, 0.10); I.look = null; I.face = { down: 0.25 }; ph.off(true); for (const it of Object.values(g.stage.up.items)) it.visible = false;
+  const g = st.g, I = g.people.irena, ph = g.stage.up.phone, n = st.nest = { tap: 1, k: 1, t: 0, n: 0, hit: 0, hold: 1, up: 0 }, m4 = new THREE.Matrix4(), pos = V(), tmp = V(), tip = V(), cap = V(0, 0.5, 0), X = V(), Y = V(), Z = V(), W = V(); I.b.group.visible = true; I.soft = false; I.path.length = 0; I.place(cx(-4.3) + 0.06, -4.24, 0.10); I.look = null; I.face = { down: 0.25 }; ph.off(true); g.stage.up.blank.visible = true; g.stage.up.blank.position.set(cx(-5) - 0.05, 0.934, -4.74); g.stage.up.blank.rotation.set(0, K * 1.5, 0); for (const it of Object.values(g.stage.up.items)) it.visible = false;
   I.act = (b, t, dt, k) => {
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw), u = 1 - n.up; b.hipOff.set(0, (0.135 - (b.P.hipY - 0.014)) * u, -0.02 * u); b.stand.L = [0.07 * u, 0.50 * u]; b.stand.R = [0.01 * u, 0.33 * u]; b.add.sp1 = [7 * u, 0, 0]; b.add.sp2 = [12 * u, 0, 0]; b.add.chest = [9 * u, 0, 0];
     // five, and a rest, and five
     n.t += dt; n.hit = Math.max(0, n.hit - dt * 7); if (n.tap && n.t > (n.n % 5 === 0 ? 2.2 : 0.43)) { n.t = (Math.random() - 0.5) * 0.05; n.n++; n.hit = 1; g.sfx?.put('earpiece', -25, pos, { rate: 0.95 + Math.random() * 0.08, wet: -9, vary: 1 }); }
-    const y = 0.30 + 0.55 * n.up; hold(b, 'L', 0.055, y, 0.235, n.hold, [0.25, 0.1, 0.9], [0.55, -0.80, 0.1], 0.72); hold(b, 'R', -0.035, y + 0.135 + 0.028 * (1 - n.hit), 0.25, n.hold * n.k, [0.35, 0.92, 0.0], [-0.75, 0.25, -0.60], 0.42);
-    b.boneWorld('f2bL', pos).lerp(b.boneWorld('thbL', V()), 0.35); if (ph.set.visible && !n.put) { ph.set.position.copy(pos); ph.set.quaternion.copy(q1.setFromEuler(e1.set(0.25, b.yaw + 0.15, 1.35, 'YXZ'))); ph.cord(); } void s; void c;
+    const l = (x, y, z, v) => v.set(c * x + s * z, y, -s * x + c * z), H = b.hand.L, y = 0.34 + 0.52 * n.up; b.add.sp1[0] += 26 * Math.sin(Math.PI * n.up); b.add.sp2[0] += 16 * Math.sin(Math.PI * n.up);
+    hold(b, 'R', -0.085, y, 0.25, 1, [1, 0, 0.15], [-0.35, -0.25, -0.9], 0.78);
+    if (ph.set.visible && !n.laid) { pos.copy(b.boneWorld('handR', tmp)).lerp(b.boneWorld('f2bR', tip), 0.66).add(l(0.016, 0, 0, tip)); m4.makeBasis(l(-0.10, 0.97, -0.22, X).normalize(), l(-0.97, -0.10, 0.1, Y).addScaledVector(X, -X.dot(Y)).normalize(), Z.crossVectors(X, Y)); ph.set.position.copy(pos); ph.set.quaternion.setFromRotationMatrix(m4); ph.cord(); cap.copy(pos).addScaledVector(X, 0.0865).addScaledVector(Y, -0.030); }
+    // the nail on the cap
+    l(0.72, 0.42, -0.55, W).normalize(); palm(H, l(0.25, 0.90, 0.36, tip), W); H.p.copy(cap).addScaledVector(W, 0.158); H.p.addScaledVector(l(0.3, 0.9, 0, tip), 0.030 * (1 - n.hit)); H.w = n.k; H.free = 1; H.grip = 0.30; H.pole = (H.pole || V()).copy(l(0.7, -0.7, -0.2, tip));
   };
 }
 
@@ -176,22 +179,37 @@ function* shelves(st) {
   ground.zMin = -9.3; yield* st.use({ x: dr.x, z: -9.1 }, '戸を閉める', 1.3); hero.locked = true; st.shot = { pos: at(-7.75, 0.18, 1.48), look: at(-9.9, 0.98, 1.36), fov: 38, rate: 1.3 }; yield* st.goTo(dr.x, -8.95, K); hero.lookAt = at(-12, 0.95, 1.4); yield 1.1; D.racks.rate = 0.55; D.racks.t = 0; yield 2.2; hero.lookAt = null; S()?.click(dr, 0.5); st.still = false; yield 0.8; st.free();
 }
 
+// a box held against the front of somebody who is not as tall as the men; taken up from where it stands
+const hug = (box) => { const from = box.position.clone(), q0 = box.quaternion.clone(), q1 = new THREE.Quaternion(), up = V(0, 1, 0), L = V(), F = V(), to = V(); let u = 0; return (b, t, dt, k) => {
+  u = Math.min(1, u + dt / 1.1); const e = smooth(0.25, 1, u), s = Math.sin(b.yaw), c = Math.cos(b.yaw); L.set(c, 0, -s); F.set(s, 0, c); to.copy(b.pos).addScaledVector(F, 0.35).setY(b.floor + 0.90 + 0.05 * Math.sin(Math.PI * e)); if (b.live) to.addScaledVector(L, b.live[0] * 0.8).addScaledVector(F, b.live[2] * 0.8); box.position.lerpVectors(from, to, e); box.quaternion.slerpQuaternions(q0, q1.setFromAxisAngle(up, b.yaw + K / 2), e);
+  b.add.sp1 = [6 * (1 - e) - 4 * e, 0, 0]; b.add.sp2 = [6 * (1 - e) - 3 * e, 0, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.p.copy(box.position).addScaledVector(L, i * 0.185).addScaledVector(F, -0.05); H.p.y += 0.06; palm(H, L, V().copy(F).multiplyScalar(-0.9).addScaledVector(L, i * 0.35).setY(0.12)); H.w = k * smooth(0, 0.25, u); H.free = 1; H.grip = 0.22; H.pole = (H.pole || V()).copy(L).multiplyScalar(i * 0.7).setY(-0.75).addScaledVector(F, -0.4); }
+}; };
+
 // the record room, and the tapping, which is not on the line any more
 function* record(st) {
   const g = st.g, { hero, mate, stage, ground, cam, ui } = g, S = () => g.sfx, D = stage.up.doors, Ir = g.people.irena, n = st.nest, I = 'イレーナ', up = stage.up;
   st.fade = 0; st.rev = true; st.noRun = true; st.still = false; hero.locked = false; hero.auto = null; hero.crouch = false; hero.lookAt = mate.lookAt = null; st.drone = 0; st.hushK = 0.35; D.racks.t = D.racks.k = 0; ground.zMin = -9.3; ground.zTop = -2.6; mate.hurt = 0.35; cam.view(0, 0.05);
   ui.goal('音のするほうへ'); mate.goal = { z: -8.7, off: 1.35, yaw: 0.4, stay: true }; st.later(1.2, () => st.bg([M, '……まだ、叩いてる。']));
-  while (Math.hypot(hero.pos.x - Ir.pos.x, hero.pos.z + 3.6) > 1.25 || hero.pos.z < -4.35) yield 0;
+  while (hero.pos.z < -4.25) yield 0;
   // he goes down to where she is
-  const s = { x: cx(-3.35) + 0.50, z: -3.36 }, yaw = Math.atan2(Ir.pos.x - s.x, Ir.pos.z - s.z), fc = () => head(Ir.b); st.shot = { pos: at(-3.02, -0.42, 0.92), look: V(Ir.pos.x + 0.04, 0.66, Ir.pos.z), fov: 42, rate: 1.1 }; hero.lookAt = Ir.b; yield* st.goTo(s.x, s.z, yaw); hero.crouch = true; yield 1.5; yield* st.talk([[J, 'イレーナ。'], 1.9, [J, '……俺だ。'], 0.9]);
-  n.tap = 0; yield 0.9; Ir.look = hero.b; Ir.face = {}; { const e = fc(); st.shot = { pos: V(e.x + 0.50, e.y + 0.05, e.z + 0.70), look: V(e.x, e.y - 0.05, e.z), fov: 32, rate: 1.1 }; } yield 1.3;
+  const s = { x: cx(-3.35) - 0.60, z: -3.44 }, yaw = Math.atan2(Ir.pos.x - s.x, Ir.pos.z - s.z), fc = () => head(Ir.b); st.shot = { pos: at(-3.00, 0.86, 0.90), look: at(-4.02, -0.24, 0.74), fov: 47, rate: 1.1 }; hero.lookAt = Ir.b; if (hero.pos.x > s.x + 0.5) { hero.locked = true; yield* st.goTo(cx(-3.1) + 0.45, -3.02, -K / 2); } yield* st.goTo(s.x, s.z, yaw); hero.crouch = true; yield 1.5; yield* st.talk([[J, 'イレーナ。'], 1.9, [J, '……俺だ。'], 0.9]);
+  n.tap = 0; yield 0.9; Ir.look = hero.b; Ir.face = {}; { const e = fc(); st.shot = { pos: V(e.x + 0.06, e.y + 0.02, e.z + 0.84), look: V(e.x, e.y - 0.05, e.z), fov: 32, rate: 1.1 }; } yield 1.3;
   yield* st.talk([[I, '……声を出すと、止まるの。'], 0.9, [J, '戸は閉めた。'], 1.6, [I, '二百八十六番。'], 1.2, [I, '指輪、してた。'], 1.1]);
-  { const e = head(hero.b); st.shot = { pos: V(e.x - 0.62, e.y - 0.06, e.z - 0.52), look: V(e.x, e.y - 0.05, e.z), fov: 34, rate: 1.2 }; } yield* st.talk([[J, '……ああ。見た。'], 1.2]);
-  { const e = fc(); Ir.look = V(e.x + 1.2, 0.5, e.z + 2.2); st.shot = { pos: V(e.x + 0.42, e.y + 0.02, e.z + 0.60), look: V(e.x, e.y - 0.04, e.z), fov: 30, rate: 1.1 }; } yield* st.talk([0.7, [I, '天井から落ちてきて。まっすぐ、自分の箱のところへ行ったの。'], 1.1, [J, 'たまたまだ。'], 1.3]); Ir.look = hero.b; yield* st.talk([[I, '箱は、三百あるのよ。'], 2.1]);
+  { const e = head(hero.b); st.shot = { pos: V(e.x + 0.74, e.y - 0.04, e.z - 0.34), look: V(e.x, e.y - 0.05, e.z), fov: 34, rate: 2.3 }; } yield 0.5; yield* st.talk([[J, '……ああ。見た。'], 1.4]);
+  { const e = fc(); Ir.look = V(e.x + 1.2, 0.5, e.z + 2.2); st.shot = { pos: V(e.x + 0.30, e.y + 0.02, e.z + 0.68), look: V(e.x, e.y - 0.04, e.z), fov: 30, rate: 2.0 }; } yield* st.talk([0.7, [I, '天井から落ちてきて。まっすぐ、自分の箱のところへ行ったの。'], 1.1, [J, 'たまたまだ。'], 1.3]); Ir.look = hero.b; yield* st.talk([[I, '箱は、三百あるのよ。'], 2.1]);
   // overhead
   { const d = at(-5.1, 0.75, 2.2); g.fx.grit(at(-4.6, 0.7, 2.3), 14, 0.5); S()?.drag(at(-3.4, 0.75, 2.4), 1.25); Ir.look = hero.lookAt = mate.lookAt = d; st.shot = { pos: at(-2.95, 0.20, 0.96), look: d, fov: 50, rate: 1.4 }; yield 1.5; S()?.drag(at(-2.6, 0.75, 2.4), 1.0); yield* st.talk([0.5, [M, '……おい。まだ来るぞ。'], 0.8, [J, '下と、つながってるのか。'], 0.5]); }
-  { const e = fc(); Ir.look = hero.b; hero.lookAt = Ir.b; st.shot = { pos: V(e.x + 0.58, e.y + 0.06, e.z + 0.78), look: V(e.x + 0.03, e.y - 0.05, e.z), fov: 36, rate: 1.3 }; } yield* st.talk([[I, '全部よ。上で作った空気を、一本で、下まで送ってるの。'], 0.8, [J, '塞ぐには。'], 1.0, [I, '元を止めるしかない。'], 1.1, [I, '……下にも、人がいるのよ。'], 1.2]);
-  { const e = head(hero.b); st.shot = { pos: V(e.x - 0.60, e.y - 0.04, e.z - 0.50), look: V(e.x, e.y - 0.05, e.z), fov: 33, rate: 1.2 }; } yield* st.talk([[J, '知ってる。'], 1.2]);
+  { const e = fc(); Ir.look = hero.b; hero.lookAt = Ir.b; st.shot = { pos: V(e.x + 0.08, e.y + 0.03, e.z + 0.90), look: V(e.x + 0.03, e.y - 0.05, e.z), fov: 36, rate: 1.3 }; } yield* st.talk([[I, '全部よ。上で作った空気を、一本で、下まで送ってるの。'], 0.8, [J, '塞ぐには。'], 1.0, [I, '元を止めるしかない。'], 1.1, [I, '……下にも、人がいるのよ。'], 1.2]);
+  { const e = head(hero.b); st.shot = { pos: V(e.x + 0.72, e.y - 0.02, e.z - 0.34), look: V(e.x, e.y - 0.05, e.z), fov: 33, rate: 2.3 }; } yield* st.talk([[J, '知ってる。'], 1.2]);
+  // on the other side of the planks the dragging comes nearer, and ends at the door
+  const dr = at(-9.9, 0.9, 0.4); for (const [t, k] of [[0, 0.5], [0.7, 0.65], [1.5, 0.8], [2.2, 1.0]]) st.later(t, () => S()?.put('drag', -27 + k * 6, dr, { rate: 0.7, wet: -4, vary: 2 })); st.shot = { pos: at(-2.95, 0.16, 1.00), look: at(-6.5, 0.50, 1.10), fov: 44, rate: 1.5 }; hero.lookAt = mate.lookAt = Ir.look = dr; yield 2.7; yield* st.talk([[M, '……止まった。'], 1.5]);
+  // she gets up, and leaves the telephone off the hook
+  hero.lookAt = Ir.b; mate.lookAt = null; mate.goal = { z: -3.55, off: 1.45, yaw: -2.2, stay: true }; n.k = 0; for (let t = 0; t < 1.7; t += st.dt) { n.up = smooth(0, 1.6, t); if (t > 0.5) hero.crouch = false; yield 0; } n.up = 1; Ir.look = at(-4.66, 0.16, 0.95); Ir.walk({ x: cx(-4.35) - 0.02, z: -4.33, yaw: K, v: 0.6 });
+  { st.shot = { pos: at(-5.95, -0.62, 1.44), look: at(-4.35, 0.0, 1.24), fov: 40, rate: 1.3 }; const ph = up.phone, lay = at(-4.63, 0.20, 0.957), q0 = V(); let u = 0; for (let t = 0; t < 2.6 && Ir.path.length; t += st.dt) yield 0; Ir.act = (b, t, dt, k) => { u = Math.min(1, u + dt / 1.1); const e = smooth(0, 1, u), H = b.hand.R; hold(b, 'R', -0.22, 0.99, 0.33, k, [0.2, -0.9, 0.3], [-0.2, 0.4, -0.9], 0.7 - 0.5 * smooth(0.85, 1, u)); void H; if (!n.laid) { b.boneWorld('f2bR', q0); ph.set.position.lerp(u > 0.8 ? lay : q0, 1 - Math.exp(-dt * 14)); ph.set.rotation.set(0, 0.5 * e, 0); ph.cord(); if (u >= 1) { n.laid = true; ph.set.position.copy(lay); ph.cord(); S()?.click(lay, 0.6); } } };
+    yield 1.5; yield* st.talk([[I, '鳴らないほうが、いいでしょう。'], 0.5]); }
+  Ir.act = null; yield 0.35; Ir.act = hug(up.blank); S()?.cloth(0.6); yield 1.2; Ir.look = hero.b; yield* st.talk([[J, 'それ、持っていくのか。'], 0.6, [I, '空よ。……癖なの。'], 0.9]);
+  hero.lookAt = null; Ir.look = null; st.free(); cam.view(0.5, 0.05); ui.goal('奥の低い戸へ'); ground.zTop = -1.95; const hx = at(-2.35, 1.52); Ir.walk({ x: cx(-3.5) + 0.35, z: -3.35, yaw: 0.9, v: 0.9 }); mate.goal = { z: -3.75, off: 1.15, yaw: 0.2, stay: true };
+  yield* st.use({ x: hx.x, z: hx.z }, '戸をくぐる', 0.95); mate.goal = { z: -3.1, off: 1.1, yaw: 0.3, stay: true }; yield* st.goTo(hx.x - 0.02, -2.42, 0); D.hatch.rate = 1.5; D.hatch.t = 1; S()?.hinge(at(-1.55, 1.5, 0.8)); yield 1.1; hero.crouch = true; yield 0.5; S()?.drag(at(-1.2, 1.2, 1.4), 0.4); st.blackRate = 1.1; st.later(0.6, () => { st.fade = 1; }); ground.zTop = -1.2; hero.go(hx.x, -1.55, 0); yield 1.6; hero.crouch = false;
 }
 
 const SCENES = { up: stuck, undress, gate, mess, shelves, record };
