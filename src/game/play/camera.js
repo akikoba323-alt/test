@@ -20,7 +20,7 @@ class Travel {
     if (!this.on) { this.p.copy(P); this.q.copy(O); this.f = F; this.t = 9; this.T = 1; this.v.set(0, 0, 0); this.on = true; this.lp.copy(this.p); return; }
     if (next) {
       this.of.copy(this.p).sub(P); this.ov.copy(this.v); this.dq.copy(O).invert().premultiply(this.q); if (this.dq.w < 0) this.dq.set(-this.dq.x, -this.dq.y, -this.dq.z, -this.dq.w); this.an = 2 * Math.acos(Math.min(1, this.dq.w)); const s = Math.sqrt(Math.max(1e-12, 1 - this.dq.w * this.dq.w)); this.ax.set(this.dq.x / s, this.dq.y / s, this.dq.z / s); if (this.an < 1e-4) this.ax.set(1, 0, 0);
-      this.ff = this.f - F; this.t = 0; this.T = T ?? clamp((0.95 + this.of.length() * 0.42 + this.an * 0.35) * slow, 0.9, 3.0);
+      this.ff = this.f - F; this.t = 0; this.T = T ?? clamp((0.95 + this.of.length() * 0.42 + this.an * 0.35) * slow, 0.42, 3.0);
     }
     this.t += dt; const u = Math.min(1, this.t / this.T), k = Q5(u, 1, 0, this.T), kv = Q5(u, 0, 1, this.T);
     this.p.copy(P).addScaledVector(this.of, k).addScaledVector(this.ov, kv); this.q.setFromAxisAngle(this.ax, this.an * k).multiply(O); this.f = F + this.ff * k; if (dt > 0) this.v.copy(this.p).sub(this.lp).divideScalar(dt); this.lp.copy(this.p);
@@ -112,13 +112,14 @@ export class ShoulderCam {
     { const l = w1.copy(c).sub(a).applyQuaternion(q3.copy(q).invert()), m = this.loc ||= l.clone(), vv = this.lv ||= new THREE.Vector3(); if (reset) vv.set(0, 0, 0); else { const d = l.distanceTo(m), k = Math.min(4.6, Math.sqrt(2 * 26 * d), d / dt) / Math.max(d, 1e-6), wv = w2.copy(l).sub(m).multiplyScalar(k).sub(vv), g = wv.length(), most = 42 * dt; if (g > most) wv.multiplyScalar(most / g); vv.add(wv); if (vv.length() * dt >= d && g <= most) vv.setLength(d / dt || 0); l.copy(m).addScaledVector(vv, dt); } m.copy(l); c.copy(l).applyQuaternion(q).add(a); }   // whatever happens around it, the view itself never hops
 
     // the player's own view and every staged one are stations of the same journey: what changes is where it is going
-    const st = extra.shot, now = st || null, next = now !== this.at; this.at = now; if (st) this.shot = st; this.cutNow = !!(next && st?.cut); if (this.cutNow || reset) this.trip.on = false;
+    const st = extra.shot, now = st || null; let next = now !== this.at; if (next && now && this.at && !st.cut && now.pos.distanceTo(this.lsP) < 0.2 && now.look.distanceTo(this.lsL) < 0.3) next = false;   // the same framing, moving along with what it shows
+    this.at = now; if (now) { (this.lsP ||= new THREE.Vector3()).copy(now.pos); (this.lsL ||= new THREE.Vector3()).copy(now.look); } if (st) this.shot = st; this.cutNow = !!(next && st?.cut); if (this.cutNow || reset) this.trip.on = false;
     this.stage = st?.cut && (next || this.stage > 0.99) ? st.w ?? 1 : damp(this.stage, st ? st.w ?? 1 : 0, st ? st.rate ?? 3 : extra.release ?? 2.2, dt);
     let F = fov; if (st) {
       a.copy(st.look).sub(st.pos).normalize(); q2.setFromEuler(e.set(Math.asin(clamp(a.y, -1, 1)), Math.atan2(-a.x, -a.z), st.roll || 0));
       if (st.w !== undefined && st.w < 1) { c.lerp(st.pos, st.w); q.slerp(q2, st.w); F += ((st.fov ?? fov) - F) * st.w; } else { c.copy(st.pos); q.copy(q2); F = st.fov ?? fov; }
     }
-    this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.7, 1.7)); c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
+    this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7)); c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
     if (!st && this.trip.t < this.trip.T && this.box.solidAt) {   // on the way back to the player the view keeps out of the walls as well
       const hx = body.pos.x, hy = py + 0.08, hz = body.pos.z; let f = 1; if (this.box.solidAt(c.x, c.y, c.z, 0.08)) { let lo = 0, hi = 1; for (let i = 0; i < 8; i++) { const m = (lo + hi) * 0.5; if (this.box.solidAt(hx + (c.x - hx) * m, hy + (c.y - hy) * m, hz + (c.z - hz) * m, 0.08)) hi = m; else lo = m; } f = lo; }
       this.f2 = damp(this.f2 ?? 1, f, f < (this.f2 ?? 1) ? 15 : 3, dt); } else this.f2 = damp(this.f2 ?? 1, 1, 3, dt); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);

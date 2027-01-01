@@ -115,7 +115,7 @@ vec3 film(vec3 x) { // filmic curve with a soft toe and a long shoulder, applied
 void main() {
   vec2 c = uvv - 0.5; float r2 = dot(c * vec2(ar, 1.0), c * vec2(ar, 1.0)); vec2 ca = c * r2 * 0.0020;
   vec3 x = vec3(texture2D(t, uvv + ca).r, texture2D(t, uvv).g, texture2D(t, uvv - ca).b) + texture2D(b, uvv).rgb * bl;
-  x = film(x * ev); x = pow(max(x, 0.0), vec3(2.2)); x = pow(x * 1.17, vec3(1.42)); float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, sat * 1.02);
+  x = film(x * ev); x = pow(max(x, 0.0), vec3(2.2)); { x = max(x, 0.0); float l0 = dot(x, vec3(0.30, 0.59, 0.11)) + 1e-5, l1 = pow(l0 * 1.17, 1.42); x = mix(pow(x * 1.17, vec3(1.42)), x * (l1 / l0), 0.62); } /* more contrast without more colour */ float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, sat * 1.02);
   x = mix(x, x * vec3(0.84, 1.00, 1.08) , (1.0 - smoothstep(0.0, 0.14, l)) * 0.8);           // cool, slightly green shadows
   x = x * x * 0.25 + x * 0.86; x = max(x - 0.0006, 0.0);
   x *= 1.0 - vig * smoothstep(0.16, 0.95, r2); x = mix(x, x * vec3(0.62, 0.05, 0.04), hurt * smoothstep(0.05, 0.6, r2));

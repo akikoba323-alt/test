@@ -15,7 +15,7 @@ export function face(b, u, dt, o = {}) {
   // the eyes jump, rest, jump again; they get there before the head does and come back as it catches up
   F.sac = (F.sac ?? 0) - dt; if (F.sac < 0) { F.sac = 0.35 + 1.5 * h1(Math.floor(t * 7) + b.seed) ** 2; const f = (o.fix ?? 0.35); F.sx = (h1(t * 3.1 + b.seed) - 0.5) * 0.26 * f; F.sy = (h1(t * 5.7 + b.seed) - 0.5) * 0.13 * f; }
   const want = clamp((b.look.yaw - (b.lookS?.[0].x ?? 0)) * 0.95, -0.42, 0.42), wy = (o.down ?? 0) - clamp((b.look.pitch - (b.lookS?.[1].x ?? 0)) * 0.8, -0.30, 0.24), tx = F.sx + want, ty = F.sy + wy, jump = Math.hypot(tx - (b.eyeX ?? 0), ty - (b.eyeY ?? 0));
-  b.eyeX = damp(b.eyeX ?? 0, tx, 34, dt); b.eyeY = damp(b.eyeY ?? 0, ty, 34, dt); b.lidK = damp(b.lidK ?? 1, o.lid ?? 1, 8, dt);
+  b.eyeX = damp(b.eyeX ?? 0, tx, 34, dt); b.eyeY = damp(b.eyeY ?? 0, ty, 34, dt); b.lidK = damp(b.lidK ?? 0.86, o.lid ?? 0.86, 8, dt);
   F.update(dt, { gx: b.eyeX, gy: b.eyeY, effort: b.effort > 0.3 ? b.effort : 0, lid: b.lidK, shift: jump, still: o.still }); void far; for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, 1); F.write(u); b.jaw = F.jaw;
 }
 // move a body by a step that is not its own: the floor it stands on is moving

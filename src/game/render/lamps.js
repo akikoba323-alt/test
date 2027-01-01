@@ -43,7 +43,7 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
 }
 #ifdef SSS
 vec3 gSoftN; float gSoft = 0.0;   // light that enters skin comes out again a little further on, red furthest
-vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.20, 0.11, 0.075); return mix(vec3(max(nl, 0.0)), max((vec3(dot(gSoftN, L)) * 0.8 + nl * 0.2 + w) / (1.0 + w) / (1.0 + w * 0.5), 0.0), gSoft); }
+vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.17, 0.115, 0.095); return mix(vec3(max(nl, 0.0)), max((vec3(dot(gSoftN, L)) * 0.8 + nl * 0.2 + w) / (1.0 + w) / (1.0 + w * 0.5), 0.0), gSoft); }
 #endif
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 // one point-like lamp with a downward cone: returns irradiance colour and adds a GGX-ish highlight

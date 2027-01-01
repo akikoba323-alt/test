@@ -12,8 +12,8 @@ export const CUTS = {
   holt: { len: 0.0120, side: 0.38, cell: 0.00095, lean: 1.15, flow: [0.35, 0.0, -1.0], curl: 0.25, lock: 0.7 },
   man1: { len: 0.0060, side: 0.45, cell: 0.00100, lean: 0.25, flow: [0, 0, 0.3], curl: 1.4, lock: 0.9 },
   man2: { len: 0.0150, side: 0.55, cell: 0.00100, lean: 0.95, flow: [0.5, -0.1, 0.8], curl: 0.7, lock: 0.85 },
-  irena: { len: 0.0024, side: 1, cell: 0.00060, lean: 3.4, flow: [0, 0, -1], curl: 0.1, lock: 0.4, long: 1 },
-  woman1: { len: 0.0030, side: 1, cell: 0.00065, lean: 2.8, flow: [0, 0, -1], curl: 0.35, lock: 0.5, long: 1 },
+  irena: { len: 0.0024, side: 1, cell: 0.00040, lean: 3.4, flow: [0, 0, -1], curl: 0.1, lock: 0.22, long: 1 },
+  woman1: { len: 0.0030, side: 1, cell: 0.00044, lean: 2.8, flow: [0, 0, -1], curl: 0.35, lock: 0.28, long: 1 },
 };
 CUTS.jonah0 = CUTS.jonah; CUTS.marcus0 = CUTS.marcus; CUTS.jonah = { ...CUTS.jonah, len: 0.0045, side: 0.75, below: 1.742 }; CUTS.marcus = { ...CUTS.marcus, below: 1.742 };   // what shows under a helmet
 
@@ -42,18 +42,18 @@ ${TAPER}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 { hT = vK.x; vec3 d = vRoot - vec3(0.0, 0.110, -0.018); float px = length(fwidth(vRoot)) * 0.62, cell = uLen.w, face; vec2 uv; 
   if (uCurl.z > 0.5) { // combed back: long thin lanes running to the knot
-    vec3 ax = normalize(vec3(0.0, 0.05, -1.0)), q = vRoot - vec3(0.0, 0.102, -0.02); float al = dot(q, ax); vec2 r = vec2(q.x, q.y); float R = max(length(r), 0.012); uv = vec2(atan(r.x, r.y) * 0.075, al * 0.045); uv.x += sin(al * 60.0 + uv.x * 90.0) * 0.0006 * uCurl.x; px *= 0.075 / max(R, 0.02); face = 7.0; }
+    vec3 ax = normalize(vec3(0.0, 0.05, -1.0)), q = vRoot - vec3(0.0, 0.102, -0.02); float al = dot(q, ax); vec2 r = vec2(q.x, q.y); float R = max(length(r), 0.012); uv = vec2(atan(r.x, r.y) * 0.075, al * 0.0085); float ws = floor(uv.x / 0.0055); uv.x += sin(al * 34.0 + ws * 2.4) * 0.0011 + sin(al * 90.0 + uv.x * 420.0) * 0.00022; px *= 0.075 / max(R, 0.02); face = 7.0; }
   else { vec3 a = abs(d); if (a.y > a.x && a.y > a.z) { uv = d.xz / a.y; face = d.y > 0.0 ? 1.0 : 2.0; } else if (a.x > a.z) { uv = d.zy / a.x; face = d.x > 0.0 ? 3.0 : 4.0; } else { uv = d.xy / a.z; face = d.z > 0.0 ? 5.0 : 6.0; } uv = atan(uv) * 0.0900; }
   face += uCurl.w; vec2 lu = uv / 0.0042 + 31.0; vec2 li = floor(lu); vec3 lr = h3(vec3(li, face)); vec2 lc = (li + 0.25 + lr.xy * 0.5 - 31.0) * 0.0042; uv += (uv - lc) * uCurl.y * hT * hT * 0.55; float an = lr.z * 6.283 + hT * 5.0; uv += vec2(cos(an), sin(an)) * uCurl.x * 0.0011 * hT;
-  vec2 cu = uv / cell + 97.0, ci = floor(cu), cf = fract(cu) - 0.5; vec3 r1 = h3(vec3(ci, face + 3.0)); hRnd = r1.z; hTilt = vec2(r1.x + lr.x - 1.0, r1.y + lr.y - 1.0); vec2 off = (r1.xy - 0.5) * 0.45; float top = mix(0.45, 1.0, r1.z) * mix(0.75, 1.0, lr.y), k = clamp(1.0 - hT / top, 0.0, 1.0), rad = 0.46 * sqrt(k) * step(0.001, k), dd = length(cf - off), wd = max(px / cell, 0.02); float cv = smoothstep(rad + wd * 0.6, rad - wd * 0.6, dd); cv = mix(cv, min(1.0, 3.1 * rad * rad), smoothstep(0.7, 1.8, wd)); cv *= step(0.001, k); float tp = uCurl.z > 0.5 ? 1.0 : taper(vRoot); cv *= smoothstep(0.02, 0.5, vK.y * 1.2 - r1.x * 0.45); cv *= step(r1.y * 0.9 + lr.x * 0.1, 1.02 - uThin) * smoothstep(0.0, 0.25, tp + 0.30 - lr.y * 0.28 - r1.x * 0.22);
+  vec2 cu = uv / cell + 97.0, ci = floor(cu), cf = fract(cu) - 0.5; vec3 r1 = h3(vec3(ci, face + 3.0)); hRnd = r1.z; { float kl = uCurl.z > 0.5 ? 0.30 : 1.0; hTilt = vec2((r1.x - 0.5) * (2.0 - kl) + (lr.x - 0.5) * kl, (r1.y - 0.5) * (2.0 - kl) + (lr.y - 0.5) * kl); } vec2 off = (r1.xy - 0.5) * 0.45; float top = mix(0.45, 1.0, r1.z) * mix(0.75, 1.0, lr.y), k = clamp(1.0 - hT / top, 0.0, 1.0), rad = 0.46 * sqrt(k) * step(0.001, k), dd = length(cf - off), wd = max(px / cell, 0.02); float cv = smoothstep(rad + wd * 0.6, rad - wd * 0.6, dd); cv = mix(cv, min(1.0, 3.1 * rad * rad), smoothstep(0.7, 1.8, wd)); cv *= step(0.001, k); float tp = uCurl.z > 0.5 ? 1.0 : taper(vRoot); cv *= smoothstep(0.02, 0.5, vK.y * 1.2 - r1.x * 0.45); cv *= step(r1.y * 0.9 + lr.x * 0.1, 1.02 - uThin) * smoothstep(0.0, 0.25, tp + 0.30 - lr.y * 0.28 - r1.x * 0.22);
   float nz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr + hT * 7.3); if (cv <= nz * 0.98 + 0.01) discard; hAO = mix(0.28, 1.0, smoothstep(0.0, 0.8, hT)); }`)
-      .replace('#include <color_fragment>', `{ float gy = step(1.0 - uOld * 0.34, hRnd); vec3 hc = uHair * (0.55 + 0.9 * fract(hRnd * 7.7)) * mix(0.7, 1.25, hT); hc = mix(hc, hc * 1.9 + 0.035, gy * uOld); diffuseColor.rgb = hc; }`)
+      .replace('#include <color_fragment>', `{ float gy = step(1.0 - uOld * 0.34, hRnd); float hv = fract(hRnd * 7.7); vec3 hc = uHair * (uCurl.z > 0.5 ? 0.78 + 0.44 * hv : 0.55 + 0.9 * hv) * mix(0.7, 1.25, hT); hc = mix(hc, hc * 1.9 + 0.035, gy * uOld); diffuseColor.rgb = hc; }`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 { vec3 gv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); normal = normalize(vNormal); vec3 tx = normalize(cross(normal, gv) + 1e-4), ty = cross(tx, normal); float tl = uCurl.z > 0.5 ? 0.42 : 1.0; normal = normalize(normal + (tx * hTilt.x * 0.95 + ty * hTilt.y * 0.55) * tl); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.36, 0.56, hRnd);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hAO; reflectedLight.directDiffuse *= mix(0.45, 1.0, hAO); reflectedLight.directSpecular *= hAO * 0.7; reflectedLight.indirectSpecular *= hAO * 0.6;')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');
-    patchLamps(sh, { ao: 'hAO', fade: true, shine: 0.42 });
+    patchLamps(sh, { ao: 'hAO', fade: true, shine: 0.24 });
   };
   const h = new THREE.SkinnedMesh(g, m); h.frustumCulled = false; h.castShadow = false; h.receiveShadow = mesh.receiveShadow; h.renderOrder = 1; mesh.add(h); h.updateMatrixWorld(true); h.bind(mesh.skeleton, mesh.bindMatrix); h.userData.full = 12; h.userData.u = u; mesh.userData.hair = h; layers(h, 12); return h;
 }
