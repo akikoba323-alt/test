@@ -11,9 +11,9 @@ const I = 'イレーナ', CLIP = MOVES.SLUMP || {};
 // a box that is already somebody's comes into the hands of the one who plays
 const taken = (box, first = 0) => { const a = box.position.clone(), q0 = box.quaternion.clone(), q = carry(box), t = V(), r = new THREE.Quaternion(); let u = first; return (b, k, dt) => { u = Math.min(1, u + (dt || 0) / 0.95); q(b, k); const e = smooth(0, 1, u); t.copy(box.position); r.copy(box.quaternion); box.position.lerpVectors(a, t, e); box.quaternion.slerpQuaternions(q0, r, e); if (e < 1) for (const s of ['L', 'R']) b.hand[s].p.add(V().subVectors(box.position, t)); }; };
 // the men down there, from the cage inwards: who is where once the air has stood still for a while
-const FEW = [[4.55, 2.18, -K / 2, 'sit'], [7.05, -2.2, K / 2 + 0.2, 'tend'], [7.05, -1.62, K / 2, 'lie'], [10.3, -2.12, K / 2, 'lean'], [11.6, 2.05, -K / 2 - 0.3, 'kneel']];
+const FEW = [[4.55, 2.18, -K / 2, 'sit'], [9.35, -1.85, K, 'tend'], [8.5, -1.85, K, 'lie'], [10.3, -2.12, K / 2, 'lean'], [11.6, 2.05, -K / 2 - 0.3, 'kneel']];
 export function stageBelow(st) { // everybody on the lowest level, short of breath
-  const g = st.g, s = g.stage; FEW.forEach(([z, off, turn, n], i) => s.man(i, { x: cx(z) + off, z, yaw: yawAt(z) + turn, clip: CLIP[n] ?? 8 })); for (let i = FEW.length; i < s.nLow; i++) s.man(i, { clip: i % 2 ? CLIP.sit ?? 8 : CLIP.kneel ?? 7 }); s.stale(1, true); s.lantern(2.02, 3.80, -2.5); g.stage.power = 0.72;
+  const g = st.g, s = g.stage; FEW.forEach(([z, off, turn, n], i) => s.man(i, { x: cx(z) + off, z, yaw: yawAt(z) + turn, clip: CLIP[n] ?? 8 })); for (let i = FEW.length; i < s.nLow; i++) s.man(i, { clip: i % 2 ? CLIP.sit ?? 8 : CLIP.kneel ?? 7 }); s.relief(1, 2, cx(8.5) - 1.85, 8.5, yawAt(8.5) + K); s.stale(1, true); s.lantern(2.02, 3.80, -2.5); g.stage.power = 0.72;
 }
 
 // the man at the cage has one thing left to look at
