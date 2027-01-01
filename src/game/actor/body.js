@@ -242,18 +242,18 @@ export class Body {
     const bad = this.feet[this.lame], hitch = this.hitch = damp(this.hitch || 0, S.circ && bad.air && !bad.solo ? Math.sin(Math.PI * bad.u) * A : 0, 18, dt), bs = this.lame === 'L' ? -1 : 1;
     const onLame = S.lurch ? this.thrown = damp(this.thrown || 0, smooth(0, 1, Math.max(0, Math.cos(TAU * (this.phase + (this.lame === 'L' ? 0 : 0.5) + 0.05 - duty * 0.5)))) * A * sat(v01 * 2.5) * S.lurch * bs, 15, dt) : 0, tl = (S.tilt || 0);
     const pyaw = (pvY * fk + H.yaw) * A, list = (pvL + H.list) * A + drop - hitch * (S.circ || 0) * 90 * bs, tilt = (pvT + H.tilt) * A;
-    const cr = this.crouch, hun = S.hunch + jerk * 6;
+    const cr = this.crouch, st = this.bent = damp(this.bent || 0, o && Math.abs(this.crouchT - cr) < 0.15 ? 4 * sat(cr) * (1 - sat(cr)) : 0, 3.5, dt), hun = S.hunch + jerk * 6;
     // sitting low with the knees drawn up the pelvis rolls back and the small of the back goes round: a hip does not bend that far by itself
     const sg = this.sag = damp(this.sag || 0, this.hipE[1] < -0.30 ? clamp((this.sag || 0) + Math.max(this.flex?.L || 0, this.flex?.R || 0) - 116, 0, 42) : 0, 7, dt);
-    rot('hips', -sg + tilt + 2.5 * A + leanF * 0.42 + cr * 17 + hun * 0.2 + (o ? o.pitch + idle : 0), pyaw + this.twist.x + w0 * (o ? 4.5 : 3.0) + (o ? gz.hips + o.turn : 0), list + leanS * 0.35 + (o ? o.roll : noise2(t * 0.2 + sd, 7) * 0.8 * idle));
-    const hx = sway + this.hipE[0], hz = pvF * 0.01 * A * fk + leanF * 0.0022 + this.hipE[2] - cr * 0.05 + (o ? o.sz * (1 - cr) * (1 - seat) : 0); this.lead = leanF * 0.0022 + (this.gt.at('pelvisF', 0) - this.gt.mean('pelvisF')) * 0.01 * A * fk;   // how far the hips are ahead of the middle when a foot comes down
+    rot('hips', -sg + tilt + 2.5 * A + leanF * 0.42 + cr * 17 + st * 9 + hun * 0.2 + (o ? o.pitch + idle : 0), pyaw + this.twist.x + w0 * (o ? 4.5 : 3.0) + (o ? gz.hips + o.turn : 0), list + leanS * 0.35 + (o ? o.roll : noise2(t * 0.2 + sd, 7) * 0.8 * idle));
+    const hx = sway + this.hipE[0], hz = pvF * 0.01 * A * fk + leanF * 0.0022 + this.hipE[2] - cr * 0.05 - st * 0.04 + (o ? o.sz * (1 - cr) * (1 - seat) : 0); this.lead = leanF * 0.0022 + (this.gt.at('pelvisF', 0) - this.gt.mean('pelvisF')) * 0.01 * A * fk;   // how far the hips are ahead of the middle when a foot comes down
     if (o) { const L = this.live ||= [0, 0, 0]; L[0] = (sway + o.sx * 0.35) * idle; L[1] = (AL.lift - 0.4) * 0.0035 + (this.hipY - this.hipE[1] - this.P.hipY) * idle; L[2] = o.sz * 1.3 * idle; for (const s of ['L', 'R']) this.hand[s].free = this.hand[s].rest = this.hand[s].ride = 0; }
     const px = this.pos.x + this.off[0] + cy * hx + sy * hz, pz = this.pos.z + this.off[1] - sy * hx + cy * hz;
     B.root.position.set(px, this.floor, pz); qdeg(0, 0, 0, B.root.quaternion).setFromAxisAngle(UP, this.yaw);
     { const R = this.ride ||= { x: 0, y: 0 }; R.x = pvX * 0.0085 * A * S.sway; R.y = pvU * this.rideK(speed, run) * S.bounce * A * sat(v01 * 2.2) * 0.85; }   // what he carries goes along with him as he walks (hand.ride, and the thing in his hands)
     // how high the hips ride. The curve people make is the line to follow; the ground and the places the feet have found are made up for slowly
     const l1 = B.shinL.position.length(), l2 = B.footL.position.length(), R0 = l1 + l2, legAt = (k) => Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos((k + 3.5) * DEG));   // hip to ankle with the knee bent by k
-    const low = hitch * (S.circ || 0) * 0.35 - (this.sink || 0) - cr * 0.3 + dip + breath * 0.0016 * bA + this.hipE[1] - S.hunch * 0.0016, top0 = this.P.hipY - 0.0055 - (o ? 0 : Math.abs(wt) * 0.006);
+    const low = hitch * (S.circ || 0) * 0.35 - (this.sink || 0) - cr * 0.3 + st * 0.05 + dip + breath * 0.0016 * bA + this.hipE[1] - S.hunch * 0.0016, top0 = this.P.hipY - 0.0055 - (o ? 0 : Math.abs(wt) * 0.006);
     for (const s of ['L', 'R']) { const f = this.feet[s], o = (f.o ||= new THREE.Vector3()).copy(B['thigh' + s].position).applyQuaternion(B.hips.quaternion).applyQuaternion(B.root.quaternion); f.jx = px + o.x; f.jz = pz + o.z; }   // where the hip joints are
     const topOf = (f, l) => f.ankle.y - this.floor - f.o.y + Math.sqrt(Math.max(0.02, l * l - (f.ankle.x - f.jx) ** 2 - (f.ankle.z - f.jz) ** 2));
     let num = 0, den = 0; for (const s of ['L', 'R']) {
@@ -286,13 +286,13 @@ export class Body {
     { const E = this.handE, l = E?.L, q = E?.R; let a = 0; if (o && l && q && !this.hand.L.on && l.w > 0.5 && q.w > 0.5) { const x = (l.p.x + q.p.x) * 0.5 - this.pos.x, z = (l.p.z + q.p.z) * 0.5 - this.pos.z, u = x * cy - z * sy, w = x * sy + z * cy; if (w > 0.12) a = clamp(Math.atan2(u, w) / DEG * 0.62, -25, 25); } this.toWork = damp(this.toWork || 0, a, 3.2, dt); } const tw = this.toWork;
     // spine counter-rotates the pelvis; the chest carries breathing and inertia
     const ld = this.load * A, cyaw = (chY * fk * (1 - 0.6 * ld) + H.chestYaw) * A - pyaw - this.twist.x - w0 * (o ? 3.6 : 2.2) - (o ? o.turn * 0.5 : 0), clist = (chL + H.chestList) * A - list - (o ? drop * 0.32 : 0), cpit = (chP + H.chestPitch) * A - tilt - 3 * ld;
-    rot('sp1', sg * 0.34 + cpit * 0.35 + leanF * 0.18 + cr * 7 + hun * 0.25 + this.chestX.x * 0.3 - (o ? 1.5 * idle : 0), cyaw * 0.3 + gc * 0.3 + tw * 0.34, clist * 0.45 + leanS * 0.2 + this.chestZ.x * 0.3 + onLame * 0.5 + tl * 0.4);
-    rot('sp2', sg * 0.28 + cpit * 0.35 + leanF * 0.16 + cr * 6 + hun * 0.3 - breath * 0.5 * bA + this.chestX.x * 0.4, cyaw * 0.35 + gc * 0.35 + tw * 0.36, clist * 0.4 + leanS * 0.2 + this.chestZ.x * 0.4 + onLame * 0.5 + tl * 0.6);
+    rot('sp1', sg * 0.34 + cpit * 0.35 + leanF * 0.18 + cr * 7 + st * 4 + hun * 0.25 + this.chestX.x * 0.3 - (o ? 1.5 * idle : 0), cyaw * 0.3 + gc * 0.3 + tw * 0.34, clist * 0.45 + leanS * 0.2 + this.chestZ.x * 0.3 + onLame * 0.5 + tl * 0.4);
+    rot('sp2', sg * 0.28 + cpit * 0.35 + leanF * 0.16 + cr * 6 + st * 3 + hun * 0.3 - breath * 0.5 * bA + this.chestX.x * 0.4, cyaw * 0.35 + gc * 0.35 + tw * 0.36, clist * 0.4 + leanS * 0.2 + this.chestZ.x * 0.4 + onLame * 0.5 + tl * 0.6);
 
     // ---- look: spread over chest, neck and head
     const LT = this.lookT ||= [0, 0], lt = (i, x, r) => { LT[i] += clamp(x - LT[i], -r * dt, r * dt); return LT[i]; }; const ly = gz ? gz.head + gz.neck + gc : this.lookS[0].step(lt(0, clamp(this.look.yaw, -1.35, 1.35) * this.look.w, 5.5), dt) / DEG, lp = gz ? gz.pitch : this.lookS[1].step(lt(1, clamp(this.look.pitch, -0.9, 0.8) * this.look.w, 4), dt) / DEG;
     rot('chest', sg * 0.16 + cpit * 0.3 + leanF * 0.08 + cr * 2 + hun * 0.35 - breath * 0.9 * bA + this.chestX.x * 0.3 + lp * 0.12 + (o ? o.chest[0] : 0), tw * 0.3 + cyaw * 0.35 + (o ? gc * 0.35 + o.chest[1] : ly * 0.2), clist * 0.15 + leanS * 0.15 + this.chestZ.x * 0.3 + (o ? o.chest[2] : 0));
-    const carry = (2.5 * A + leanF * 0.84 + cr * 32 + hun * 0.55) * 0.88;   // keep the gaze level
+    const carry = (2.5 * A + leanF * 0.84 + cr * 32 + st * 16 + hun * 0.55) * 0.88;   // keep the gaze level
     const hyw = (hdY + H.headYaw) * A - (pyaw + this.twist.x + cyaw) * 0.9 + ahd - (o ? w0 * 4.05 + o.turn * 0.45 : 0), lev = o ? drop * 0.256 - o.roll * 0.5 : 0, hl = (hdL - chL + H.headList - H.chestList) * A, hp = (hdP - chP + H.headPitch - H.chestPitch) * A;
     rot('neck', hp * 0.45 - carry * 0.5 + lp * 0.38 + breath * 0.5 * bA + jerk2 * 5, (gz ? gz.neck : ly * 0.34) + hyw * 0.4, hl * 0.4 - leanS * 0.3 + this.headZ.x * 0.5 + jerk * 7 + lev * 0.4 + (gz ? gz.roll * 0.4 : 0));
     rot('head', hp * 0.55 - carry * 0.5 + lp * 0.5 + this.headX.x + S.hunch * 0.15 + (o ? o.head[0] + gz.dip : noise2(t * 0.35 + sd, 2) * 1.3), (gz ? gz.head + o.head[1] : ly * 0.46) + hyw * 0.6 + (o ? 0 : noise2(t * 0.27 + sd, 5) * 2 * idle), hl * 0.6 - leanS * 0.35 + this.headZ.x + jerk2 * 9 + lev * 0.6 + (gz ? gz.roll * 0.6 + o.head[2] : 0));
@@ -310,7 +310,7 @@ export class Body {
       const c0 = add('clav' + s), u0 = add('uarm' + s), f0 = add('farm' + s), h0 = add('hand' + s);
       qdeg(c0[0], c0[1] - m * cc * 0.05, c0[2] + m * (up * 3.6 + breath * 0.7 * bA + (o ? o.clav : 0) + 1.5 * run - (S.skull ? 7 : 0)), B['clav' + s].quaternion);
       const nx = S.jerk ? noise2(t * 1.1 + sd, m * 4) * 9 * S.jerk : noise2(t * 0.3 + sd, m * 4) * 1.4;
-      qdeg(5.0 * A * (1 - run) - 1 + cc - chP * A - leanF * 0.84 * ra + lag - cr * 22 + H['arm' + s] * A + nx - S.hunch * 0.7 + u0[0] + (o ? AL.rest[s][0] * idle : 0), m * (4 + run * 10) + u0[1], m * (S.armOut + 2.2 * v01 + ab * 0.55 + cr * 7 + (this.clear ||= { L: 0, R: 0 })[s]) - leanS * 0.35 + u0[2], B['uarm' + s].quaternion);
+      qdeg(5.0 * A * (1 - run) - 1 + cc - chP * A - leanF * 0.84 * ra + lag - cr * 22 - st * 15 + H['arm' + s] * A + nx - S.hunch * 0.7 + u0[0] + (o ? AL.rest[s][0] * idle : 0), m * (4 + run * 10) + u0[1], m * (S.armOut + 2.2 * v01 + ab * 0.55 + cr * 7 + (this.clear ||= { L: 0, R: 0 })[s]) - leanS * 0.35 + u0[2], B['uarm' + s].quaternion);
       let fl = el - f0[0] - nx * 0.7 + (o ? AL.rest[s][1] * idle : 0); if (fl > 112) fl = 112 + 32 * (1 - Math.exp((112 - fl) / 32)); else if (fl < 3) fl = 3 * Math.exp((fl - 3) / 6);
       qdeg(-fl, m * 6 + f0[1], f0[2], B['farm' + s].quaternion);
       qdeg(0, m * -19 * (1 - this.handE[s].w), 0, B['ftw' + s].quaternion);
