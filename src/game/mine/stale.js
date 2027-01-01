@@ -14,7 +14,7 @@ const IRON = { ...M.steelD, w: 0.5 }, Q = [[2.4, 16.8], [16.8, 31.2]], HANG = [-
 // ---- the flame lamp: an oil pot, a thick glass, a steel hood with holes in it, a hook. The flame lies open to nothing
 function lampBody() {
   const G = new Geo(1e5); G.bz = 0; const br = { ...BRASS, w: 0.5 }, o = [0, 0, 0], up = [0, 1, 0], t = (p, m, n = 30) => lathe(G, o, up, p, n, m);
-  t([[0, 0], [0, 0.0365], [0.0025, 0.0405], [0.0050, 0.0418], [0.0070, 0.0418], [0.0070, 0.0405], [0.0290, 0.0405], [0.0290, 0.0420], [0.0330, 0.0420], [0.0355, 0.0395], [0.0355, 0.0375]], br); t([[0.0355, 0.0372], [0.0400, 0.0372], [0.0400, 0.0412], [0.0475, 0.0412], [0.0485, 0.0395], [0.0485, 0.0240]], br);
+  t([[0, 0], [0, 0.0365], [0.0025, 0.0405], [0.0050, 0.0418], [0.0070, 0.0418], [0.0070, 0.0405], [0.0290, 0.0405], [0.0290, 0.0420], [0.0330, 0.0420], [0.0355, 0.0395], [0.0355, 0.0375]], br); t([[0.0355, 0.0372], [0.0400, 0.0372], [0.0400, 0.0412], [0.0475, 0.0412], [0.0485, 0.0395], [0.0485, 0.0240], [0.0470, 0.0225], [0.0470, 0.0]], br);
   for (let k = 0; k < 40; k++) { const a = k / 40 * K * 2; G.box(Math.sin(a) * 0.0412, 0.0438, Math.cos(a) * 0.0412, 0.0016, 0.0066, 0.0022, br, { rot: [0, a, 0] }); }              // milled edge: this is where one turns it open
   t([[0.1085, 0.0240], [0.1085, 0.0395], [0.1095, 0.0410], [0.1165, 0.0410], [0.1175, 0.0395], [0.1175, 0.0340]], br); for (let k = 0; k < 5; k++) { const a = k / 5 * K * 2, x = Math.sin(a) * 0.0365, z = Math.cos(a) * 0.0365; G.tube([x, 0.0480, z], [x, 0.1090, z], 0.0023, br, 8, { caps: false }); for (const y of [0.0480, 0.1060]) G.tube([x, y, z], [x, y + 0.0030, z], 0.0036, br, 8); }
   const st = { ...M.steel, c: [0.115, 0.112, 0.105], r: 0.46, w: 0.65 }; t([[0.1175, 0.0345], [0.1215, 0.0355], [0.1215, 0.0338], [0.1960, 0.0305], [0.2010, 0.0318], [0.2050, 0.0318], [0.2085, 0.0300], [0.2160, 0.0235], [0.2200, 0.0140], [0.2215, 0.0060], [0.2215, 0]], st);
@@ -46,7 +46,7 @@ function flame(U) {
   float sw = (sin(T * 1.7) * 0.6 + sin(T * 4.3 + 1.0) * 0.3 + sin(T * 9.1) * 0.12) * 0.0006 * t * t;
   if (t > 0.0 && t < 1.25) { float tt = min(t, 1.0), pr = w * (0.62 + 0.38 * smoothstep(0.0, 0.25, tt)) * pow(max(0.0, 1.0 - tt), 0.62) * (1.0 + 0.55 * tt), d = abs(vP.x - sw) / max(pr, 1e-5), body = smoothstep(1.0, 0.62, d) * smoothstep(1.0, 0.90, t);
     float lum = smoothstep(0.10, 0.46, t) * mix(1.0, 0.42, uLow), dark = exp(-pow((t - 0.10) / 0.13, 2.0) - d * d * 2.2);
-    c += mix(mix(vec3(1.0, 0.66, 0.26), vec3(1.0, 0.44, 0.10), smoothstep(0.35, 1.0, d * 0.7 + t * 0.45)), vec3(1.0, 0.36, 0.08), uLow * 0.6) * 11.0 * body * lum * (1.0 - 0.75 * dark);
+    c += mix(mix(vec3(1.0, 0.66, 0.26), vec3(1.0, 0.44, 0.10), smoothstep(0.35, 1.0, d * 0.7 + t * 0.45)), vec3(1.0, 0.36, 0.08), uLow * 0.6) * 6.0 * body * lum * (1.0 - 0.75 * dark);
     float rim = smoothstep(1.35, 0.95, d) * smoothstep(0.35, 0.95, d); c += vec3(0.07, 0.20, 1.0) * 2.1 * rim * smoothstep(0.55, 0.05, t) * smoothstep(-0.02, 0.10, t); c += vec3(0.16, 0.14, 0.30) * 0.35 * rim * smoothstep(0.2, 0.7, t) * smoothstep(1.2, 0.95, t); }
   c += vec3(1.0, 0.26, 0.04) * 1.5 * (1.0 - 0.3 * uLow) * smoothstep(0.0016, 0.0002, length(vec2(vP.x * 0.55, vP.y)));           // the edge of the wick
   float r = length(vec2(vP.x, vP.y - h * 0.5)); c += vec3(1.0, 0.50, 0.16) * (exp(-r * r / 0.00016) * 0.10 + exp(-r / 0.022) * 0.055 * smoothstep(0.11, 0.05, r)) * mix(1.0, 0.16, uLow) * uBeat; gl_FragColor = vec4(c, 1.0); }` });
@@ -70,7 +70,7 @@ function handLamp() {
 }
 export function buildStale(mat, g, gc) {
   const root = new THREE.Group(), P = (z) => [cx(z) + 0.75, H - 0.40 - Math.sin(((z / 2.4) % 1) * K) * 0.07, z];
-  const cloths = Q.map(([a, b], i) => { const path = []; for (let z = a; z < b - 0.01; z += 0.3) path.push(P(z)); path.push(P(b)); const m = duct(mat, g, gc, path, 0.30, { seed: 5 + i * 3, rings: false, at: Array.from({ length: 7 }, (_, k) => a + k * 2.4), nu: 24, dv: 0.12, patch: 0.5, bake: true, tight: 0.42, swing: 0.35 }); m.userData.noWall = true; root.add(m); return m; });
+  const cloths = Q.map(([a, b], i) => { const path = []; for (let z = a; z < b - 0.01; z += 0.3) path.push(P(z)); path.push(P(b)); const m = duct(mat, g, gc, path, 0.30, { seed: 5 + i * 3, rings: false, at: Array.from({ length: 7 }, (_, k) => a + k * 2.4), nu: 24, dv: 0.12, patch: 0.5, bake: true, tight: 0.75, swing: 0.25 }); m.userData.noWall = true; root.add(m); return m; });
   const U = { uLow: { value: 0 }, uBeat: { value: 1 } }, D = { uC: { value: new THREE.Vector3() }, uH: { value: 500 }, uStale: { value: 0 } }, dust = still(D); root.add(dust);
   // it hangs on the post of the gate, on the side one comes out at, where whoever goes down looks at it first
   const a = yawAt(CAGE), on = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(new THREE.Matrix4().makeRotationY(a).setPosition(cx(CAGE), 0, CAGE)), lamp = new THREE.Group(), body = lampBody().build(mat, { cast: true, dynamic: true }).children[0], glass = lampGlass(U), fire = flame(U); fire.position.y = 0.0580; lamp.add(body, fire, glass); for (const o of [body, glass, fire]) o.userData.noBake = o.userData.noWall = true;

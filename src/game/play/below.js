@@ -1,6 +1,6 @@
 // Down again. One of the two who ride does not come back up, and it is he who asks for it.
 import * as THREE from 'three';
-import { V, J, M, G, H, smooth, clamp, K, at, head, hug, putDown, grab } from './stagecraft.js';
+import { V, J, M, G, H, smooth, clamp, K, at, head, hug, putDown, grab, atEar, clasp, inHand } from './stagecraft.js';
 import { hold, carry, carryBody } from './people.js';
 import { shift } from './above.js';
 import { haul } from './deep.js';
@@ -97,16 +97,13 @@ export function* call(st) {
   const g = st.g, { hero, mate, stage, ground, cam, ui } = g, S = () => g.sfx, C = stage.cell, ph = C.phone, ps = C.phoneStand;
   if (!st.heard.has('sunk')) { const a = V(C.stand.x + 0.1, 0, C.stand.z); hero.b.place(a.x, 0, a.z, -K / 2); mate.b.place(C.inside.x, 0, C.inside.z, C.inside.yaw); ground.lift = 0; stage.home(CAGE, 0); g.attack.gone = false; for (const p of Object.values(g.people)) p.b.group.visible = false; stageBelow(st); C.door.t = C.door.k = 0; C.bar.swing(1); C.plate.write(1); C.light(0.55); const box = stage.up.blank; g.scene.add(box); box.visible = true; box.position.set(C.plate.stand.x + 0.10, 0.155, C.plate.stand.z + 0.62); box.rotation.set(0, K / 2, 0); cam.view(-K / 2, 0.02); g.uCut.set(1.55, 1); ground.zLow = undefined; ground.zMax = 9.6; stage.gateT = 1; ground.shut = false; } st.heard.add('sunk');
   mate.noBoard = true; mate.hurt = 0.5; mate.goal = null; mate.way = [{ x: C.face.x, z: C.face.z, yaw: C.stand.yaw + K, v: 0.5 }]; st.fade = 0; st.noRun = true; hero.locked = false; st.hushK = 0.4; yield 2.6;
-  st.calling = { p: ph.at.clone(), t: 0, k: 1 }; yield 2.2; mate.lookAt = ph.at; st.bg([M, '……出ろよ。上からだ。']); ui.goal('電話に出る'); yield* st.use(ps, '受話器を取る', 1.2); yield* st.goTo(ps.x, ps.z, ps.yaw); st.calling = null; { let u = 0, l = 0; const ear = V(), X = V(), Y = V(), Z = V(), F = V(), N = V(), F1 = V(), N1 = V(), P = V(), at0 = V(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), HF = [0.25, 0.12, 0.95], HN = [0.95, 0, -0.25]; st.hang = () => { l = 1; };
+  st.calling = { p: ph.at.clone(), t: 0, k: 1 }; yield 2.2; mate.lookAt = ph.at; st.bg([M, '……出ろよ。上からだ。']); ui.goal('電話に出る'); yield* st.use(ps, '受話器を取る', 1.2); yield* st.goTo(ps.x, ps.z, ps.yaw); st.calling = null; { let u = 0, l = 0; const E = {}, Z = V(), F = V(), N = V(), P = V(), at0 = V(), HF = [0.25, 0.12, 0.95], HN = [0.95, 0, -0.25]; st.hang = () => { l = 1; };
     // reached for, lifted off, and laid against the head: the long side from the mouth to the ear
-    // The ear is 7 cm beside the middle of the head and 8 above its joint; the far cup lies before the corner of the mouth. X: from the mouth to the
-    // ear, Y: away from the head. The hand comes from the side with the thumb up, and turns with the fingers up along the cheek as the arm folds
-    hero.pose = (b, k, dt) => { u = clamp(u + (l ? -1 : 1) * (dt || st.dt) / 1.5, 0, 1); const e = smooth(0.42, 1, u), s = Math.sin(b.yaw), c = Math.cos(b.yaw), hm = b.b.head.matrixWorld, own = (v, x, y, z) => v.set(c * x + s * z, y, -s * x + c * z);
-      X.set(-0.10, 0.68, -0.72).transformDirection(hm); Y.set(-1, -0.05, 0.10).transformDirection(hm); Y.addScaledVector(X, -Y.dot(X)).normalize(); Z.crossVectors(X, Y); q.setFromRotationMatrix(m4.makeBasis(X, Y, Z)); ear.set(-0.072, 0.082, -0.010).applyMatrix4(hm).addScaledVector(X, -0.085).addScaledVector(Y, 0.034);
-      F1.set(0.12, 0.96, 0.12).transformDirection(hm); N1.copy(Y).negate(); own(F, ...HF).lerp(F1, e).normalize(); own(N, ...HN).lerp(N1, e); N.addScaledVector(F, -N.dot(F)).normalize();
-      if (u > 0.40 && !ph.up && !l) { ph.off(true); S()?.cradle(ph.at); } P.lerpVectors(ph.home.p, ear, e); P.addScaledVector(own(Z, 0, 0, -1), 0.10 * Math.sin(K * e));
-      if (ph.up) { const hw = b.b.handR.matrixWorld, held = at0.set(0.034, -0.082, 0).applyMatrix4(hw), w = smooth(0.40, 0.50, u) * (1 - smooth(0.80, 1, u)); ph.set.position.copy(P); if (held.distanceTo(P) < 0.2) ph.set.position.lerp(held, w); ph.set.quaternion.slerpQuaternions(ph.home.q, q, e); ph.set.updateMatrixWorld(true); ph.cord(); if (l && u < 0.42) { ph.off(false); S()?.cradle(ph.at); } }
-      P.addScaledVector(F, -0.007).addScaledVector(N, -0.034); const own1 = (v) => [c * v.x - s * v.z, v.y, s * v.x + c * v.z]; F.negate(); grab(b, 'R', P, own1(N), own1(F), k * (l ? smooth(0.05, 0.35, u) : 1), 0.30 + 0.50 * smooth(0.28, 0.42, u)); b.hand.R.pole = own(V(), -0.45 - 0.2 * (1 - e), -0.85, 0.20 * e); b.look.pitch += 0.10 * e; }; }
+    // the hand comes from the side with the thumb up, and turns with the fingers up along the cheek as the arm folds
+    hero.pose = (b, k, dt) => { u = clamp(u + (l ? -1 : 1) * (dt || st.dt) / 1.5, 0, 1); const e = smooth(0.42, 1, u), s = Math.sin(b.yaw), c = Math.cos(b.yaw), own = (v, x, y, z) => v.set(c * x + s * z, y, -s * x + c * z); atEar(b, -1, E); own(F, ...HF).lerp(E.F, e); own(N, ...HN).lerp(E.N, e);
+      if (u > 0.40 && !ph.up && !l) { ph.off(true); S()?.cradle(ph.at); } P.lerpVectors(ph.home.p, E.p, e); P.addScaledVector(own(Z, 0, 0, -1), 0.10 * Math.sin(K * e));
+      if (ph.up) { ph.set.position.copy(P); if (inHand(b, 'R', at0).distanceTo(P) < 0.2) ph.set.position.lerp(at0, smooth(0.40, 0.50, u) * (1 - smooth(0.80, 1, u))); ph.set.quaternion.slerpQuaternions(ph.home.q, E.q, e); ph.set.updateMatrixWorld(true); ph.cord(); if (l && u < 0.42) { ph.off(false); S()?.cradle(ph.at); } }
+      clasp(b, 'R', P, F, N, k * (l ? smooth(0.05, 0.35, u) : 1), 0.30 + 0.50 * smooth(0.28, 0.42, u)); b.hand.R.pole = own(V(), -0.45 - 0.2 * (1 - e), -0.85, 0.20 * e); b.look.pitch += 0.10 * e; }; }
   const e = () => head(hero.b), look = (x, z, f, cut, rate = 1.1) => { const q = e(); st.shot = { pos: V(q.x + x, q.y + 0.075, q.z + z), look: V(q.x, q.y + 0.045, q.z), fov: f, rate, cut }; }; yield 1.5; look(0.52, -0.40, 40, true); yield 0.9; st.hushK = 0.15;
   yield* st.talk([[J, '……最下層。'], 1.2, [H, '許可が下りた。'], 1.9, [J, '……何の。'], 1.4, [H, '全部だ。'], 1.8, [J, '下の、全部か。'], 1.5]); look(0.46, -0.34, 34, false, 0.8); yield* st.talk([[H, '坑内の、全員だ。'], 3.0, [J, '……兵隊は。'], 1.6, [H, '全員だ。'], 2.6]);
   // the men against the wall; the light behind the bars
