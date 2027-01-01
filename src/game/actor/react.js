@@ -26,15 +26,17 @@ export class Nerves {
   // k: 1 something bursting two metres away, 0.3 a knock on a door. A second one within half a minute is half as big. at: where it came from
   fright(k, at = null) {
     const R = Math.random, g = k * this.calm * (0.75 + 0.5 * R()); this.calm *= 0.5; if (g < 0.05) return;
+    if (this.fold) for (const p of this.fold) { const q = p.g * this.part(p); if (p.n === 'sink') this.dip = (this.dip || 0) + p.a[0] * q; else { const o = (this.left ||= {})[p.n] ||= [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 3; i++) o[i] += p.a[i] * q; } }   // a second one on top of the first
     this.f0 = this.t; this.fold = PARTS.map(([n, [d, s, up, half, a]]) => ({ n, d: d + (R() - 0.5) * 2 * s, up, half: half * (0.8 + 0.5 * R()), a, g: g * (0.8 + 0.4 * R()) }));
     if (at) this.gaze = { p: at.clone(), a: this.t + 0.28 + 0.22 * R(), b: this.t + 1.1 + 1.2 * R() };                 // first the fold, then the eyes go to it
   }
+  part(p) { const t = this.t - this.f0 - p.d; return t <= 0 ? 0 : t < p.up ? smooth(0, p.up, t) : Math.pow(0.5, (t - p.up) / p.half); }
   step(dt) {
     const b = this.b, J = b.jolt; this.t += dt; this.calm = Math.min(1, this.calm + dt / 30); for (const n in J) J[n].fill(0); b.sink = 0;
     // two bodies that meet are not done with it in an instant: the push lasts about a twentieth of a second
     if (this.q.length) this.q = this.q.filter((q) => { const [t, s, x, y, z] = q; if (t > this.t) return true; const k = Math.min(1 - (q[5] || 0), dt / 0.06); s.v[0] += x * k; s.v[1] += y * k; s.v[2] += z * k; s.on = true; q[5] = (q[5] || 0) + k; return q[5] < 0.999; });
     for (const s of this.S) if (s.on) { const w = s.f * 6.2832, k = Math.max(1, Math.ceil(dt * w * 2)), h = dt / k; let m = 0; for (let i = 0; i < 3; i++) { for (let j = 0; j < k; j++) { s.v[i] += (-w * w * s.x[i] - 2 * s.z * w * s.v[i]) * h; s.x[i] += s.v[i] * h; } m += Math.abs(s.x[i]) + Math.abs(s.v[i]) * 0.1; } if (m < 0.05) { s.on = false; s.x.fill(0); s.v.fill(0); } this.put(s.n, s.x[0], s.x[1], s.x[2]); }
-    if (this.fold) { let live = false; for (const p of this.fold) { const t = this.t - this.f0 - p.d, e = t <= 0 ? 0 : t < p.up ? smooth(0, p.up, t) : Math.pow(0.5, (t - p.up) / p.half), g = p.g * e; if (t < 0 || e > 0.01) live = true; if (p.n === 'sink') b.sink += p.a[0] * g; else this.put(p.n, p.a[0] * g, p.a[1] * g, p.a[2] * g); } if (!live) this.fold = null; }
+    if (this.fold) { let live = false; for (const p of this.fold) { const t = this.t - this.f0 - p.d, e = this.part(p), g = p.g * e; if (t < 0 || e > 0.01) live = true; if (p.n === 'sink') b.sink += p.a[0] * g; else this.put(p.n, p.a[0] * g, p.a[1] * g, p.a[2] * g); } if (!live) this.fold = null; }
     // quick things the scene itself does (with: degrees per bone, set every frame by whoever does them). When somebody else
     // takes over, what the last one left is let go of, gently at first, in a quarter of a second
     { const W = this.with, P = this.was ||= {}, L = this.left ||= {}; if (W !== this.by) { for (const n in P) { const a = W?.[n], o = L[n] ||= [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 3; i++) o[i] += P[n][i] - (a ? a[i] : 0); } if (W) for (const n in W) if (!P[n]) { const o = L[n] ||= [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 3; i++) o[i] -= W[n][i]; } this.by = W; } const e = Math.exp(-dt * 15); for (const n in L) { const o = L[n]; for (let i = 0; i < 3; i++) { const c = o[i + 3] + 15 * o[i]; o[i] = (o[i] + c * dt) * e; o[i + 3] = (o[i + 3] - 15 * c * dt) * e; } if (Math.abs(o[0]) + Math.abs(o[1]) + Math.abs(o[2]) > 0.05) this.put(n, o[0], o[1], o[2]); } for (const n in P) if (!W?.[n]) delete P[n]; if (W) for (const n in W) { const a = W[n], o = P[n] ||= [0, 0, 0]; o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; this.put(n, a[0], a[1], a[2]); } }
