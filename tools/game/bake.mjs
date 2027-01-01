@@ -10,7 +10,6 @@ import { makeRig } from '../../src/game/sculpt/rig.js';
 import { buildMesh, packMesh, occlusion } from '../../src/game/sculpt/build.js';
 import { SOLDIER } from '../../src/game/sculpt/soldier.js';
 import { ZOMBIE } from '../../src/game/sculpt/zombie.js';
-import { HUNG } from '../../src/game/sculpt/hung.js';
 import { JONAH, MARCUS, JONAH0, MARCUS0, MAN, WOMAN } from '../../src/game/sculpt/staff.js';
 
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/game/assets');
@@ -40,12 +39,12 @@ function coarse(m, tris) {
 const grouped = (m) => { const key = new Map(), to = new Uint32Array(m.nV); for (let v = 0; v < m.nV; v++) { const k = [0, 1, 2].map((a) => Math.round(m.pos[v * 3 + a] * 20000)).join(); if (!key.has(k)) key.set(k, v); to[v] = key.get(k); } return to; };
 function thin(m, tris) { const at = new Float32Array(m.nV * 7); for (let v = 0; v < m.nV; v++) { for (let a = 0; a < 3; a++) at[v * 7 + a] = m.nrm[v * 3 + a]; for (let k = 0; k < 4; k++) at[v * 7 + 3 + k] = m.mat[v * 8 + k * 2] + m.mat[v * 8 + k * 2 + 1] * 0.5; } return Array.from(MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(m.idx), new Float32Array(m.pos), 3, at, 7, [0.15, 0.15, 0.15, 0.4, 0.4, 0.4, 0.4], null, tris * 3, 0.06, ['Prune'])[0]); }
 function scalp(m, tris) { const to = grouped(m), I = []; for (let t = 0; t < m.idx.length; t += 3) { const q = [m.idx[t], m.idx[t + 1], m.idx[t + 2]]; if (Math.max(...q.map((v) => m.mat[v * 8 + 4])) > 0.05 && Math.max(...q.map((v) => m.ex[v * 4])) < 0.5 && m.pos[q[0] * 3 + 1] > 1.55) I.push(...q.map((v) => to[v])); } if (!I.length) return []; return Array.from(MeshoptSimplifier.simplify(new Uint32Array(I), new Float32Array(m.pos), 3, Math.min(I.length, tris * 3), 0.02, [])[0]); }
-const TARGET = { soldier: 78000, zombie: 40000, jonah: 62000, marcus: 62000, jonah0: 46000, marcus0: 46000, man: 36000, woman: 42000, hung: 7000 }, MID = { soldier: 15000, zombie: 9500 };   // triangles up close, and across the drift
-const DEFS = { soldier: [SOLDIER, [0, 1]], zombie: [ZOMBIE, [0, 1]], jonah: [JONAH, [0]], marcus: [MARCUS, [0]], jonah0: [JONAH0, [0]], marcus0: [MARCUS0, [0]], man: [MAN, [0]], woman: [WOMAN, [0]], hung: [HUNG, [0]] };
+const TARGET = { soldier: 78000, zombie: 40000, jonah: 62000, marcus: 62000, jonah0: 46000, marcus0: 46000, man: 36000, woman: 42000 }, MID = { soldier: 15000, zombie: 9500 };   // triangles up close, and across the drift
+const DEFS = { soldier: [SOLDIER, [0, 1]], zombie: [ZOMBIE, [0, 1]], jonah: [JONAH, [0]], marcus: [MARCUS, [0]], jonah0: [JONAH0, [0]], marcus0: [MARCUS0, [0]], man: [MAN, [0]], woman: [WOMAN, [0]] };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(DEFS);
 for (const n of names) {
   const [def, lods] = DEFS[n];
   const t = Date.now(), rig = makeRig(), say = (m, file, shade, more = []) => { const raw = packMesh(m, [shade, ...more]), z = zlib.gzipSync(raw, { level: 9 }); fs.writeFileSync(path.join(out, file + '.bin'), z); console.log(`${file}: ${m.nV} verts ${m.idx.length / 3} tris (shadow ${shade.length / 3}), ${(raw.length / 1024) | 0} KB -> ${(z.length / 1024) | 0} KB, ${((Date.now() - t) / 1000).toFixed(1)}s`); };
-  const m = reduce(buildMesh(def, rig, 0), TARGET[n], 0.02, /0$|man$/.test(n) ? 1.1 : 0.4); occlusion(m); say(m, n, coarse(m, /soldier|zombie/.test(n) ? 2400 : n === 'hung' ? 900 : 4000), /soldier|zombie|hung/.test(n) ? [] : [thin(m, 12000), scalp(m, 2600)]);
+  const m = reduce(buildMesh(def, rig, 0), TARGET[n], 0.02, /0$|man$/.test(n) ? 1.1 : 0.4); occlusion(m); say(m, n, coarse(m, /soldier|zombie/.test(n) ? 2400 : 4000), /soldier|zombie/.test(n) ? [] : [thin(m, 12000), scalp(m, 2600)]);
   if (lods.length > 1) { const f = reduce(weld(m), MID[n], 0.3, 0.2, ['Prune'], 0.12); say(f, n + '_lod1', coarse(f, 1500)); }   // what stands further away is the same model with fewer triangles
 }

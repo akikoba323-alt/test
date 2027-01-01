@@ -136,16 +136,16 @@ export class Story {
   }
   // both hands on something that wants your throat. Returns true when it is thrown off
   *fight(z, o = {}) {
-    const g = this.g, { hero, ui, cam } = g, C = this.clinch = { z, k: o.k ?? 0.42, t: 0 }; hero.locked = true; hero.auto = hero.pose = null; z.st = 'held'; g.sfx?.play(g.sfx.growl[0], 1.1, z.pos, { ref: 4, wet: 0.3 }); cam.shake(0.6); let gr = 0.9;
+    const g = this.g, { hero, ui, cam } = g, C = this.clinch = { z, k: o.k ?? 0.42, t: 0 }; hero.locked = true; hero.light = true; hero.auto = hero.pose = null; z.st = 'held'; g.sfx?.play(g.sfx.growl[0], 1.1, z.pos, { ref: 4, wet: 0.3 }); cam.shake(0.6); let gr = 0.9;
     for (;;) {
       const dt = this.dt; C.t += dt; if (g.inp.act) { C.k += o.gain ?? 0.095; ui.pressed(); cam.shake(0.12); } if (g.opt.hold && g.inp.hold) C.k += dt * 0.42; C.k -= dt * ((o.drain ?? 0.19) + Math.min(0.10, C.t * 0.012)); gr -= dt; if (gr < 0) { gr = 0.7 + Math.random() * 0.8; g.sfx?.play(g.sfx.growl[(Math.random() * 3) | 0], 0.9, z.pos, { ref: 4, wet: 0.3, rate: 0.9 + Math.random() * 0.3 }); }
-      ui.struggle(C.k); this.hurt = smooth(0.35, 0, C.k) * 0.9; const P = hero.pos, Q = z.pos, mx = (P.x + Q.x) / 2, mz = (P.z + Q.z) / 2, dx = Q.x - P.x, dz = Q.z - P.z, l = Math.hypot(dx, dz) || 1; C.s ??= this.sideOf(mx, mz, dx / l, dz / l); this.shot = { pos: V(mx - dz / l * C.s * 1.25 - dx / l * 0.45, 1.52, mz + dx / l * C.s * 1.25 - dz / l * 0.45), look: V(mx, 1.44, mz), fov: 46, rate: 5 };
+      ui.struggle(C.k); this.hurt = smooth(0.35, 0, C.k) * 0.9; const P = hero.pos, Q = z.pos, mx = (P.x + Q.x) / 2, mz = (P.z + Q.z) / 2, dx = Q.x - P.x, dz = Q.z - P.z, l = Math.hypot(dx, dz) || 1; C.s ??= this.sideOf(mx, mz, dx / l, dz / l); { const e = Math.min(1, C.t * 0.25), a = 0.80 - e * 0.10, b = 0.52 - e * 0.06; this.shot = { pos: V(P.x - dz / l * C.s * a - dx / l * b, 1.60 - e * 0.05, P.z + dx / l * C.s * a - dz / l * b), look: V(mx + dx / l * 0.16, 1.475, mz + dz / l * 0.16), fov: 44, rate: 5 }; }   // over his shoulder, close enough to count its teeth
       if (C.k >= 1 || (o.until && o.until(C))) { ui.struggle(null); this.clinch = null; this.hurt = 0; hero.b.hand.L.w = hero.b.hand.R.w = 0; z.shove(V(dx / l, 0, dz / l), 3.2); g.sfx?.hit(0.8); hero.b.vel.set(-dx / l * 0.8, 0, -dz / l * 0.8); return true; }
       if (C.k <= 0) { ui.struggle(null); this.hurt = 1; g.sfx?.play(g.sfx.rip, 1.2, null); g.fx.blood(hero.b.boneWorld('neck', V()), V(dx / l, 0.2, dz / l), 60, 0.8); cam.shake(1); this.fade = 1; this.blackRate = 3.2; yield 1.9; this.clinch = null; this.dead = true; yield 60; }
       yield 0;
     }
   }
-  sideOf(x, z, dx, dz) { const G = this.g.ground; for (const s of [1, -1]) if (!G.solidAt(x - dz * s * 1.25 - dx * 0.45, 1.52, z + dx * s * 1.25 - dz * 0.45, 0.15)) return s; return 1; }
+  sideOf(x, z, dx, dz) { const G = this.g.ground; for (const s of [1, -1]) if (!G.solidAt(x - dz * s * 0.80 - dx * 0.75, 1.58, z + dx * s * 0.80 - dz * 0.75, 0.15)) return s; return 1; }
 
   *after(from) {
     const g = this.g, { hero, mate, stage, ground, cam, ui, attack: K } = g, S = () => g.sfx, D = (z) => V(cx(z) + 0.75, ductY(z), z), [A, B2, C2] = K.z; this.next = null;

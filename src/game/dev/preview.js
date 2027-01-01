@@ -25,7 +25,7 @@ export async function preview(canvas, q) {
   window.__shot = async (name, ang, cx, cy, zoom) => {
     group.clear();
     const rig = makeRig(), g = await loadGeometry(name), base = TABLES[name] ? name : name.replace(/\d$/, '');
-    const mesh = new THREE.SkinnedMesh(g, q.has("flat") ? new THREE.MeshNormalMaterial({ side: q.get("flat") === "2" ? THREE.BackSide : THREE.FrontSide }) : skinMaterial(TABLES[base], noise, { live: !!TABLES[base].who, blood: base === 'zombie' ? 1 : 0, emit: TABLES[base].who ? [4, 3.7, 3] : [0, 0, 0] }));
+    const mesh = new THREE.SkinnedMesh(g, q.has("flat") ? new THREE.MeshNormalMaterial({ side: q.get("flat") === "2" ? THREE.BackSide : THREE.FrontSide }) : skinMaterial(TABLES[base], noise, { live: !!TABLES[base].who, blood: base === 'zombie' ? 1 : 0, dead: base === 'zombie' ? +(q.get('seed') || 3.7) : 0, emit: TABLES[base].who ? [4, 3.7, 3] : [0, 0, 0] }));
     mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     group.add(rig.bones[0], mesh); group.position.z = 5; group.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(rig.bones)); if (TABLES[base].who && !q.has('bald')) addHair(mesh, base, TABLES[base].who); const jb = rig.bones.find((b) => b.name === 'jaw'); if (TABLES[base].who?.mouth && jb) { jb.rotation.x = (q.has('talk') ? 5 : -2.35) * Math.PI / 180; jb.updateMatrixWorld(true); }

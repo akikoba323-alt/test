@@ -46,6 +46,7 @@ export class Geo {
   box(cx, cy, cz, sx, sy, sz, m, o = {}) {
     const b = this.bucket(o.bz ?? cz), hx = sx / 2, hy = sy / 2, hz = sz / 2, r = Math.min(o.r ?? 0.008, hx * 0.8, hy * 0.8, hz * 0.8);
     if (o.q) Q.copy(o.q); else if (o.rot) Q.setFromEuler(new THREE.Euler(o.rot[0], o.rot[1], o.rot[2])); else Q.identity();
+    if (m.k === 13) { const l = sx >= sy && sx >= sz ? 0 : sy >= sz ? 1 : 2; m = this.grain(m, n.set(l === 0 ? 1 : 0, l === 1 ? 1 : 0, l === 2 ? 1 : 0).applyQuaternion(Q)); }
     const id = {};
     for (let a = 0; a < 3; a++) for (let c = 0; c < 8; c++) {
       const g = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1], h = [hx, hy, hz];
@@ -67,8 +68,10 @@ export class Geo {
     return this;
   }
   // cylinder / cone between two points
+  // which way wood grows: along the longest side. 13 x, 15 y, 16 z
+  grain(m, d) { if (this.T) d.transformDirection(this.T); const x = Math.abs(d.x), y = Math.abs(d.y), z = Math.abs(d.z); return y > x && y > z ? { ...m, k: 15 } : z > x ? { ...m, k: 16 } : m; }
   tube(a, b2, r, m, seg = 8, o = {}) {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b2), d = B.clone().sub(A), L = d.length(); d.divideScalar(L);
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b2), d = B.clone().sub(A), L = d.length(); d.divideScalar(L); if (m.k === 13) m = this.grain(m, n.copy(d));
     const b = this.bucket(o.bz ?? (A.z + B.z) / 2), r2 = o.r2 ?? r;
     const u = Math.abs(d.y) < 0.95 ? new THREE.Vector3().crossVectors(d, UPv).normalize() : new THREE.Vector3(1, 0, 0).addScaledVector(d, -d.x).normalize(), w = new THREE.Vector3().crossVectors(d, u);
     const base = [];
@@ -89,7 +92,7 @@ export class Geo {
   // one unbroken sweep along a line: the rings are shared, so nothing opens at the bends
   path(pts, r, m, seg = 8, o = {}) {
     const Q = pts.map((p) => new THREE.Vector3(...p)).filter((p, i, a) => !i || p.distanceToSquared(a[i - 1]) > 1e-12), N = Q.length; if (N < 2) return this; const loop = N > 3 && Q[0].distanceToSquared(Q[N - 1]) < 1e-10, D = []; for (let i = 0; i + 1 < N; i++) D.push(Q[i + 1].clone().sub(Q[i]).normalize());
-    const d0 = D[0], u = Math.abs(d0.y) < 0.95 ? new THREE.Vector3().crossVectors(d0, UPv).normalize() : new THREE.Vector3(1, 0, 0).addScaledVector(d0, -d0.x).normalize(), w = new THREE.Vector3(), t = new THREE.Vector3(), q = new THREE.Vector3(); let prev = null, pb = null;
+    if (m.k === 13) m = this.grain(m, n.copy(D[0])); const d0 = D[0], u = Math.abs(d0.y) < 0.95 ? new THREE.Vector3().crossVectors(d0, UPv).normalize() : new THREE.Vector3(1, 0, 0).addScaledVector(d0, -d0.x).normalize(), w = new THREE.Vector3(), t = new THREE.Vector3(), q = new THREE.Vector3(); let prev = null, pb = null;
     for (let i = 0; i < N; i++) {
       const a = D[i ? i - 1 : loop ? N - 2 : 0], c = D[i < N - 1 ? i : loop ? 0 : N - 2]; t.copy(a).add(c); if (t.lengthSq() < 1e-6) t.copy(c); t.normalize(); u.addScaledVector(t, -u.dot(t)).normalize(); w.crossVectors(t, u); const k = Math.max(0.5, Math.sqrt((1 + a.dot(c)) / 2)), side = q.copy(c).sub(a), sl = side.length(); if (sl > 1e-4) side.divideScalar(sl);
       const ring = (b) => { const id = []; for (let j = 0; j <= seg; j++) { const g = j / seg * Math.PI * 2; n.copy(u).multiplyScalar(Math.cos(g)).addScaledVector(w, Math.sin(g)); const e = sl > 1e-4 ? r * n.dot(side) * (1 / k - 1) : 0; id.push(this.push(b, Q[i].x + n.x * r + side.x * e, Q[i].y + n.y * r + side.y * e, Q[i].z + n.z * r + side.z * e, n.x, n.y, n.z, m)); } return id; }, link = (b, A, B) => { for (let j = 0; j < seg; j++) b.i.push(A[j], A[j + 1], B[j + 1], A[j], B[j + 1], B[j]); };

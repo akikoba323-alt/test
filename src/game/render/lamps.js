@@ -68,7 +68,7 @@ void giAt(vec3 P, vec3 N, out vec3 R0, out vec3 D) {
   D = g1.xyz * 2.0 - 1.0;
 }
 void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spec) {
-  diff = vec3(0.0); spec = vec3(0.0); vec3 R0, D; giAt(P, N, R0, D);
+  diff = vec3(0.022, 0.023, 0.024); spec = vec3(0.0); vec3 R0, D; giAt(P, N, R0, D);
   float r = clamp(length(D), 0.0, 0.96); vec3 L = D / max(r, 1e-3); float q = max(0.5 + 0.5 * dot(L, N), 1e-4), p = 1.0 + 2.0 * r, a0 = (1.0 - r) / (1.0 + r);
   diff += R0 * (a0 + (1.0 - a0) * (p + 1.0) * pow(q, p));
   { vec3 H = normalize(L + Vd); float a = max(rough * rough, 0.03), nh = max(dot(N, H), 0.0), a2 = a * a, den = nh * nh * (a2 - 1.0) + 1.0; spec += R0 * 4.0 * r * max(dot(N, L), 0.0) * min(a2 / (3.1416 * den * den), 14.0) * 0.045 * (1.0 + 4.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); spec += R0 * (1.0 - rough) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); }
@@ -83,7 +83,7 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
 
       float cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w; if (I * uKC[i].y < 0.002) continue; float ks = keyShadow(i, P, N, rr, max(nl, 0.0)); vec3 E = uKC[i].rgb * I * ks * max(nl, 0.0);
 #ifdef SSS
-      diff += uKC[i].rgb * I * skinN(nl, Lk) * mix(vec3(ks), pow(vec3(ks), vec3(0.88, 1.0, 1.04)), gSoft); if (nl <= 0.0) continue;
+      diff += uKC[i].rgb * I * skinN(nl, Lk) * mix(vec3(ks), pow(vec3(ks), vec3(0.95, 1.0, 1.02)), gSoft); if (nl <= 0.0) continue;
 #else
       diff += E;
 #endif
@@ -123,7 +123,8 @@ ${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 
   vec3 ld, ls; hallLight(vWPl, wN, wV, roughnessFactor, ld, ls);
   float aoL = ${o.ao || '1.0'};
   reflectedLight.indirectDiffuse += ld * material.diffuseColor * aoL * ${(o.gain ?? 1).toFixed(2)};
-  ${o.sss ? 'ls *= mix(1.0, 0.66, gSoft); ld += vec3(0.075, 0.078, 0.076) * (0.7 + 0.3 * wN.y);' : ''}   // bounce off the walls that the baked light is too coarse to know about
+  ${o.sss ? 'ls *= mix(1.0, 0.66, gSoft);' : ''}
+  ${o.eye ? '{ vec3 R0, D; giAt(vWPl, wV, R0, D); ld += (vec3(0.060) + mix(R0, vec3(dot(R0, vec3(0.3, 0.5, 0.2))), 0.5) * 0.85) * (0.35 + 0.65 * max(dot(wN, wV), 0.0)); }' : ''}   // what comes back from the walls on the side you look from, too fine for the baked light
   reflectedLight.indirectSpecular += ls * aoL * ${(o.shine ?? 1).toFixed(2)};
 }`);
 }

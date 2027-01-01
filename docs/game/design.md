@@ -31,9 +31,12 @@
 通しで約10〜13分。途中の区切りごとに保存し、題名画面の「続きから」で戻れる。
 
 ## 作り方
-- 人と服: `src/game/sculpt/`。顔と体は数式で彫り、服は `drape.js` で布を体に垂らして皺を出す。`node tools/game/bake.mjs <名前>` で焼く
+- 人と服: `src/game/sculpt/`。顔と体は数式で彫り、服は `drape.js` で布を体に垂らして皺を出す。`node tools/game/bake.mjs <名前>` で焼く。布の細かい皺は `node tools/game/bakecloth.mjs` が別に焼く（`cloth.js` `drape.js` `forms.js` を変えたら焼き直す）
+- 髪: `render/hair.js`。頭皮の少し外に層を重ねて、毛の1本ずつを残す
+- 画: 小さめに描いた絵を何コマも重ねて、画面の解像度まで細かくする（`render/post.js`）。重い機械では描く大きさが自動で下がる（`main.js` の `pace`）
+- 小物: 冒頭の机の上は `mine/things.js`、着替え部屋の服と帽子と長靴は本人たちの体から取り出して吊る（`world/suits.js`）
 - 光: `node tools/game/bakelight.mjs hall upper`。灯りや壁を動かしたら焼き直す
-- 組み立て: `node tools/game/build.mjs`（公開用）、`--dev`（確認用）
+- 組み立て: `node tools/game/build.mjs`（配る用。`dist/page/` に4つの素材束と一緒に出る）、`--dev`（確認用）
 - 確認: `play.mjs`（自動で遊んで撮る）、`fuzz.mjs`（でたらめに動いて壁抜けを探す）、`menu.mjs`（公開用の画面を人と同じ手順で操作する）
 
 ## 捨てるもの
