@@ -244,7 +244,7 @@ export class Story {
 
   update(dt) {
     const g = this.g, { hero, cam, ui, mate } = g; this.dt = dt; { const on = mate.writeT > -0.3 && !mate.noBoard; if (on && !g.pen2) mate.b.b.handR.add(g.pen2 = g.pen.clone()); if (g.pen2) g.pen2.visible = on; } this.react(dt); for (const t of this.timers) t[0] -= dt; for (const t of this.timers.filter((q) => q[0] <= 0)) t[1](); this.timers = this.timers.filter((q) => q[0] > 0); hero.talk = Math.max(0, (hero.talk || 0) - dt); if (this.dead) { this.dead = false; this.tries = (this.tries || 0) + 1; this.reset(this.cp === 'walk' ? 'run' : this.cp); return; } this.black = damp(this.black, this.fade, this.blackRate ?? 1.5, dt); this.quake = Math.max(0, this.quake - dt * 0.8);
-    if (this.prowl) this.prowl.update(dt); this.each?.(dt);
+    if (this.prowl) this.prowl.update(dt); this.each?.(dt); if (SECOND.includes(this.cp)) g.uCut0.copy(g.uCut);      // the same arm in either set of clothes
     // the telephone nobody answers
     if (this.calling && (this.calling.t -= dt) <= 0) { this.calling.t = 4.6; g.sfx?.ring(this.calling.p, this.calling.k ?? 1); }
     if (this.ride) cam.trauma = Math.max(cam.trauma, 0.16 + noise2(g.time * 3, 2) * 0.05);
