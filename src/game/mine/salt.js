@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { noise3 } from '../../core/rng.js';
 
 export const BAY = 24, BAYS = 8, LEN = BAY * BAYS, PITW = 16, WALL = 24, BACK = 37, FLOOR = -9.5, LOW = -3.8, HIGH = 4.6, MID = 3.6, TOP = 13.2, ROOF = 18.4;
-export const SALT = { c: [0.46, 0.435, 0.40], r: 0.62, m: 0, k: 12, w: 0.5 }, SALTF = { c: [0.34, 0.32, 0.29], r: 0.8, m: 0, k: 12, w: 1 }, SLUSH = { c: [0.17, 0.15, 0.13], r: 0.5, m: 0, k: 8, w: 1 };
+export const SALT = { c: [0.46, 0.435, 0.40], r: 0.62, m: 0, k: 12, w: 0.5 }, SALTF = { c: [0.34, 0.32, 0.29], r: 0.8, m: 0, k: 12, w: 1 }, SLUSH = { c: [0.038, 0.031, 0.025], r: 0.5, m: 0, k: 8, w: 1 };
 const n3 = (x, y, z, s) => noise3(x + s * 17.3, y - s * 9.1, z + s * 5.7);
 export function warp(x, y, z, k = 1, ky = 0.55) {
   const a = (s) => n3(x * 0.085, y * 0.10, z * 0.085, s) * 0.42 + n3(x * 0.55, y * 0.75, z * 0.55, s + 3) * 0.13;

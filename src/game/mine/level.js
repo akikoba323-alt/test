@@ -8,10 +8,12 @@ import { FIX } from './plan.js';
 export { LEN };
 export const DECK = 1.05, END = 98, GAP = [70.2, 73.4];
 export const pile = (x, z) => 6.9 * Math.exp(-(((x - 3.6) / 4.2) ** 2 + ((z - 72) / 6.4) ** 2)) + 3.1 * Math.exp(-(((x + 11.5) / 4) ** 2 + ((z - 34) / 8) ** 2)) + 3.4 * Math.exp(-(((x - 12) / 3.6) ** 2 + ((z - 54) / 8) ** 2)) + 3.0 * Math.exp(-(((x + 12) / 4) ** 2 + ((z - 112) / 9) ** 2));
+const i2 = (z) => Math.round((z - 5) / 8) % 5 === 2;
 export function buildLevel(noise) {
   const root = new THREE.Group(), mat = setMaterial(noise), g = new Geo(24), gc = new Geo(24); cavern(g);
   for (const { p: [x, y, z], kind, s } of FIX) { const lit = kind === 'warm' ? M.lampG : M.lampF;
     if (kind === 'warm' || kind === 'cold') { gc.box(x, y + 0.10, z, 0.34, 0.12, 1.3, M.grey, { r: 0.02 }); g.box(x, y + 0.03, z, 0.24, 0.04, 1.2, lit, { r: 0.01 }); for (const q of [-0.5, 0.5]) g.tube([x, y + 0.15, z + q], [x, y + 1.1, z + q], 0.008, M.steelD, 4); }
+    else if (kind === 'pit') { gc.box(x + s * 0.55, y + 0.12, z, 0.9, 0.08, 0.08, M.steelD, { r: 0.01 }); gc.box(x + s * 0.05, y + 0.02, z, 0.2, 0.24, 0.62, M.grey, { r: 0.02, rot: [0, 0, s * 0.4] }); g.box(x - s * 0.07, y - 0.03, z, 0.02, 0.18, 0.54, i2(z) ? M.lampG : M.lampF, { r: 0.004, rot: [0, 0, s * 0.4] }); g.path([[x + s * 0.9, y + 0.1, z], [x + s * 0.95, y + 0.9, z + 0.1]], 0.014, M.black, 5); }
     else { const u = kind === 'up' ? 1 : -1; gc.box(x + s * 0.9, y, z, 1.9, 0.14, 0.14, M.steelD, { r: 0.01 }); for (const q of [-0.62, 0, 0.62]) { gc.box(x, y + u * 0.06, z + q, 0.34, 0.30, 0.54, M.grey, { r: 0.03, rot: [0, 0, s * u * 0.55] }); g.box(x - s * 0.10, y + u * 0.20, z + q, 0.27, 0.03, 0.46, lit, { r: 0.006, rot: [0, 0, s * u * 0.55] }); } } }
   // roof support: bolt plates on steel straps, sagging mesh seams, two great ventilation ducts on hangers, cable trays
   const hs = (n) => { const q = Math.sin(n * 91.7) * 43758.5; return q - Math.floor(q); };
