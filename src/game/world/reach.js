@@ -54,6 +54,7 @@ class Arm {
     const G = a.set(x, this.dy.step(mixf(this.y, this.y0, this.near) + 0.012 * this.n(0.25, 3), dt), z + 0.010 * this.m), still = this.gone > 0 ? 0 : 1, calm = 1 - 0.6 * this.soft * (1 - 0.6 * this.near);
     let reach = this.tip ? still * smooth(0.03, 0.5, on) * (0.075 + 0.03 * this.n(0.21, 5) + 0.035 * lunge) - 0.10
       : still * (smooth(0.03, 0.5, on) * (0.10 + 0.07 * this.n(0.21, 5)) + hot * (0.27 + 0.10 * this.n(0.33, 7) * (1 - 0.6 * this.near)) + 0.20 * this.near * on + lunge * 0.20 * calm) - 0.10 * (1 - smooth(0.01, 0.25, on * still));
+    if (man && p?.over) reach -= 0.27 * this.near * smooth(0.30, 0.70, man.face * p.over);   // he turns his face to that side: it draws back to behind his ear
     reach = this.out = (this.out ?? reach) + clamp(clamp(reach, -0.10, 0.66) - (this.out ?? reach), -0.75 * dt, 1.5 * dt);
     // where to
     if (want) { b.set(want.x, want.y < 0.6 ? want.y + 1.22 : want.y, want.z).sub(G); } else b.set(-1, -0.2, 0); const far = Math.max(0.3, b.length()); b.divideScalar(far); b.y += 0.10 * this.n(0.27, 9) - 0.05; b.z += 0.16 * this.n(0.23, 11) * (1 - 0.5 * hot); const hz = Math.atan2(b.z, -b.x), side = mixf(0.24, 0.95, smooth(0.20, 0.42, reach)) * (this.tip ? 0.3 : 1), hl = clamp(hz, -side, side), hy = clamp(b.y / Math.hypot(b.x, b.z), -0.55, 0.45); b.set(-Math.cos(hl), hy, Math.sin(hl)).normalize();
@@ -104,11 +105,12 @@ function limbs(b0) { const g = (o, bone) => o.setFromMatrixPosition(b0.b[bone].m
 // and how there is a way past him: where his shoulders and sides are, seen from the door
 const STAND = 0.36;                                    // his feet, this far before the door
 class Guard {
-  constructor() { this.near = this.held = 0; this.to = V(-1); this.side = V(0, 0, 1); this.mid = V(); this.neck = V(); this.sh = [V(), V()]; this.hand = 4; this.limbs = null; }
+  constructor() { this.near = this.held = this.face = 0; this.to = V(-1); this.side = V(0, 0, 1); this.mid = V(); this.neck = V(); this.sh = [V(), V()]; this.hand = 4; this.limbs = null; }
   read(body, slit, want, touch, dt) {
     this.dt = dt; this.door = slit.x;
     const at = (o, n0) => o.setFromMatrixPosition(body.b[n0].matrixWorld); this.limbs = limbs(body); at(this.neck, 'neck'); at(this.mid, 'hips'); at(this.sh[0], 'uarmL'); at(this.sh[1], 'uarmR'); at(this.side, 'thighL').sub(at(u, 'thighR')).setY(0).normalize(); this.back = this.side.z > 0 ? 1 : -1; this.side.multiplyScalar(this.back); if (this.back < 0) [this.sh[0], this.sh[1]] = [this.sh[1], this.sh[0]];
     const dx = slit.x - this.mid.x, dz = this.mid.z - slit.z; this.near = smooth(0.80, 0.58, dx) * smooth(0.10, 0.25, dx) * smooth(0.34, 0.18, Math.abs(dz)) * smooth(0.5, 0.8, Math.abs(this.side.z));
+    this.face = u.set(0, 0, 1).transformDirection(body.b.head.matrixWorld).dot(this.side);
     this.up = this.limbs[this.hand][1].y > 0.98;   // while his own hand is on its way to one of them, that one stays where it is
     if (want) { u.set(want.x - this.mid.x, 0, want.z - this.mid.z).normalize(); u.x = Math.min(u.x, -0.6); u.normalize(); this.to.lerp(u, 1 - Math.exp(-dt * 4)).normalize(); }
     const h = this.limbs[this.hand][1], k = this.back > 0 ? smooth(0.16, 0.07, Math.min(h.distanceTo(touch), u.setFromMatrixPosition(body.b.handL.matrixWorld).distanceTo(touch))) * this.near : 0; this.held += (k - this.held) * (1 - Math.exp(-dt * 6)); return this;
