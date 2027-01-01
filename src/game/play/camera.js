@@ -53,6 +53,8 @@ export class ShoulderCam {
     }
     return best;
   }
+  // can the head be seen from where the arm would end?
+  sees(o, c, back, want) { const x = c.x + back.x * want, y = c.y + back.y * want, z = c.z + back.z * want, n = 9; let k = 0; for (let i = 1; i < n; i++) { const t = i / n; if (!this.box.solidAt(x + (o.x - x) * t, y + (o.y + 0.06 - y) * t, z + (o.z - z) * t, 0.05)) k++; } return k / (n - 1); }
   update(dt, body, mode, inp, extra) {
     this.t += dt;
     const shakeK = this.opt.shake, sp = Math.hypot(body.vel.x, body.vel.z);
@@ -95,7 +97,7 @@ export class ShoulderCam {
     a.set(this.pivot.x, py, this.pivot.z); const reset = this.kS === undefined || this.fresh; this.fresh = false;
     const back = w1.set(0, 0, 1).applyQuaternion(q), side1 = w2.set(1, 0, 0).applyQuaternion(q).multiplyScalar(side * this.sideS * (1 - upk * 0.25)), rise = up + down * 0.22 - upk * 0.12, want = dist * (1 - upk * 0.28);
     // over the shoulder when there is room, closer in behind the head through a door: asked a moment ahead of the body, so the view is already there
-    const arm = (k, o) => { b.copy(side1).multiplyScalar(k); b.y += rise; const L = b.length(); if (L < 1e-3) { c.copy(o); return this.ray(c, back, want, 0.13); } b.divideScalar(L); const f = this.ray(o, b, L, 0.13); c.copy(o).addScaledVector(b, f); return this.ray(c, back, want, 0.13) * (0.4 + 0.6 * f / L); };
+    const arm = (k, o) => { b.copy(side1).multiplyScalar(k); b.y += rise; const L = b.length(); if (L < 1e-3) { c.copy(o); return this.ray(c, back, want, 0.13); } b.divideScalar(L); const f = this.ray(o, b, L, 0.13); c.copy(o).addScaledVector(b, f); return this.ray(c, back, want, 0.13) * (0.4 + 0.6 * f / L) * (0.55 + 0.45 * this.sees(o, c, back, want)); };
     let best = 1, top = -9; const o2 = w3.set(a.x + body.vel.x * 0.38, a.y, a.z + body.vel.z * 0.38); for (const k of [1, 0.7, 0.42, 0.14, -0.14]) { const s0 = Math.min(arm(k, a), sp > 0.3 ? arm(k, o2) + 0.25 * want : 9) / want - Math.abs(k - (this.kS ?? 1)) * 0.05 - (1 - k) * 0.22; if (s0 > top) { top = s0; best = k; } if (k === 1 && s0 > 0.93) break; }
     this.kS = reset ? best : damp(this.kS, this.kT = damp(this.kT ?? best, best, 9, dt), 6, dt); if (reset) this.kT = best;
     b.copy(side1).multiplyScalar(this.kS); b.y += rise; const L = b.length(); b.divideScalar(L); const lat = this.ray(a, b, L, 0.13) / L; this.latS = reset ? lat : lat < this.latS ? Math.max(lat, damp(this.latS, lat, 16, dt) - 0.01) : damp(this.latS, lat, 4, dt);
