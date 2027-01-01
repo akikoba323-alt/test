@@ -282,14 +282,16 @@ export class Body {
       f.pv = (f.pitch - (f.lastP ?? f.pitch)) / dt;
     }
     for (const s of ['L', 'R']) this.feet[s].lastP = this.feet[s].pitch;
+    // work for both hands that lies to one side: the back turns to it
+    { const E = this.handE, l = E?.L, q = E?.R; let a = 0; if (o && l && q && !this.hand.L.on && l.w > 0.5 && q.w > 0.5) { const x = (l.p.x + q.p.x) * 0.5 - this.pos.x, z = (l.p.z + q.p.z) * 0.5 - this.pos.z, u = x * cy - z * sy, w = x * sy + z * cy; if (w > 0.12) a = clamp(Math.atan2(u, w) / DEG * 0.62, -25, 25); } this.toWork = damp(this.toWork || 0, a, 3.2, dt); } const tw = this.toWork;
     // spine counter-rotates the pelvis; the chest carries breathing and inertia
     const ld = this.load * A, cyaw = (chY * fk * (1 - 0.6 * ld) + H.chestYaw) * A - pyaw - this.twist.x - w0 * (o ? 3.6 : 2.2) - (o ? o.turn * 0.5 : 0), clist = (chL + H.chestList) * A - list - (o ? drop * 0.32 : 0), cpit = (chP + H.chestPitch) * A - tilt - 3 * ld;
-    rot('sp1', sg * 0.34 + cpit * 0.35 + leanF * 0.18 + cr * 7 + hun * 0.25 + this.chestX.x * 0.3 - (o ? 1.5 * idle : 0), cyaw * 0.3 + gc * 0.3, clist * 0.45 + leanS * 0.2 + this.chestZ.x * 0.3 + onLame * 0.5 + tl * 0.4);
-    rot('sp2', sg * 0.28 + cpit * 0.35 + leanF * 0.16 + cr * 6 + hun * 0.3 - breath * 0.5 * bA + this.chestX.x * 0.4, cyaw * 0.35 + gc * 0.35, clist * 0.4 + leanS * 0.2 + this.chestZ.x * 0.4 + onLame * 0.5 + tl * 0.6);
+    rot('sp1', sg * 0.34 + cpit * 0.35 + leanF * 0.18 + cr * 7 + hun * 0.25 + this.chestX.x * 0.3 - (o ? 1.5 * idle : 0), cyaw * 0.3 + gc * 0.3 + tw * 0.34, clist * 0.45 + leanS * 0.2 + this.chestZ.x * 0.3 + onLame * 0.5 + tl * 0.4);
+    rot('sp2', sg * 0.28 + cpit * 0.35 + leanF * 0.16 + cr * 6 + hun * 0.3 - breath * 0.5 * bA + this.chestX.x * 0.4, cyaw * 0.35 + gc * 0.35 + tw * 0.36, clist * 0.4 + leanS * 0.2 + this.chestZ.x * 0.4 + onLame * 0.5 + tl * 0.6);
 
     // ---- look: spread over chest, neck and head
     const LT = this.lookT ||= [0, 0], lt = (i, x, r) => { LT[i] += clamp(x - LT[i], -r * dt, r * dt); return LT[i]; }; const ly = gz ? gz.head + gz.neck + gc : this.lookS[0].step(lt(0, clamp(this.look.yaw, -1.35, 1.35) * this.look.w, 5.5), dt) / DEG, lp = gz ? gz.pitch : this.lookS[1].step(lt(1, clamp(this.look.pitch, -0.9, 0.8) * this.look.w, 4), dt) / DEG;
-    rot('chest', sg * 0.16 + cpit * 0.3 + leanF * 0.08 + cr * 2 + hun * 0.35 - breath * 0.9 * bA + this.chestX.x * 0.3 + lp * 0.12 + (o ? o.chest[0] : 0), cyaw * 0.35 + (o ? gc * 0.35 + o.chest[1] : ly * 0.2), clist * 0.15 + leanS * 0.15 + this.chestZ.x * 0.3 + (o ? o.chest[2] : 0));
+    rot('chest', sg * 0.16 + cpit * 0.3 + leanF * 0.08 + cr * 2 + hun * 0.35 - breath * 0.9 * bA + this.chestX.x * 0.3 + lp * 0.12 + (o ? o.chest[0] : 0), tw * 0.3 + cyaw * 0.35 + (o ? gc * 0.35 + o.chest[1] : ly * 0.2), clist * 0.15 + leanS * 0.15 + this.chestZ.x * 0.3 + (o ? o.chest[2] : 0));
     const carry = (2.5 * A + leanF * 0.84 + cr * 32 + hun * 0.55) * 0.88;   // keep the gaze level
     const hyw = (hdY + H.headYaw) * A - (pyaw + this.twist.x + cyaw) * 0.9 + ahd - (o ? w0 * 4.05 + o.turn * 0.45 : 0), lev = o ? drop * 0.256 - o.roll * 0.5 : 0, hl = (hdL - chL + H.headList - H.chestList) * A, hp = (hdP - chP + H.headPitch - H.chestPitch) * A;
     rot('neck', hp * 0.45 - carry * 0.5 + lp * 0.38 + breath * 0.5 * bA + jerk2 * 5, (gz ? gz.neck : ly * 0.34) + hyw * 0.4, hl * 0.4 - leanS * 0.3 + this.headZ.x * 0.5 + jerk * 7 + lev * 0.4 + (gz ? gz.roll * 0.4 : 0));
