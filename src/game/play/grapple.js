@@ -24,9 +24,9 @@ export class Grapple {
   step(k, dt, ground) {
     if (this.H.al) this.H.al.quiet = 1;
     const { H, Z } = this, t = (this.t += dt), A = H.add, B = Z.add, n = (f, s) => noise2(t * f + this.s, s), hw = this.nh.with, zw = this.nz.with, back = 1 - k;
-    if (!this.lu && t > this.next) this.lu = { t: 0, a: 0.6 + 0.6 * R(), back: 0.10 + 0.08 * R(), go: 0.09 + 0.04 * R(), stay: 0.06 + 0.35 * R(), off: 0.25 + 0.2 * R(), side: R() * 2 - 1 };
+    if (!this.lu && t > this.next) this.lu = { t: 0, a: 0.6 + 0.6 * R(), back: 0.10 + 0.08 * R(), go: 0.14 + 0.05 * R(), stay: 0.06 + 0.35 * R(), off: 0.25 + 0.2 * R(), side: R() * 2 - 1 };
     let lunge = 0; if (this.lu) { const Q = this.lu; Q.t += dt; const p = Q.back, q = p + Q.go, r = q + Q.stay, e = r + Q.off; lunge = Q.a * (Q.t < p ? -0.35 * smooth(0, p, Q.t) : Q.t < q ? mixf(-0.35, 1, smooth(p, q, Q.t)) : Q.t < r ? 1 : 1 - smooth(r, e, Q.t)); if (lunge > 0) lunge *= smooth(0.12, 0.24, this.near); if (Q.t > q && !Q.hit) { Q.hit = true; this.nh.knock(-Math.sin(this.yaw) * 0.55 * Q.a, -Math.cos(this.yaw) * 0.55 * Q.a, 1, Q.side * 0.6); this.in += 0.30 * Q.a * (1 - k * 0.5); } if (Q.t > e) { this.lu = null; this.next = t + 0.2 - Math.log(1 - R() * 0.95) * (0.35 + k * 0.5); } }
-    lunge = this.lg = (this.lg || 0) + clamp(lunge - (this.lg || 0), -dt * 9, dt * 20);                      // pushed back half way through it, it still has its weight
+    lunge = this.lg = (this.lg || 0) + clamp(lunge - (this.lg || 0), -dt * 9, dt * 14);                      // pushed back half way through it, it still has its weight
     { const e = Math.min(this.effort, dt * 160); this.effort -= e; this.hv += e; } this.hv += (-this.heave * 90 - this.hv * 9) * dt; this.heave += this.hv * dt; const he = clamp(this.heave, -0.5, 1.1), up = Math.max(0, he), dip = Math.max(0, -he);
     // both go where what arrived takes them, then where the stronger one pushes, and turn about each other while they do
     if (t > this.late) this.in = Math.max(0, this.in - (1.8 + 1.5 * k) * dt); const drive = (0.42 - k) * 0.55 - up * 0.45 + n(0.55, 3) * 0.10, sp = (this.in + Math.max(-0.55, drive)) * (0.35 + 0.65 * smooth(0, 0.08, t)); this.turn = damp(this.turn, n(0.4, 9) * 0.75, 3, dt); this.yaw = wrap(this.yaw + this.turn * dt); d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); L.crossVectors(UP, d); const side = n(0.7, 21) * 0.14;
