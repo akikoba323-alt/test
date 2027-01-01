@@ -83,6 +83,6 @@ export class Hero {
     for (const n in b.add) b.add[n] = Z0; b.stand.L[0] = b.stand.L[1] = b.stand.R[0] = b.stand.R[1] = 0; b.hipOff.set(0, 0, 0);
     if (sq > 0.02) { b.add.sp2 = [-6 * sq, 0, 0]; b.add.uarmL = [-26 * sq, 0, 26 * sq]; b.add.uarmR = [-26 * sq, 0, -26 * sq]; b.add.farmL = [-50 * sq, 0, 0]; b.add.farmR = [-50 * sq, 0, 0]; b.add.chest = [-4 * sq, 0, 0]; }
     if (this.pk > 0.01 && this.last) this.last(b, this.pk, dt); else if (!o.handsBusy) for (const side of ['L', 'R']) wallTouch(b, side, dt, !run && sp < 2.2 && !this.locked && sq < 0.3);
-    b.update(dt);
+    this.dread?.step(dt, this.threat, this.locked); b.update(dt);
   }
 }
