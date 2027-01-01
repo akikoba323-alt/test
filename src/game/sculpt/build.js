@@ -154,14 +154,11 @@ export function occlusion(m, far = 0.17) {
   }
 }
 
-// Pack a mesh: int16 positions, int8 normals, uint8 skin/material data, 16/32-bit indices.
-export function packMesh(m, sidx) {
-  const n = m.nV, S = 32;
-  const big = n > 65535;
-  const ib = m.idx.length * (big ? 4 : 2);
-  const pad = (4 - ib % 4) % 4, buf = new ArrayBuffer(16 + n * S + ib + (sidx ? pad + 4 + sidx.length * (big ? 4 : 2) : 0));
-  const dv = new DataView(buf);
-  dv.setUint32(0, n, true); dv.setUint32(4, m.idx.length, true); dv.setUint32(8, big ? 4 : 2, true); dv.setFloat32(12, 2.4 / 32767, true);
+// Pack a mesh: int16 positions, int8 normals, uint8 skin/material data, 16/32-bit indices. lists: further sets of
+// triangles over the same vertices (what casts the shadow, what is drawn from far away, where hair grows)
+export function packMesh(m, lists = []) {
+  const n = m.nV, S = 32, big = n > 65535, w = big ? 4 : 2, all = [m.idx, ...lists], size = (l) => Math.ceil(l.length * w / 4) * 4, buf = new ArrayBuffer(16 + n * S + all.reduce((a, l) => a + size(l), 0) + 4 * (1 + lists.length)), dv = new DataView(buf);
+  dv.setUint32(0, n, true); dv.setUint32(4, m.idx.length, true); dv.setUint32(8, w, true); dv.setFloat32(12, 2.4 / 32767, true);
   const c8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127))), u8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
   let o = 16;
   for (let v = 0; v < n; v++) {
@@ -172,7 +169,7 @@ export function packMesh(m, sidx) {
     for (let k = 0; k < 8; k++) dv.setUint8(o + 20 + k, u8(m.mat[v * 8 + k]));
     o += S;
   }
-  for (const i of m.idx) { if (big) dv.setUint32(o, i, true); else dv.setUint16(o, i, true); o += big ? 4 : 2; }
-  if (sidx) { o += pad; dv.setUint32(o, sidx.length, true); o += 4; for (const i of sidx) { if (big) dv.setUint32(o, i, true); else dv.setUint16(o, i, true); o += big ? 4 : 2; } }   // the same vertices, far fewer triangles: what casts the shadow
+  const put = (l) => { let q = o; for (const i of l) { if (big) dv.setUint32(q, i, true); else dv.setUint16(q, i, true); q += w; } o += size(l); };
+  put(m.idx); dv.setUint32(o, lists.length, true); o += 4; for (const l of lists) { dv.setUint32(o, l.length, true); o += 4; put(l); }
   return new Uint8Array(buf);
 }

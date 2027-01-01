@@ -21,7 +21,7 @@ CUTS.jonah0 = CUTS.jonah; CUTS.marcus0 = CUTS.marcus; CUTS.jonah = { ...CUTS.jon
 export const TAPER = `float taper(vec3 q) { float y = q.z < -0.03 ? mix(0.046, 0.030, smoothstep(-0.03, -0.095, q.z)) : 0.072 - 0.10 * max(0.0, q.z - 0.012); return smoothstep(0.0, 1.0, clamp((q.y - y) / 0.050, 0.0, 1.0)); }`;
 const cache = new WeakMap();
 function scalp(g, top = 9) { // only the triangles hair grows on
-  let s = cache.get(g); if (s) return s; const B = g.attributes.aMatB, P = g.attributes.position, I = g.index.array, out = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (Math.max(B.getX(a), B.getX(b), B.getX(c)) > 0.05 && P.getY(a) > 1.55 && P.getY(a) < top) out.push(a, b, c); }
+  let s = cache.get(g); if (s) return s; const B = g.attributes.aMatB, P = g.attributes.position, I = g.userData.hair || g.index.array, out = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (Math.max(B.getX(a), B.getX(b), B.getX(c)) > 0.05 && P.getY(a) > 1.55 && P.getY(a) < top) out.push(a, b, c); }
   s = new THREE.BufferAttribute(new (I.constructor)(out), 1); cache.set(g, s); return s;
 }
 export function addHair(mesh, name, who, seed = 1) {
@@ -51,9 +51,9 @@ ${TAPER}`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 { vec3 gv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); normal = normalize(vNormal); vec3 tx = normalize(cross(normal, gv) + 1e-4), ty = cross(tx, normal); normal = normalize(normal + tx * hTilt.x * 0.95 + ty * hTilt.y * 0.55); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.36, 0.56, hRnd);')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hAO; reflectedLight.directDiffuse *= mix(0.45, 1.0, hAO); reflectedLight.directSpecular *= hAO * 1.5; reflectedLight.indirectSpecular *= hAO * 0.6;')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hAO; reflectedLight.directDiffuse *= mix(0.45, 1.0, hAO); reflectedLight.directSpecular *= hAO * 0.7; reflectedLight.indirectSpecular *= hAO * 0.6;')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');
-    patchLamps(sh, { ao: 'hAO', fade: true });
+    patchLamps(sh, { ao: 'hAO', fade: true, shine: 0.42 });
   };
   const h = new THREE.SkinnedMesh(g, m); h.frustumCulled = false; h.castShadow = false; h.receiveShadow = mesh.receiveShadow; h.renderOrder = 1; mesh.add(h); h.updateMatrixWorld(true); h.bind(mesh.skeleton, mesh.bindMatrix); h.userData.full = 12; h.userData.u = u; mesh.userData.hair = h; layers(h, 12); return h;
 }

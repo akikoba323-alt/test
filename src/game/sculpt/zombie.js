@@ -28,7 +28,7 @@ export const ZOMBIE = {
     }, { k: 0.014, mat: Z.SHIRT, bones: ['hips', 'sp1', 'sp2', 'chest'] }));
     for (const [s, m] of SIDES) {
       const A = limb(J['uarm' + s], J['farm' + s], m), Fa = limb(J['farm' + s], J['hand' + s], m);
-      p.push(custom(m > 0 ? [0.08, 0.95, -0.17, 0.62, 1.56, 0.20] : [-0.62, 0.95, -0.17, -0.08, 1.56, 0.20], clothLimb(rig, 'arm', m, 'coat' + s, 0.86, [0, 0.030]), { k: 0.020, mat: Z.SHIRT, bones: ['clav' + s, 'uarm' + s, 'farm' + s, 'ftw' + s] })); p.push(custom(m > 0 ? [-0.03, 0.05, -0.20, 0.30, 0.90, 0.20] : [-0.30, 0.05, -0.20, 0.03, 0.90, 0.20], clothLimb(rig, 'leg', m, 'slack' + s, 0.97), { k: 0.022, mat: Z.PANTS, bones: ['hips', 'thigh' + s, 'shin' + s] })); void A;
+      p.push(custom(m > 0 ? [0.08, 0.95, -0.17, 0.62, 1.56, 0.20] : [-0.62, 0.95, -0.17, -0.08, 1.56, 0.20], clothLimb(rig, 'arm', m, 'coat' + s, 0.86, [0.028, 0.030]), { k: 0.032, mat: Z.SHIRT, bones: ['clav' + s, 'uarm' + s, 'farm' + s, 'ftw' + s] })); p.push(custom(m > 0 ? [-0.03, 0.05, -0.20, 0.30, 0.90, 0.20] : [-0.30, 0.05, -0.20, 0.03, 0.90, 0.20], clothLimb(rig, 'leg', m, 'slack' + s, 0.97), { k: 0.022, mat: Z.PANTS, bones: ['hips', 'thigh' + s, 'shin' + s] })); void A;
       p.push(cyl(Fa.at(0.80, 0, -0.002), Fa.at(0.885), 0.0345, 0.005, { k: 0.006, mat: Z.SHIRT, bones: ['farm' + s, 'ftw' + s] }));
     }
     legs(p, rig, { bulk: 0.92, ease: 0.004, mat: Z.PANTS, end: 0.98, endR: 0.038 });

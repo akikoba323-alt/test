@@ -20,27 +20,28 @@ export const ductY = (z) => H - 0.40 - Math.sin(((z / 2.4) % 1) * Math.PI) * 0.0
 export class Duct {
   constructor(scene, mat, o = {}) {
     this.z0 = o.z0 ?? DUCT[0]; this.z1 = o.z1 ?? DUCT[1]; this.yf = o.y || ductY; this.r = o.r ?? 0.30; this.seam = o.seam || ((z) => Math.abs(((z + 1.2) % 2.4) - 1.2));
-    const U = this.U = 24, N = this.N = 112, n = (U + 1) * (N + 1), g = this.g = new THREE.BufferGeometry(), c = MAT.duct.c, s = [MAT.duct.r ?? 0.6, MAT.duct.m ?? 0, MAT.duct.k ?? 0, MAT.duct.w ?? 0];
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const C = new Float32Array(n * 3), S = new Float32Array(n * 4); this.ringC = [0.05, 0.05, 0.05];
-    for (let i = 0; i < n; i++) { const z = this.z0 + Math.floor(i / (U + 1)) / N * (this.z1 - this.z0), ring = this.seam(z) < 0.03; C.set(ring ? this.ringC : c, i * 3); S.set(s, i * 4); } g.setAttribute('aCol', new THREE.BufferAttribute(C, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4));
+    const U = this.U = 36, N = this.N = 300, n = (U + 1) * (N + 1), g = this.g = new THREE.BufferGeometry(), s = [MAT.duct.r ?? 0.6, MAT.duct.m ?? 0, MAT.duct.k ?? 0, MAT.duct.w ?? 0]; this.Z = new Float32Array(N + 1); this.hoops = []; { let a = this.seam(this.z0), b = this.seam(this.z0 + 0.01); for (let z = this.z0 + 0.02; z < this.z1; z += 0.01) { const c = this.seam(z); if (b <= a && b < c) this.hoops.push(z - 0.01); a = b; b = c; } }
+    for (const [k, m] of [['position', 3], ['normal', 3], ['aCol', 3], ['aSurf', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * m), m)); this.ringC = [0.05, 0.05, 0.05]; for (let i = 0; i < n; i++) g.attributes.aSurf.array.set(s, i * 4);
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; scene.add(this.mesh); this.reset();
   }
+  // where the rings of the mesh go: a few along the quiet length, either side of every hoop, and many where something is moving inside
+  rings(zc) { const Q = [this.z0, this.z1]; for (const h of this.hoops) Q.push(h - 0.036, h - 0.026, h + 0.026, h + 0.036); for (let z = this.z0 + 0.4; z < this.z1; z += 0.4) Q.push(z); if (zc > this.z0 - 2 && zc < this.z1 + 2) for (let k = -62; k <= 62; k++) { const z = zc + Math.sign(k) * (Math.abs(k) * 0.022 + Math.max(0, Math.abs(k) - 40) ** 2 * 0.0016); if (z > this.z0 && z < this.z1) Q.push(z); } Q.sort((a, b) => a - b); const L = Q.slice(0, this.N + 1); L[L.length - 1] = this.z1; while (L.length < this.N + 1) L.push(this.z1); this.Z.set(L); }
   index(cut) { const { U, N } = this, id = []; for (let j = 0; j < N; j++) { if (cut !== null && j === cut) continue; for (let i = 0; i < U; i++) { const p = j * (U + 1) + i, q = p + U + 1; id.push(p, p + 1, q, q, p + 1, q + 1, p, q, p + 1, q, q + 1, p + 1); } } this.g.setIndex(id); }
-  reset() { this.z = 60; this.amp = 0; this.want = 0; this.k = 0; this.kv = 0; this.torn = null; this.t = 0; this.index(null); this.shape(); }
-  tear(z) { this.torn = z; this.k = 0; this.kv = 0.6; this.index(Math.floor((z - this.z0) / (this.z1 - this.z0) * this.N)); }
+  reset() { this.z = 60; this.amp = 0; this.want = 0; this.k = 0; this.kv = 0; this.torn = null; this.t = 0; this.index(null); this.rings(99); this.shape(); }
+  tear(z) { this.torn = z; this.k = 0; this.kv = 0.6; this.rings(z); let j = 0; while (j < this.N - 1 && this.Z[j + 1] < z) j++; this.index(j); }
   shape() {
-    const { U, N, g } = this, P = g.attributes.position.array, t = this.t, A = this.amp, T = this.torn, L = 1.9;
+    if (this.torn === null) this.rings(this.amp > 0.004 ? this.z : 99); const { U, N, g } = this, P = g.attributes.position.array, C = g.attributes.aCol.array, c0 = MAT.duct.c, t = this.t, A = this.amp, T = this.torn, L = 1.9;
     for (let j = 0, o = 0; j <= N; j++) {
-      const z = this.z0 + j / N * (this.z1 - this.z0), c = cx(z) + 0.75, y = this.yf(z), q = z - this.z, body = A * Math.exp(-((q / 0.62) ** 2)), sag = A * 0.15 * Math.exp(-((q / 1.25) ** 2)), seam = this.seam(z), loose = smooth(0.02, 0.5, seam);
+      const z = this.Z[j], c = cx(z) + 0.75, y = this.yf(z), q = z - this.z, body = A * Math.exp(-((q / 0.62) ** 2)), sag = A * 0.15 * Math.exp(-((q / 1.25) ** 2)), seam = this.seam(z), loose = smooth(0.02, 0.5, seam), cr = A * Math.exp(-((q / 1.0) ** 2)), col = seam < 0.030 ? this.ringC : c0;
       let hang = 0, sgn = 1; if (T !== null) { const e = z - T; sgn = e < 0 ? -1 : 1; hang = Math.max(0, L - Math.abs(e)); }
       for (let i = 0; i <= U; i++, o += 3) {
         const w = i / U * Math.PI * 2, sn = Math.sin(w), cs = -Math.cos(w), down = 0.5 - 0.5 * cs; let r = this.r + loose * (noise2(z * 3.1, w * 1.3) * 0.006);
-        r += body * (0.030 + 0.10 * down) * loose; for (const [hz, hw, ph] of [[-0.62, 0.55, 0], [-0.55, -0.6, 2.1], [0.42, 0.42, 3.4], [0.48, -0.4, 5.0]]) { const dz = (q - hz - 0.16 * Math.sin(t * 3.4 + ph)) / 0.085, dw = wrap(w - hw) / 0.26; r += A * 0.062 * Math.exp(-dz * dz - dw * dw) * (0.5 + 0.5 * Math.sin(t * 3.4 + ph + 1.2)); }
+        if (cr > 0.02) { const n1 = noise2(w * 2.2 + q * 1.6, q * 5.5 + 3), n2 = noise2(w * 5.1 - q * 3, q * 13 + 9); r += cr * loose * (Math.max(0, 1 - Math.abs(n1) * 2.2) ** 2 * 0.020 + Math.max(0, 1 - Math.abs(n2) * 2.4) ** 2 * 0.008); } r += body * (0.030 + 0.10 * down) * loose; for (const [hz, hw, ph] of [[-0.62, 0.55, 0], [-0.55, -0.6, 2.1], [0.42, 0.42, 3.4], [0.48, -0.4, 5.0]]) { const dz = (q - hz - 0.16 * Math.sin(t * 3.4 + ph)) / 0.085, dw = wrap(w - hw) / 0.26; r += A * 0.062 * Math.exp(-dz * dz - dw * dw) * (0.5 + 0.5 * Math.sin(t * 3.4 + ph + 1.2)); }
         let X = c + sn * r, Y = y + cs * r - sag, Z = z; if (hang > 0) { const th = this.k * (1.25 + 0.1 * Math.sin(t * 1.3 + sgn)), fl = 1 - 0.55 * this.k * smooth(0, 0.8, hang), pz = T + sgn * L, lo = Y - (y + this.r), ca = Math.cos(th), sa = Math.sin(th); X = c + sn * r * fl + Math.sin(t * 1.1 + sgn) * 0.03 * hang; Y = y + this.r + lo * ca * (1 - 0.3 * this.k) - hang * sa + Math.sin(w * 3 + sgn) * 0.05 * smooth(1.2, L, hang) * this.k; Z = pz - sgn * (hang * ca - lo * sa * -1); }
-        P[o] = X; P[o + 1] = Y; P[o + 2] = Z;
+        P[o] = X; P[o + 1] = Y; P[o + 2] = Z; C[o] = col[0]; C[o + 1] = col[1]; C[o + 2] = col[2];
       }
     }
-    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); const Nn = g.attributes.normal.array; for (let j = 0; j <= N; j++) for (let i = 0; i <= U; i++) { const o = (j * (U + 1) + i) * 3; const w = i / U * Math.PI * 2; if (!Number.isFinite(Nn[o]) || Math.hypot(Nn[o], Nn[o + 1], Nn[o + 2]) < 0.5) { Nn[o] = Math.sin(w); Nn[o + 1] = -Math.cos(w); Nn[o + 2] = 0; } }
+    g.attributes.position.needsUpdate = g.attributes.aCol.needsUpdate = g.attributes.normal.needsUpdate = true; g.computeVertexNormals(); const Nn = g.attributes.normal.array; for (let j = 0; j <= N; j++) for (let i = 0; i <= U; i++) { const o = (j * (U + 1) + i) * 3; const w = i / U * Math.PI * 2; if (!Number.isFinite(Nn[o]) || Math.hypot(Nn[o], Nn[o + 1], Nn[o + 2]) < 0.5) { Nn[o] = Math.sin(w); Nn[o + 1] = -Math.cos(w); Nn[o + 2] = 0; } }
   }
   update(dt) { this.t += dt; this.amp = damp(this.amp, this.want, 2.2, dt); if (this.torn !== null) { this.kv += (1 - this.k) * 16 * dt - this.kv * 3.2 * dt; this.k += this.kv * dt; } if (this.amp > 0.004 || (this.torn !== null)) this.shape(); }
 }

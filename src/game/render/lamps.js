@@ -39,6 +39,10 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
 #endif
   return mix(s, 1.0, smoothstep(0.455, 0.492, e));
 }
+#ifdef SSS
+vec3 gSoftN; float gSoft = 0.0;   // light that enters skin comes out again a little further on, red furthest
+vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.34, 0.15, 0.08); return mix(vec3(max(nl, 0.0)), max((vec3(dot(gSoftN, L)) * 0.8 + nl * 0.2 + w) / (1.0 + w) / (1.0 + w * 0.5), 0.0), gSoft); }
+#endif
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 // one point-like lamp with a downward cone: returns irradiance colour and adds a GGX-ish highlight
 void lampAdd(vec3 P, vec3 N, vec3 Vd, float rough, vec3 lp, vec3 col, float range, float cone, inout vec3 diff, inout vec3 spec) {
@@ -70,8 +74,20 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
   { vec3 H = normalize(L + Vd); float a = max(rough * rough, 0.03), nh = max(dot(N, H), 0.0), a2 = a * a, den = nh * nh * (a2 - 1.0) + 1.0; spec += R0 * 4.0 * r * max(dot(N, L), 0.0) * min(a2 / (3.1416 * den * den), 14.0) * 0.045 * (1.0 + 4.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); spec += R0 * (1.0 - rough) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); }
   {
     for (int i = 0; i < 8; i++) { // the fixtures themselves, each with its shadow
-      if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk); if (nl <= 0.0) continue;
-      float cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w; if (I * uKC[i].y < 0.002) continue; I *= keyShadow(i, P, N, rr, nl); vec3 E = uKC[i].rgb * I * nl; diff += E;
+      if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk);
+#ifdef SSS
+      if (nl <= -0.34 * gSoft) continue;
+#else
+      if (nl <= 0.0) continue;
+#endif
+
+      float cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w; if (I * uKC[i].y < 0.002) continue; float ks = keyShadow(i, P, N, rr, max(nl, 0.0)); vec3 E = uKC[i].rgb * I * ks * max(nl, 0.0);
+#ifdef SSS
+      diff += uKC[i].rgb * I * skinN(nl, Lk) * mix(vec3(ks), pow(vec3(ks), vec3(0.80, 1.0, 1.06)), gSoft); if (nl <= 0.0) continue;
+#else
+      diff += E;
+#endif
+
       vec3 Hk = normalize(Lk + Vd); float ak = max(rough * rough, 0.02), nh = max(dot(N, Hk), 0.0), a2 = ak * ak, dk = nh * nh * (a2 - 1.0) + 1.0; spec += E * min(a2 / (3.1416 * dk * dk), 30.0) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(Hk, Vd), 0.0), 5.0));
     }
     for (int i = 0; i < SPOTS; i++) { // searchlights (index 4 is the player's lamp, used only by surfaces without real light objects)
@@ -86,7 +102,7 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
 
 // Inject the hall lighting into a built-in lit material. Needs world position and normal.
 export function patchLamps(sh, o = {}) {
-  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n#define KEYROT\n';
+  const spots = '#ifndef SPOTS\n#define SPOTS 4\n#endif\n#define KEYROT\n' + (o.sss ? '#define SSS\n' : '');
   Object.assign(sh.uniforms, lampU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPl;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -103,9 +119,11 @@ ${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 
 {
   vec3 wN = (vec4(normal, 0.0) * viewMatrix).xyz; float nl2 = dot(wN, wN); wN = nl2 > 1e-12 ? wN * inversesqrt(nl2) : vec3(0.0, 1.0, 0.0);
   vec3 wV = normalize(cameraPosition - vWPl);
+  ${o.sss ? 'gSoft = clamp(gSSS, 0.0, 1.0); gSoftN = normalize((vec4(normalize(vNormal) * faceDirection, 0.0) * viewMatrix).xyz);' : ''}
   vec3 ld, ls; hallLight(vWPl, wN, wV, roughnessFactor, ld, ls);
   float aoL = ${o.ao || '1.0'};
   reflectedLight.indirectDiffuse += ld * material.diffuseColor * aoL * ${(o.gain ?? 1).toFixed(2)};
-  reflectedLight.indirectSpecular += ls * aoL;
+  ${o.sss ? 'ls *= mix(1.0, 0.66, gSoft);' : ''}
+  reflectedLight.indirectSpecular += ls * aoL * ${(o.shine ?? 1).toFixed(2)};
 }`);
 }

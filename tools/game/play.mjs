@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { serve } from '../serve.mjs';
 const [out, q = 'low', until = '400', from = '0', every = '6'] = process.argv.slice(2), srv = await serve(0), port = srv.address().port;
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(process.env.W || 640), height: +(process.env.H || 360) } });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(process.env.W || 640), height: +(process.env.H || 360) }, deviceScaleFactor: +(process.env.DPR || 1) });
 p.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 600)); }); p.on('pageerror', (e) => console.log('pageerror', (e.stack || e.message).slice(0, 600)));
 await p.goto(`http://127.0.0.1:${port}/game-dev.html?auto=1&q=${q}&from=${process.env.FROM || ''}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 });
 await p.evaluate((n) => { window.G.post.sync = true; window.STILL = n; }, +(process.env.STILL || 9)); const files = [], t0 = Date.now(); let sim = 0, last = -99, done = false;

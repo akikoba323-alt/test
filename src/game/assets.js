@@ -30,8 +30,9 @@ export async function loadGeometry(name) {
   g.setAttribute('aMatA', new THREE.InterleavedBufferAttribute(u8, 4, 20, true));
   g.setAttribute('aMatB', new THREE.InterleavedBufferAttribute(u8, 4, 24, true));
   g.setAttribute('aEx', new THREE.InterleavedBufferAttribute(u8, 4, 28, true));
-  const e0 = base + n * S, e1 = e0 + ni * is, T = is === 4 ? Uint32Array : Uint16Array, e2 = e1 + (4 - (ni * is) % 4) % 4;
-  g.setIndex(new THREE.BufferAttribute(new T(buf.slice(e0, e1)), 1)); if (e2 + 4 <= buf.byteLength) g.userData.shade = new T(buf.slice(e2 + 4, e2 + 4 + dv.getUint32(e2, true) * is));
+  const T = is === 4 ? Uint32Array : Uint16Array; let o = base + n * S; const list = (c) => { const a = new T(buf.slice(o, o + c * is)); o += Math.ceil(c * is / 4) * 4; return a; }; g.setIndex(new THREE.BufferAttribute(list(ni), 1));
+  const L = []; if (o + 4 <= buf.byteLength) { let c = dv.getUint32(o, true); o += 4; while (c--) { const k = dv.getUint32(o, true); o += 4; L.push(list(k)); } }
+  if (L[0]) g.userData.shade = L[0]; if (L[2]?.length) g.userData.hair = L[2]; if (L[1]?.length) { const f = g.userData.far = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(new THREE.BufferAttribute(L[1], 1)); f.userData.shade = L[0]; }
   g.computeBoundingSphere();
-  return g;
+  if (g.userData.far) g.userData.far.boundingSphere = g.boundingSphere; return g;
 }
