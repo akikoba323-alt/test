@@ -15,13 +15,14 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(),
 // from one framing to the next as one move: starts with the speed the view already has, ends at rest
 const Q5 = (u, x0, v0, T) => { const u3 = u * u * u, u4 = u3 * u, u5 = u4 * u; return x0 * (1 - 10 * u3 + 15 * u4 - 6 * u5) + v0 * T * (u - 6 * u3 + 8 * u4 - 3 * u5); };
 class Travel {
-  constructor() { this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.f = 40; this.of = new THREE.Vector3(); this.ov = new THREE.Vector3(); this.ax = new THREE.Vector3(1, 0, 0); this.an = 0; this.av = 0; this.ff = 0; this.t = 9; this.T = 1; this.v = new THREE.Vector3(); this.on = false; this.dq = new THREE.Quaternion(); this.lp = new THREE.Vector3(); }
+  constructor() { this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.f = 40; this.of = new THREE.Vector3(); this.ov = new THREE.Vector3(); this.ax = new THREE.Vector3(1, 0, 0); this.an = 0; this.av = 0; this.ff = 0; this.t = 9; this.T = 1; this.v = new THREE.Vector3(); this.on = false; this.dq = new THREE.Quaternion(); this.lp = new THREE.Vector3(); this.st = new THREE.Vector3(); }
   // the place on the way `ahead` seconds from now, if where it is going stays put
-  at(P, ahead) { const u = Math.min(1, (this.t + ahead) / this.T); w2.copy(P).addScaledVector(this.of, Q5(u, 1, 0, this.T)).addScaledVector(this.ov, Q5(u, 0, 1, this.T)); if (this.bow) w2.addScaledVector(this.bow, 16 * (u * (1 - u)) ** 2); return w2; }
+  at(P, ahead) { const u = Math.min(1, (this.t + ahead) / this.T); w2.copy(P).lerp(this.st, Q5(u, 1, 0, this.T)).addScaledVector(this.ov, Q5(u, 0, 1, this.T)); if (this.bow) w2.addScaledVector(this.bow, 16 * (u * (1 - u)) ** 2); return w2; }
   step(P, O, F, next, dt, T, slow = 1, most = 3.0, rush = 1, folk = null, solid = null) {
     if (!this.on) { this.p.copy(P); this.q.copy(O); this.f = F; this.t = 9; this.T = 1; this.v.set(0, 0, 0); this.on = true; this.lp.copy(this.p); return; }
     if (next) {
-      this.of.copy(this.p).sub(P); this.ov.copy(this.v); this.dq.copy(O).invert().premultiply(this.q); if (this.dq.w < 0) this.dq.set(-this.dq.x, -this.dq.y, -this.dq.z, -this.dq.w); this.an = 2 * Math.acos(Math.min(1, this.dq.w)); const s = Math.sqrt(Math.max(1e-12, 1 - this.dq.w * this.dq.w)); this.ax.set(this.dq.x / s, this.dq.y / s, this.dq.z / s); if (this.an < 1e-4) this.ax.set(1, 0, 0);
+      // from where it was towards where the goal is now: a goal that swings round meanwhile does not fling the view outwards
+      this.st.copy(this.p); this.of.copy(this.p).sub(P); this.ov.copy(this.v); this.dq.copy(O).invert().premultiply(this.q); if (this.dq.w < 0) this.dq.set(-this.dq.x, -this.dq.y, -this.dq.z, -this.dq.w); this.an = 2 * Math.acos(Math.min(1, this.dq.w)); const s = Math.sqrt(Math.max(1e-12, 1 - this.dq.w * this.dq.w)); this.ax.set(this.dq.x / s, this.dq.y / s, this.dq.z / s); if (this.an < 1e-4) this.ax.set(1, 0, 0);
       // a straight line through somebody's chest becomes a way round them
       this.bow = (this.bow || new THREE.Vector3()).set(0, 0, 0); { const dx = P.x - this.p.x, dz = P.z - this.p.z, l = Math.hypot(dx, dz); if (l > 0.5) for (const q of folk || []) { const t = ((q.x - this.p.x) * dx + (q.z - this.p.z) * dz) / (l * l); if (t < 0.08 || t > 0.92) continue; const nx = -dz / l, nz = dx / l, off = (this.p.x + dx * t - q.x) * nx + (this.p.z + dz * t - q.z) * nz, need = 0.52 - Math.abs(off); if (need > 0) { const w = Math.max(0.35, 16 * (t * (1 - t)) ** 2), m = need / w * (off >= 0 ? 1 : -1); if (Math.abs(m) > this.bow.length()) this.bow.set(nx * m, 0, nz * m); } } if (this.bow.length() > 0.9) this.bow.setLength(0.9); }
       if (solid) { // and a line through a wall or a frame swings out until it is clear
@@ -31,7 +32,7 @@ class Travel {
       this.ff = this.f - F; this.t = 0; this.T = T ?? clamp((0.95 + this.of.length() * 0.42 + this.an * 0.35) * slow, 0.42, most);
     }
     this.t += dt * rush; const u = Math.min(1, this.t / this.T), k = Q5(u, 1, 0, this.T), kv = Q5(u, 0, 1, this.T);
-    this.p.copy(P).addScaledVector(this.of, k).addScaledVector(this.ov, kv); if (this.bow && u < 1) this.p.addScaledVector(this.bow, 16 * (u * (1 - u)) ** 2); this.q.setFromAxisAngle(this.ax, this.an * k).multiply(O); this.f = F + this.ff * k; if (dt > 0) this.v.copy(this.p).sub(this.lp).divideScalar(dt); this.lp.copy(this.p);
+    this.p.copy(P).lerp(this.st, k).addScaledVector(this.ov, kv); if (this.bow && u < 1) this.p.addScaledVector(this.bow, 16 * (u * (1 - u)) ** 2); this.q.setFromAxisAngle(this.ax, this.an * k).multiply(O); this.f = F + this.ff * k; if (dt > 0) this.v.copy(this.p).sub(this.lp).divideScalar(dt); this.lp.copy(this.p);
   }
 }
 
@@ -42,7 +43,7 @@ export class ShoulderCam {
     this.pivot = new THREE.Vector3(); this.sh = new THREE.Vector3(); this.cur = [...MODES.indoor]; this.dist = 1.6;
     this.trip = new Travel(); this.y = new Spring(2.1, 0.9); this.kick = new Spring(4.2, 0.32); this.kickR = new Spring(3.6, 0.35); this.roll = new Spring(1.8, 0.8);
   }
-  carry(dy, dz = 0) { const R = this.trip; for (const p of [this.pivot, this.sh, this.cam.position, this.shot?.pos, this.shot?.look, R.p, R.lp]) if (p) { p.y += p === this.pivot ? 0 : dy; p.z += dz; } this.y.x += dy; }
+  carry(dy, dz = 0) { const R = this.trip; for (const p of [this.pivot, this.sh, this.cam.position, this.shot?.pos, this.shot?.look, R.p, R.lp, R.st]) if (p) { p.y += p === this.pivot ? 0 : dy; p.z += dz; } this.y.x += dy; }
   // where the player will be looking when the staged view lets go
   view(yaw, pitch = 0.05) { this.yaw = yaw; this.pitch = pitch; this.idle = 0; }
   shake(t) { this.trauma = Math.min(1, this.trauma + t); }
@@ -138,7 +139,7 @@ export class ShoulderCam {
     if (!st && this.trip.t < this.trip.T && this.box.solidAt) {   // on the way back to the player the view keeps out of the walls as well
       let f = 1; w1.set(body.pos.x, py + 0.08, body.pos.z); for (const s of [0, 0.10, 0.20, 0.30]) f = Math.min(f, this.out(w1, this.trip.at(w0, s), 0.07));   // where it is, and where it will be in a moment
       this.f2 = damp(this.f2 ?? 1, f, f < (this.f2 ?? 1) ? 15 : 3, dt); } else this.f2 = damp(this.f2 ?? 1, 1, 3, dt); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);
-    if (!st) { const px = c.x, pz = c.z; this.clear(c, 0.46); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = px; c.z = pz; } const e1 = 1 - Math.exp(-dt * 12); this.ax = (this.ax || 0) + (c.x - px - (this.ax || 0)) * e1; this.az = (this.az || 0) + (c.z - pz - (this.az || 0)) * e1; c.x = px + this.ax; c.z = pz + this.az; w1.set(body.pos.x, py + 0.08, body.pos.z); const f = this.trip.t < this.trip.T ? 1 : this.out(w1, c, 0.012); if (f < 1) c.lerp(w1, 1 - f); }   // on the move the soft giving way above is enough; a hop would show more else this.ax = this.az = 0;
+    if (!st) { const px = c.x, pz = c.z; this.clear(c, 0.46); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = px; c.z = pz; } const e1 = 1 - Math.exp(-dt * 12); this.ax = (this.ax || 0) + (c.x - px - (this.ax || 0)) * e1; this.az = (this.az || 0) + (c.z - pz - (this.az || 0)) * e1; c.x = px + this.ax; c.z = pz + this.az; w1.set(body.pos.x, py + 0.08, body.pos.z); const f = this.trip.t < this.trip.T ? 1 : this.out(w1, c, 0.012); if (f < 1) c.lerp(w1, 1 - f); } else this.ax = this.az = 0;   // on the move the soft giving way above is enough; a hop would show more
     if (this.stage > 0.01) q.multiply(q2.setFromEuler(e.set((n(5, 0.7) * 0.006 * shakeK + n(12, 10) * tr * 0.03) * this.stage, (n(6, 0.6) * 0.006 * shakeK + n(11, 9) * tr * 0.025) * this.stage, (n(7, 0.5) * 0.006 * shakeK + n(13, 8) * tr * 0.04) * this.stage)));
     this.cam.position.copy(c); this.cam.quaternion.copy(q);
     if (Math.abs(this.cam.fov - F) > 0.01) { this.cam.fov = F; this.cam.updateProjectionMatrix(); }
