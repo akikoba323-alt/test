@@ -373,8 +373,13 @@ const S = `
 ……兵隊は。|…へいたいわ。|fear|.9
 全員だ。|ぜんいんだ。|sad|.9
 数を言え。四十分で、上から降りる。|かずおいえ。よんじゅっぷんで、うえからおりる。|stern|.7
-……二百九十一だな。|…にひゃくきゅうじゅういちだな。|doubt|.7
-二百九十一だ。|にひゃくきゅうじゅういちだ。|stern|.9
+……十四番。二百九十一。|…じゅうよんばん。にひゃくきゅうじゅういち。|tired|.8|still
+十五番、二百九十。|じゅうごばん、にひゃくきゅうじゅう。|flat|.8|still
+十六番。二百八十九。|じゅうろくばん。にひゃくはちじゅうきゅう。|flat|.8|still
+……十三番は。|…じゅうさんばんわ。|stern|.7|still
+……空きだ。|…あきだ。|sad|.9|still
+空きだな。|あきだな。|doubt|.8|still
+空きだ。|あきだ。|stern|.9|still
 ……分かった。|…わかった。|tired|.8
 `;
 // fifth column, optional: what the hands do. name@phrase, then L or R if it matters, then *size: lift@1, beat@0R*0.8
