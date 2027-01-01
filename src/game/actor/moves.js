@@ -20,7 +20,9 @@ export function holdRifle(body, p, aimYaw = 0, aimPitch = 0) {
   L.q = (L.q || new THREE.Quaternion()).setFromRotationMatrix(m.makeBasis(X, Y, Z)); L.p.copy(c).addScaledVector(Z, 0.33).addScaledVector(X, 0.012); L.w = 1; L.grip = 0.62; L.pole = (L.pole || V()).set(k * 0.35, -1, -s * 0.35);
 }
 
-const n = (t, s) => noise2(t, s);
+const n = (t, s) => noise2(t, s), smooth01 = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
+// pelvis at height h above the floor, each boot [sideways, forward] of it
+const sit = (b1, h, L, R) => { b1.hipOff.set(0, h - (b1.P.hipY - 0.014), 0); b1.stand.L = L; b1.stand.R = R; b1.look.w = 0; };
 export function reach(body, t, k, up, seed) {
   // arms thrown up / out toward whatever made the noise, fingers clawing
   const A = body.add, w = k;
@@ -55,6 +57,19 @@ export const TROOP_CLIPS = [
   { style: HUMAN_STYLE, seed: 17, pose: (b1, t) => { const k = Math.max(0, Math.sin(t * Math.PI * 9)) ** 6; b1.crouchT = 0.3; b1.add.chest = [10 - k * 5, 0, 0]; b1.look.pitch = 0.4; holdRifle(b1, { o: [RIFLE.aim.o[0], RIFLE.aim.o[1], RIFLE.aim.o[2] - k * 0.022], r: RIFLE.aim.r }, n(t * 1.2, 2) * 0.10, 0.36 + n(t, 8) * 0.05 - k * 0.02); } },
   // directing: one arm out over the pit, the other at the throat microphone
   { style: HUMAN_STYLE, seed: 20, pose: (b1, t) => { const p = Math.max(0, n(t * 0.5, 4)) * 1.4; b1.look.yaw = n(t * 0.4, 1) * 0.9; b1.look.pitch = 0.2; b1.add.uarmR = [-70 * p, 0, -12 * p]; b1.add.farmR = [-8 * p, 0, 0]; b1.add.uarmL = [-46, 0, 10]; b1.add.farmL = [-104, -26, 0]; b1.hand.L.grip = 0.6; b1.hand.R.grip = 0.15; } },
+  // ---- men who have been down here too long
+  // 7: sitting on a crate, forearms on the thighs, rifle across the lap; now and then the head comes up
+  { style: HUMAN_STYLE, seed: 31, pose: (b1, t) => { const up = smooth01(n(t * 0.55, 3) * 2.4 - 0.5); sit(b1, 0.47, [0.10, 0.40], [0.13, 0.52]); b1.add.sp1 = [14, 0, 2]; b1.add.sp2 = [13, 0, 0]; b1.add.chest = [9, 3, 0]; b1.add.neck = [20 - up * 22, 0, 0]; b1.add.head = [24 - up * 30, n(t * 0.3, 5) * 9, 3]; b1.effort = 0.25; holdRifle(b1, { o: [-0.13, -0.40, 0.25], r: [74, 6, 20] }); } },
+  // 8: down on the floor with the back to the rock, one leg out, chin on the chest: asleep
+  { style: HUMAN_STYLE, seed: 34, pose: (b1, t) => { sit(b1, 0.155, [0.03, 0.92], [0.06, 0.50]); b1.add.hips = [-10, 0, 0]; b1.add.sp1 = [4, 0, 2]; b1.add.sp2 = [9, 0, 2]; b1.add.chest = [8 + Math.sin(t * 1.6) * 1.6, 0, 3]; b1.add.neck = [26, 6, 8]; b1.add.head = [22, 8, 10]; holdRifle(b1, { o: [-0.05, -0.30, 0.30], r: [14, -76, 0] }); } },
+  // 9: shoulders against the wall, boots away from it, weapon hanging
+  { style: HUMAN_STYLE, seed: 37, pose: (b1, t) => { b1.hipOff.set(0.01, -0.045, -0.10); b1.stand.L = [0.02, 0.20]; b1.stand.R = [0.0, 0.34]; b1.add.hips = [-5, 0, 2]; b1.add.sp1 = [-5, 0, 0]; b1.add.sp2 = [3, 0, 0]; b1.add.chest = [7, 0, 0]; b1.add.neck = [9, n(t * 0.35, 2) * 24, 0]; b1.add.head = [9, n(t * 0.35, 2) * 16, 2]; holdRifle(b1, { o: [-0.13, -0.33, 0.20], r: [52, 52, -6] }); } },
+  // 10: cannot take the eyes off the bars: half turned away, weight on the back foot, flinching at every knock
+  { style: HUMAN_STYLE, seed: 41, pose: (b1, t) => { const f = Math.max(0, n(t * 1.3, 6) * 2.6 - 1.15), k = Math.min(1, f); b1.hipOff.set(-0.03, -0.05, -0.05 - k * 0.05); b1.stand.L = [0.03, 0.17]; b1.stand.R = [0.05, -0.17]; b1.crouchT = 0.14 + k * 0.10; b1.add.sp2 = [4 - k * 7, 12, 0]; b1.add.chest = [6 - k * 9, 10, 0]; b1.look.yaw = -0.35; b1.look.pitch = 0.05; b1.add.head = [0, 0, -4]; b1.effort = 0.85; holdRifle(b1, { o: [-0.10, -0.10 + k * 0.05, 0.27 - k * 0.04], r: [-8 + n(t * 3.1, 2) * 3, 16 - k * 12 + n(t * 3.7, 8) * 3, 0] }); } },
+  // 11: bent over the table, one fist on it, head down to the radio
+  { style: HUMAN_STYLE, seed: 44, pose: (b1, t) => { b1.hipOff.set(0.02, -0.03, -0.06); b1.stand.L = [0.05, 0.06]; b1.stand.R = [0.05, -0.20]; b1.add.hips = [20, 0, 0]; b1.add.sp1 = [12, 0, 0]; b1.add.sp2 = [10, 0, 0]; b1.add.chest = [4, 0, 0]; b1.add.neck = [4, -10, 0]; b1.add.head = [10, -14 + n(t * 0.4, 1) * 8, 6]; holdRifle(b1, { o: [-0.17, -0.40, 0.20], r: [40, 62, 0] }); const L = b1.hand.L; L.q = null; L.p.set(0.20, 0.80, 0.60).add(b1.pos); L.grip = 0.9; L.w = 1; L.pole = (L.pole || V()).set(0.7, -0.2, -0.5); } },
+  // 12: one knee down at the foot of a jack, leaning into it, looking up at the frame
+  { style: HUMAN_STYLE, seed: 47, pose: (b1, t) => { b1.crouchT = 1.35; b1.add.chest = [16, -8, 0]; b1.look.pitch = -0.45 + n(t * 0.5, 2) * 0.1; b1.look.yaw = 0.15; holdRifle(b1, { o: [-0.20, -0.34, 0.10], r: [30, 48, 0] }); const L = b1.hand.L, w = Math.sin(t * Math.PI) * 0.05; L.q = null; L.p.set(0.10 + w, 0.62 + Math.abs(w) * 0.4, 0.50).add(b1.pos); L.grip = 0.85; L.w = 1; L.pole = (L.pole || V()).set(0.8, -0.5, -0.2); } },
   // double time
   { style: HUMAN_STYLE, seed: 23, period: 2 * 0.72, pose: (b1) => { b1.vel.set(0, 0, 3.1); holdRifle(b1, RIFLE.ready); } },
 ];

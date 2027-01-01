@@ -63,6 +63,17 @@ export function buildLevel(noise) {
   const sm = new THREE.Mesh(S.geometry(), signMaterial(at.tex)); sm.renderOrder = 2; sm.userData.noBake = true; root.add(g.build(mat), gc.build(mat, { cast: true }), sm);
   // the carrier that had to be winched in: it fills the drift and there is a shoulder's width either side
   const V = new Geo(1e5); carrier(V); const T = new Geo(1e5); turret(T); const o = V.build(mat, { cast: true, dynamic: true }), t = T.build(mat, { cast: true, dynamic: true }), vz = 34.6, vy = yawAt(vz) + Math.PI; o.position.set(cx(vz) + 0.1, 0, vz); o.rotation.y = vy; o.scale.setScalar(0.92); t.position.set(cx(vz) + 0.1 - Math.sin(vy) * 0.32, 2.06, vz - Math.cos(vy) * 0.32); t.rotation.y = vy; t.scale.set(0.92, 0.72, 0.92); root.add(o, t);
-  for (const [z, off, turn, clip] of [[23.6, 1.15, 1.9, 0], [26.2, -1.15, 2.9, 1], [19.2, 1.35, 1.2, 0], [42.9, 0.2, -0.5, 0], [44.3, -0.9, -1.3, 1], [45.2, 0.55, -1.5, 1], [13.2, -1.6, 0.9, 6], [52.4, 1.4, -2.2, 0], [64, -1.5, 1.4, 0]]) posts.push([cx(z) + off, 0, z, yawAt(z) + turn, clip]);
+  // every man is here for a reason; clip numbers are TROOP_CLIPS
+  for (const [z, off, turn, clip] of [
+    [20.1, 1.05, 1.45, 10],   // room 16: told to watch the bars, wishing he had not been
+    [17.3, 2.02, -1.45, 7],   // the man he relieved, on the crate beside it
+    [24.75, 1.0, 1.57, 11],   // at the radio
+    [26.3, -1.45, 2.9, 1],    // on the gun, facing the way you came
+    [28.9, 2.28, -1.75, 8],   // asleep against the rock behind the carrier
+    [39.4, -2.18, 1.35, 9],   // leaning opposite 18
+    [44.4, -1.15, -1.25, 10], // room 19: two who stay
+    [46.9, -0.75, -1.5, 12],  // the one turning the jack
+    [42.35, -1.98, 1.35, 7],  // and the one who has stopped
+    [13.0, -2.2, 1.45, 9], [53.0, 1.9, -1.7, 8], [63.2, -1.6, 1.2, 0]]) posts.push([cx(z) + off, 0, z, yawAt(z) + turn, clip]);
   return { root, mat, noise, posts, dead };
 }

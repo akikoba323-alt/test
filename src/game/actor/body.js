@@ -37,7 +37,7 @@ export class Body {
     this.ground = {};                   // absolute pelvis offsets
     this.hipOff = new THREE.Vector3();  // body-space pelvis offset (left, up, forward)
     this.hand = { L: { w: 0, p: new THREE.Vector3(), q: null, pole: null, grip: 0.3 }, R: { w: 0, p: new THREE.Vector3(), q: null, pole: null, grip: 0.3 } };
-    this.jaw = 0;
+    this.jaw = 0; this.stand = { L: [0, 0], R: [0, 0], toe: 0 };   // where the feet rest when still: extra sideways, forward; toe-out
     this.feet = { L: this.newFoot(1), R: this.newFoot(-1) };
     this.leanF = new Spring(1.7, 0.75); this.leanS = new Spring(1.7, 0.75); this.dip = new Spring(2.4, 0.6);
     this.armLag = new Spring(2.0, 0.5); this.twist = new Spring(1.9, 0.7); this.chestX = new Spring(3.2, 0.42); this.chestZ = new Spring(3.2, 0.42); this.headX = new Spring(3.8, 0.4); this.headZ = new Spring(3.8, 0.4);
@@ -55,7 +55,7 @@ export class Body {
   fwd(out, yaw = this.yaw) { return out.set(Math.sin(yaw), 0, Math.cos(yaw)); }
   left(out, yaw = this.yaw) { return out.set(Math.cos(yaw), 0, -Math.sin(yaw)); }
   neutral(f, out) {
-    const w = this.style.gap * (1 + this.crouch * 0.55), k = f.m * w, z = (f.m > 0 ? 0.035 : -0.035) * (1 + this.crouch * 3.2);
+    const o = this.stand[f.m > 0 ? 'L' : 'R'], w = this.style.gap * (1 + this.crouch * 0.55), k = f.m * (w + o[0]), z = (f.m > 0 ? 0.035 : -0.035) * (1 + this.crouch * 3.2) + o[1];
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     return out.set(this.pos.x + c * k + s * z, this.floor, this.pos.z - s * k + c * z);
   }
