@@ -7,11 +7,12 @@ import { cx, yawAt } from '../mine/drift.js';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4();
 // How quickly a body changes its speed (m/s², the fast ones above 2.2 m/s), how sharply the push itself sets in (jerk, m/s³),
-// how softly it eases into the wished speed (ease, 1/s), and how it turns (turn rad/s, spin rad/s²).
+// how quickly it settles on the wished speed (ease, 1/s), and how it turns (turn rad/s, spin rad/s²).
 // Measured on people: 1.4 s to walking speed, 1.1 to 1.6 s to stand still again, 1.1 to 1.35 s into a run, turns of 140 to 270 degrees a second.
-// The player has to feel an answer at once, so he gets there in 0.45 s and stops within one step; everybody else takes real time.
-export const PLAYER = { accel: 4.2, decel: 3.8, fastAccel: 4.6, fastDecel: 4.8, jerk: 48, ease: 9, turn: 5.2, spin: 28 };
-export const PEOPLE = { accel: 1.7, decel: 2.3, fastAccel: 3.0, fastDecel: 3.3, jerk: 16, ease: 5.5, turn: 3.0, spin: 13 };
+// The player has to feel an answer at once. His numbers give what was measured on The Last of Us Part II: walking in under 0.3 s, a stop
+// within 0.2 m, 63 % of the run after 0.2 s and 90 % after 0.37 s, out of the run in 0.45 s and 0.8 m. The weight is in what the body does.
+export const PLAYER = { accel: 8, decel: 7.5, fastAccel: 13, fastDecel: 7.5, jerk: 170, ease: 11, fastEase: 8, turn: 6.2, spin: 36 };
+export const PEOPLE = { accel: 1.7, decel: 2.3, fastAccel: 3.0, fastDecel: 3.3, jerk: 16, ease: 5.5, fastEase: 5.5, turn: 3.0, spin: 13 };
 // the speed at which somebody comes up to a place d metres away and stops on it
 export const arrive = (d, top) => Math.min(top, d * 2.2, Math.sqrt(2.6 * d));
 // steer a body toward a wished velocity and heading with human limits
@@ -20,9 +21,9 @@ export function drive(b, wx, wz, face, dt, o = PLAYER) {
   const dot = sp > 0.3 && ws > 0.1 ? (b.vel.x * wx + b.vel.z * wz) / (sp * ws) : 1, W = b.wish ||= { x: 0, z: 0 }, slow = dot < -0.3 || ws < sp - 0.05;
   W.x = wx; W.z = wz;
   if (o.jerk) {
-    const fast = smooth(1.8, 2.8, Math.max(sp, ws)), most = W.a = slow ? o.decel + (o.fastDecel - o.decel) * fast : o.accel + (o.fastAccel - o.accel) * fast; W.e = o.ease;
+    const fast = smooth(1.8, 2.8, Math.max(sp, ws)), most = W.a = slow ? o.decel + (o.fastDecel - o.decel) * fast : o.accel + (o.fastAccel - o.accel) * fast, ease = W.e = o.ease + (o.fastEase - o.ease) * fast;
     if (dot < -0.3 && sp > 0.8) { wx *= 0.05; wz *= 0.05; }                       // plant first, then go the other way
-    let ax = (wx - b.vel.x) * o.ease, az = (wz - b.vel.z) * o.ease; const a = Math.hypot(ax, az); if (a > most) { ax *= most / a; az *= most / a; }
+    let ax = (wx - b.vel.x) * ease, az = (wz - b.vel.z) * ease; const a = Math.hypot(ax, az); if (a > most) { ax *= most / a; az *= most / a; }
     ax -= W.ax || 0; az -= W.az || 0; const j = Math.hypot(ax, az), m = o.jerk * dt; if (j > m) { ax *= m / j; az *= m / j; }
     W.ax = (W.ax || 0) + ax; W.az = (W.az || 0) + az; b.vel.x += W.ax * dt; b.vel.z += W.az * dt;
     if (ws < 0.01 && sp < 0.03) { b.vel.x = b.vel.z = W.ax = W.az = 0; }

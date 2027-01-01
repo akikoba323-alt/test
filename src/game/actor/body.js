@@ -154,7 +154,7 @@ export class Body {
           if (!f.air || broken || f.late) { this.liftoff(f); f.late = false; f.u0 = u; f.T = Math.max(0.12, (1 - u) * (1 - duty) * T); }
           const k = f.u0 < 0.98 ? sat((u - f.u0) / (1 - f.u0)) : 1; f.u = k;
           { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * v01 - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.361 + 0.361 * Math.cos((6 + 9 * run) * DEG) - hl * hl)) + back - 0.005 - 0.015 * run; if (d1 > lim) v2.multiplyScalar(lim / d1); }   // where the body will be, speeding up or slowing down as it is
-          const w = mixf(S.gap * 0.62, S.gap * 0.4, run) + this.crouch * 0.05 + (f.rw || 0); if (f.rl) v2.multiplyScalar(1 + f.rl);
+          const sidle = 1 - Math.abs(fk), w = mixf(S.gap * 0.62, S.gap * 0.4, run) + this.crouch * 0.05 + sidle * 0.10 + (f.rw || 0); f.pass = f.m * vl < 0 ? sidle * clamp(L * 0.5 - 2 * w + 0.10, 0, 0.16) : 0;   // going sideways the feet are wider, and the one that has to get past goes round the front if (f.rl) v2.multiplyScalar(1 + f.rl);
           v3.set(this.pos.x + v2.x + cy * w * f.m, this.floor, this.pos.z + v2.z - sy * w * f.m); if (k < 0.12) f.to.copy(v3); else f.to.lerp(v3, 1 - Math.exp(-dt * 11));
           this.swing(f, k, pf, wrap(this.yaw + f.m * (S.toeOut + lame * 16) * DEG), strike, S.lift * (1 - lame * 0.75), f.big = k < 0.02 ? some * Math.max(0.2, ahead) : damp(f.big ?? 1, some * Math.max(0.2, ahead), 4, dt), dt);
         } else {
@@ -165,7 +165,7 @@ export class Body {
           if (f.age < 0.05 && (f.sx || f.sz)) { const e = Math.exp(-f.age / 0.015) * dt; f.g.x += f.sx * e; f.g.z += f.sz * e; } else f.sx = f.sz = 0;   // the heel does not stop dead: the last of its speed goes within a few hundredths of a second
           const st = Math.min(1, pf / duty); f.st = st;
           // down on the heel, flat at once, and up again on the ball
-          const sole = (x) => { const q = G.at('foot', x); return (x < 0.10 ? strike * (1 - x / 0.10) ** 2 : 0) + q * smooth(1.5, 7, q) * smooth(0.10, 0.22, x) * some * Math.max(0.15, fk) * (1 - S.drag * 0.45) * (1 - lame * 0.5); }, want = sole(pf);
+          const sole = (x) => { const q = G.at('foot', x); return (x < 0.115 ? strike * (1 - x / 0.115) ** 2.6 : 0) + q * smooth(1.5, 7, q) * smooth(0.10, 0.22, x) * some * Math.max(0.15, fk) * (1 - S.drag * 0.45) * (1 - lame * 0.5); }, want = sole(pf);
           if (f.fresh || skip) { f.po = f.pitch - (skip ? want : sole(Math.max(0, pf - dt / T))); f.pa = 0; f.fresh = false; }
           f.pa += dt; f.pitch = want + f.po * (1 + 30 * f.pa) * Math.exp(-30 * f.pa); f.h = 0;
         }
@@ -256,7 +256,7 @@ export class Body {
       qdeg(-el + f0[0] + nx * 0.7, m * 6 + f0[1], f0[2], B['farm' + s].quaternion);
       qdeg(0, m * -19 * (1 - this.handE[s].w), 0, B['ftw' + s].quaternion);
       qdeg(-4 - ce * 0.2 * fk + h0[0], m * -19 + h0[1], m * -4 + h0[2], B['hand' + s].quaternion);
-      this.fingers(s, m, this.handE[s].grip + noise2(t * 0.5 + sd, m * 8) * 0.05, this.handE[s].pinch);
+      this.fingers(s, m, this.handE[s].grip + (1 - this.handE[s].w) * ra * 0.22 * S.arms + noise2(t * 0.5 + sd, m * 8) * 0.05, this.handE[s].pinch);
     }
     B.root.updateMatrixWorld(true); this.stretch(dt);
 
@@ -284,6 +284,7 @@ export class Body {
   // the foot in the air on a whole step: how far along, how high and how steep it is follows what people do
   swing(f, k, pf, yaw, strike, lift, amp, dt) {
     const G = this.gt, T = f.T, S = G.tab(G.along, k), k2 = k * k, k3 = k2 * k, b = (k3 - 2 * k2 + k) * T, a = 1 - S; f.g.set(f.from.x * a + f.v0x * b + f.to.x * S, f.to.y, f.from.z * a + f.v0z * b + f.to.z * S);
+    if (f.pass) { const e = Math.sin(Math.PI * smooth(0, 1, k)) * f.pass; f.g.x += Math.sin(this.yaw) * e; f.g.z += Math.cos(this.yaw) * e; }
     f.yaw = f.fromYaw + wrap(yaw - f.fromYaw) * smooth(0, 1, k);
     const wish = (q, u) => mixf(G.at('foot', q) * amp, strike, smooth(0.7, 1, u)), want = wish(pf, k), t = f.at = (f.at || 0) + dt, w = 16; if (t <= dt * 1.001) { const dk = Math.min(dt / T, 0.2), q = pf - dk * (1 - pf) / Math.max(0.05, 1 - k), was = wish(q, Math.max(0, k - dk)); f.ox = f.fromPitch - was; f.ov = clamp(f.pv0 - (want - was) / dt, -700, 700) + w * f.ox; }
     const e = Math.exp(-w * t) * (1 - smooth(0.6, 1, k)); f.pitch = want + (f.ox + f.ov * t) * e;
