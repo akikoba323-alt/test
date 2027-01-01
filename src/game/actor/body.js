@@ -448,9 +448,9 @@ export class Body {
   fingers(s, m, g, p = 0) {
     const B = this.b, live = this.al ? mixf(0.22, 0.05, this.handE[s].w) : 0; g = sat(g + (this.al ? this.al.rubs(s) * (1 - this.handE[s].w) : 0));
     for (let i = 1; i <= 4; i++) {
-      const k = 0.70 + i * 0.11 + (live ? live * this.al.n(0.09 + 0.03 * i, 40 + i + m * 5) : 0);
-      qdeg(0, 0, m * -Math.min(94, mixf((8 + g * 78) * k, PINCH[i - 1][0], p)), B[`f${i}a${s}`].quaternion);
-      qdeg(0, 0, m * -Math.min(112, mixf((12 + g * 92) * k, PINCH[i - 1][1], p)), B[`f${i}b${s}`].quaternion);
+      const k = 0.70 + i * 0.11 + (live ? live * this.al.n(0.09 + 0.03 * i, 40 + i + m * 5) : 0); const j = this.jolt?.[`f${i}${s}`]?.[0] || 0;
+      qdeg(0, 0, m * -Math.min(94, mixf((8 + g * 78) * k, PINCH[i - 1][0], p) + j * 52), B[`f${i}a${s}`].quaternion);
+      qdeg(0, 0, m * -Math.min(112, mixf((12 + g * 92) * k, PINCH[i - 1][1], p) + j * 66), B[`f${i}b${s}`].quaternion);
     }
     qdeg(mixf(-14 - g * 16, -11.4, p), m * mixf(-g * 34, -44.5, p), m * mixf(-10 - g * 24, -20.6, p), B['tha' + s].quaternion);
     qdeg(mixf(-6 - g * 12, -5.3, p), 0, m * mixf(-g * 38, -19.2, p), B['thb' + s].quaternion);
