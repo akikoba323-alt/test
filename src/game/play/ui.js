@@ -1,6 +1,6 @@
 // Heads-up elements. Quiet by default: words only when someone speaks, prompts only within reach.
 const $ = (id) => document.getElementById(id);
-const LABEL = { kb: { act: 'E', light: 'F' }, pad: { act: 'X', light: 'RB' }, touch: { act: '押', light: '押' } };
+const LABEL = { kb: { act: 'E', light: 'F', crouch: 'C' }, pad: { act: 'X', light: 'RB', crouch: 'B' }, touch: { act: '押', light: '押', crouch: '伏' } };
 export class Ui {
   constructor(g) { this.g = g; this.subT = 0; this.hintT = 0; this.cardT = 0; this.goalT = 0; this.pressT = 0; }
   key(n) { return LABEL[this.g.input.device]?.[n] ?? 'E'; }

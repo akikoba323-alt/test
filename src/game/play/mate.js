@@ -12,7 +12,7 @@ const v = new THREE.Vector3(), Z = [0, 0, 0];
 const LANE = [[1.5, 0.42], [3.4, 0.25], [6.5, -0.45], [12, -0.1], [14.5, 0.35], [17, -0.5], [20.5, -0.75], [24, -0.55], [25.6, -0.2], [28.5, 0.6], [30.3, 1.86], [38.5, 1.88], [39.1, 0.45], [42, 0.1], [45, 0.0], [47.5, 0.9], [52, 0.2], [70, 0]];
 export const lane = (z) => { let i = 0; while (i < LANE.length - 2 && z > LANE[i + 1][0]) i++; const a = LANE[i], b = LANE[i + 1]; return a[1] + (b[1] - a[1]) * clamp((z - a[0]) / (b[0] - a[0]), 0, 1); };
 export class Mate {
-  constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 10, sway: 1.35, toeOut: 12, bounce: 1.1 }, 11); this.g = ground; this.radius = 0.25; this.goal = null; this.lead = 1.5; this.talk = 0; this.wait = 0; this.t = 0; this.px = this.pz = 0; this.write = 0; this.writeT = 0; this.lookAt = null; this.sq = 0; }
+  constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 10, sway: 1.35, toeOut: 12, bounce: 1.1 }, 11); this.g = ground; this.radius = 0.25; this.goal = null; this.lead = 1.5; this.talk = 0; this.wait = 0; this.t = 0; this.px = this.pz = 0; this.write = 0; this.writeT = 0; this.lookAt = null; this.sq = 0; this.hurt = 0; this.show = 0; this.pose = null; }
   get pos() { return this.b.pos; }
   shoved(x, z) { this.px += x * 3; this.pz += z * 3; }
   // goal: {z, off?, yaw?, stay?}; off = exact place across the drift once he is there
@@ -20,9 +20,9 @@ export class Mate {
   update(dt, hero, others) {
     const b = this.b, h = hero.b, A = b.add; this.t += dt; this.talk = Math.max(0, this.talk - dt); let wx = 0, wz = 0, face = null; const sq = this.sq = this.g.squeeze(b.pos.z), hs = Math.hypot(h.vel.x, h.vel.z), ahead = b.pos.z - h.pos.z, G = this.goal;
     if (G) {
-      const fwd = G.z > b.pos.z, late = fwd && ahead > 3.6 && !G.stay; this.wait = late ? Math.min(1, this.wait + dt * 2) : ahead < 2.3 ? Math.max(0, this.wait - dt * 3) : this.wait;
-      const tz = fwd && !G.stay ? Math.min(G.z, Math.max(h.pos.z + this.lead + hs * 0.35, b.pos.z)) : G.z, dz = tz - b.pos.z, near = Math.abs(G.z - b.pos.z) < 1.1 && G.off !== undefined, z1 = near ? G.z : b.pos.z + clamp(dz, -0.9, 0.9), ex = cx(z1) + (near ? G.off : lane(z1)) - b.pos.x, ez = z1 - b.pos.z, d = Math.hypot(ex, ez);
-      if (this.wait < 0.5 && (near ? d > 0.08 : Math.abs(dz) > 0.12)) { const pace = (near ? Math.min(1.3, d * 2.4) : clamp(1.35 + Math.abs(dz) * 0.5 + Math.max(0, hs - 1.5) * 0.8, 0.5, 3.1)) * (1 - sq * 0.58); wx = ex / d * pace; wz = ez / d * pace; }
+      const way = G.z > b.pos.z ? 1 : -1, late = way * ahead > (G.hurry ? 6 : 3.6) && !G.stay; this.wait = late ? Math.min(1, this.wait + dt * 2) : way * ahead < 2.3 ? Math.max(0, this.wait - dt * 3) : this.wait;
+      const lead = this.lead + hs * (G.hurry ? 0.7 : 0.35), tz = G.stay ? G.z : way > 0 ? Math.min(G.z, Math.max(h.pos.z + lead, b.pos.z)) : Math.max(G.z, Math.min(h.pos.z - lead, b.pos.z)), dz = tz - b.pos.z, near = Math.abs(G.z - b.pos.z) < 1.1 && G.off !== undefined, z1 = near ? G.z : b.pos.z + clamp(dz, -0.9, 0.9), ex = cx(z1) + (near ? G.off : lane(z1)) - b.pos.x, ez = z1 - b.pos.z, d = Math.hypot(ex, ez);
+      if (this.wait < 0.5 && (near ? d > 0.08 : Math.abs(dz) > 0.12)) { const pace = (near ? Math.min(1.3, d * 2.4) : clamp(1.35 + Math.abs(dz) * 0.5 + Math.max(0, hs - 1.5) * 0.8 + (G.hurry ? 0.9 : 0), 0.5, G.hurry ? 3.5 : 3.1)) * (1 - sq * 0.58); wx = ex / d * pace; wz = ez / d * pace; }
       if (Math.hypot(wx, wz) < 0.2 && G.yaw !== undefined && Math.abs(G.z - b.pos.z) < 0.5) face = G.yaw;
     }
     wx += this.px; wz += this.pz; this.px *= Math.exp(-dt * 6); this.pz *= Math.exp(-dt * 6);
@@ -34,7 +34,8 @@ export class Mate {
     const run = smooth(2, 3, sp), c = (1 - run) * (1 - sq), wr = this.write = damp(this.write, this.writeT > 0 ? 1 : 0, 5, dt), ge = this.talk > 0 ? Math.max(0, noise2(this.t * 0.8, 12)) * 1.5 * (1 - wr) : 0; this.writeT -= dt;
     A.uarmL = [-20 * c - 26 * sq, 6 * c, 3 * c + 24 * sq]; A.farmL = [-78 * c - 50 * sq, -18 * c, 0]; A.handL = [-6 * c, 0, 0]; b.hand.L.grip = 0.3 + 0.42 * c;
     A.uarmR = [-26 * ge - 34 * wr - 26 * sq, 0, -4 * ge + 8 * wr - 24 * sq]; A.farmR = [-46 * ge - 62 * wr - 50 * sq + Math.sin(this.t * 13) * 2 * wr, 26 * wr, 0]; A.neck = wr > 0.02 ? [14 * wr, 10 * wr, 0] : Z; A.head = wr > 0.02 ? [10 * wr, 8 * wr, 0] : Z; A.sp2 = sq > 0.02 ? [-6 * sq, 0, 0] : Z;
-    b.effort = damp(b.effort, sq > 0.5 ? 0.5 : 0.18, 0.8, dt); if (!wr && ge < 0.1 && sq < 0.1) wallTouch(b, 'R', dt, sp < 2); else b.hand.R.w = damp(b.hand.R.w, 0, 8, dt);
+    if (this.hurt > 0.01) { const k = this.hurt * (1 - sq), q = this.show; A.uarmR = [-34 * k - 22 * q, 0, 18 * k * (1 - q)]; A.farmR = [-88 * k + 34 * q, 40 * k * (1 - q), 0]; A.handR = [0, 0, 0]; A.sp2 = [10 * k * (1 - q), 0, 0]; A.chest = [8 * k * (1 - q), 8 * k, 0]; A.uarmL = [-14 * k - 22 * q, 0, -2]; A.farmL = [-64 * k + 30 * q, 0, 0]; const h2 = b.hand.L; b.boneWorld('ftwR', h2.p); h2.p.y += 0.045; h2.q = null; h2.pole = null; h2.grip = 0.75; h2.w = damp(h2.w, k * (1 - q), 6, dt); } else if (b.hand.L.w > 0) b.hand.L.w = damp(b.hand.L.w, 0, 8, dt);
+    this.pose?.(b, dt); b.effort = damp(b.effort, this.hurt > 0 ? 0.75 : sq > 0.5 ? 0.5 : 0.18, 0.8, dt); if (!wr && ge < 0.1 && sq < 0.1 && !this.hurt && !this.pose) wallTouch(b, 'R', dt, sp < 2); else b.hand.R.w = damp(b.hand.R.w, 0, 8, dt);
     b.update(dt);
   }
 }

@@ -7,7 +7,7 @@ import { serve } from '../serve.mjs';
 const [out, q = 'low', until = '400', from = '0', every = '6'] = process.argv.slice(2), srv = await serve(0), port = srv.address().port;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(process.env.W || 640), height: +(process.env.H || 360) } });
 p.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 600)); }); p.on('pageerror', (e) => console.log('pageerror', (e.stack || e.message).slice(0, 600)));
-await p.goto(`http://127.0.0.1:${port}/game-dev.html?auto=1&q=${q}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 });
+await p.goto(`http://127.0.0.1:${port}/game-dev.html?auto=1&q=${q}&from=${process.env.FROM || ''}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 });
 const files = [], t0 = Date.now(); let sim = 0, last = -99, done = false;
 await p.evaluate(() => { window.B = { log: [], stuck: 0, lx: 0, lz: 0, t: 0 }; const g = window.G, say = g.ui.say.bind(g.ui); g.ui.say = (w, t, s) => { B.log.push(`${B.t.toFixed(1)}s z${g.hero.pos.z.toFixed(1)} ${w}「${t}」`); say(w, t, s); }; g.ui.end = () => { B.end = true; }; });
 while (!done && sim < +until && Date.now() - t0 < +(process.env.MS || 75000)) {
@@ -15,14 +15,14 @@ while (!done && sim < +until && Date.now() - t0 < +(process.env.MS || 75000)) {
     const g = window.G, h = g.hero, s = g.story, C = window.CELLS_, out = { bad: null };
     for (let i = 0; i < n; i++) {
       // aim for the room that is waiting, else onward behind Marcus
-      let tx, tz; const c = s.next, z = h.pos.z, L = window.LANE_; const tgt = s.aimAt; if (tgt) { tx = tgt.x; tz = tgt.z; } else { tz = Math.min(z + 0.8, c ? c.z + 0.5 : 99); tx = window.CX_(tz) + L(tz); } if (tgt && Math.abs(tz - z) > 1.2) { tz = z + Math.sign(tz - z) * 0.8; tx = window.CX_(tz) + L(tz); }
+      let tx, tz; const c = s.next, z = h.pos.z, L = window.LANE_; const tgt = s.aimAt; if (tgt) { tx = tgt.x; tz = tgt.z; } else { { const back = s.cp !== 'start' && s.cp !== 'fall'; tz = back ? Math.max(z - 0.8, 1.6) : Math.min(z + 0.8, c ? c.z + 0.5 : 99); } tx = window.CX_(tz) + L(tz); } if (tgt && Math.abs(tz - z) > 1.2) { tz = z + Math.sign(tz - z) * 0.8; tx = window.CX_(tz) + L(tz); }
       const dx = tx - h.pos.x, dz = tz - h.pos.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz), e = Math.atan2(Math.sin(a - g.cam.yaw), Math.cos(a - g.cam.yaw)), go = d > 0.15 && !h.locked;
-      const inp = { ...window.NONE, yaw: go ? Math.max(-0.05, Math.min(0.05, e * 0.12)) : 0, x: go ? -Math.sin(e) : 0, y: go ? Math.cos(e) : 0, act: !!s.pr && !(i % 20) };
+      const inp = { ...window.NONE, yaw: go ? Math.max(-0.05, Math.min(0.05, e * 0.12)) : 0, x: go ? -Math.sin(e) : 0, y: go ? Math.cos(e) : 0, act: (!!s.pr && !(i % 20)) || (s.clinch && !(i % 5)), crouch: !!s.duck && !h.crouch, run: !!g.mate.goal?.hurry };
       g.step(1 / 30, inp); B.t += 1 / 30; if (![h.pos.x, h.pos.z, h.b.hipY, g.camera.position.x].every(Number.isFinite)) { out.bad = 'NaN'; break; } if (B.skip && h.pos.z < B.skip) { /* fast-forward */ }
       const m = Math.hypot(h.pos.x - B.lx, h.pos.z - B.lz); if (go && m < 0.004) B.stuck++; else B.stuck = Math.max(0, B.stuck - 2); B.lx = h.pos.x; B.lz = h.pos.z; if (B.stuck > 240) { out.bad = `stuck at x${(h.pos.x - window.CX_(h.pos.z)).toFixed(2)} z${h.pos.z.toFixed(2)}`; B.stuck = 0; } if (B.end) break;
     }
-    return { ...out, t: B.t, z: h.pos.z, end: B.end, log: B.log.splice(0), pr: s.pr, mz: g.mate.pos.z };
-  }, 15); sim = r.t; for (const l of r.log) console.log(l); if (r.bad) console.log('!!', r.bad, 'mate z', r.mz.toFixed(2)); done = r.end;
+    return { ...out, t: B.t, z: h.pos.z, end: B.end, log: B.log.splice(0), pr: s.pr, mz: g.mate.pos.z, who: g.attack.z.map((z) => `${z.st}@${z.pos.z.toFixed(1)}`).join(' ') + (s.clinch ? ' clinch ' + s.clinch.k.toFixed(2) : '') + (h.locked ? ' locked' : '') };
+  }, 15); sim = r.t; for (const l of r.log) console.log(l); if (r.bad) console.log('!!', r.bad, r.who, 'mate z', r.mz.toFixed(2)); done = r.end;
   if (process.env.AT ? process.env.AT.split(',').some((t) => sim >= +t && last < +t) : sim >= +from && sim - last >= +every) { last = sim; const u = await p.evaluate(() => { for (let i = 0; i < 3; i++) { G.step(1 / 60, window.NONE); G.draw(); } return G.canvas.toDataURL('image/jpeg', 0.92); }), f = `${out}.${files.length}.jpg`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); files.push(f); }
 }
 console.log(done ? 'reached the end' : 'stopped', `game ${sim.toFixed(0)}s, wall ${((Date.now() - t0) / 1000).toFixed(0)}s, ${await p.evaluate(() => JSON.stringify(G.r.info.render))}`); await b.close(); srv.close();

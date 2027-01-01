@@ -76,7 +76,7 @@ export class Input {
       on('act', 2); on('act', 3); on('crouch', 1); on('light', 5); on('swap', 11); on('pause', 9);
       r.run ||= B(4) || B(10) || B(7); r.focus ||= B(6);
     }
-    for (const n of ['crouch', 'light', 'act', 'swap', 'pause']) r[n] = !!this.edge[n];
+    r.hold = !!k.act || !!this.touchHold || !!g?.buttons[2]?.pressed; for (const n of ['crouch', 'light', 'act', 'swap', 'pause']) r[n] = !!this.edge[n];
     this.edge = {};
     return r;
   }

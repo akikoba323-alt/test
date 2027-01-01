@@ -50,16 +50,17 @@ export function skinMaterial(table, noise, opts = {}) {
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
     uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(table.who?.no || '0') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
-  const who = opts.live ? table.who : null; if (who) Object.assign(u, { ...scanU, uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) } });
+  const who = opts.live ? table.who : null; if (who) Object.assign(u, { ...scanU, uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) }, uCut: { value: new THREE.Vector2(0, 0) } });
+  const dead = opts.dead; if (dead) Object.assign(u, { ...scanU, uSeed: { value: dead } });
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'game-skin' + (who ? 'live' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
+  m.customProgramCacheKey = () => 'game-skin' + (who ? 'live' : dead ? 'dead' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO;
+attribute vec4 aMatA; attribute vec4 aMatB; attribute vec4 aEx; attribute float aAO; ${dead ? 'uniform float uSeed;\n' + PERSON_GLSL : ''}
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind; varying vec3 vBN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vBN = normal; vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
+vBN = normal; ${dead ? 'transformed = person(position, normal, uSeed);' : ''} vMA = aMatA; vMB = aMatB; vEx = aEx; vBind = vec4(position, aAO);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler3D;
 varying vec4 vMA; varying vec4 vMB; varying vec4 vEx; varying vec4 vBind;
@@ -67,7 +68,7 @@ uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform
 float gRgh, gSSS, gAO; uniform float uArmy;
 ${CAMO}
 ${COLOR_FN}
-${who ? 'precision highp sampler2DArray; uniform vec2 uWho; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\n' + LIVE_GLSL : ''}
+${who ? 'precision highp sampler2DArray; uniform vec2 uWho, uCut; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\n' + LIVE_GLSL : dead ? 'precision highp sampler2DArray; uniform float uSeed; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL : ''}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
@@ -77,7 +78,7 @@ vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
 }
 float gH;
 `)
-      .replace('#include <color_fragment>', who ? `{ vec3 bp = vBind.xyz; Live L = live(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = max(0.0, L.sss); gEye = L.eye; gAO = clamp(vBind.w, 0.0, 1.0); }` : `
+      .replace('#include <color_fragment>', who ? `{ vec3 bp = vBind.xyz; Live L = live(bp, vMA, vMB, vEx, clamp(vBind.w, 0.0, 1.0), normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = L.c; gRgh = L.r; gH = L.h; gSSS = max(0.0, L.sss); gEye = L.eye; gAO = clamp(vBind.w, 0.0, 1.0); }` : dead ? `{ vec3 bp = vBind.xyz; Dead D = dead(bp, uSeed, vMA, vMB, vEx, normalize(vBN), length(fwidth(bp)), dFdx(bp), dFdy(bp)); diffuseColor.rgb = D.c; gRgh = clamp(D.r, 0.05, 1.0); gH = D.h; gSSS = vMA.x * 0.3; gEye = 0.0; gAO = clamp(vBind.w, 0.0, 1.0); }` : `
 {
   vec3 bp = vBind.xyz;
   float w[8] = float[8](vMA.x, vMA.y, vMA.z, vMA.w, vMB.x, vMB.y, vMB.z, vMB.w);

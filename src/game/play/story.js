@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CELLS, cx, yawAt } from '../mine/drift.js';
 import { damp, smooth, wrap } from '../actor/ik.js';
 import { noise2 } from '../../core/rng.js';
+import { ductY } from './attack.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cell = (n) => CELLS.find((c) => c.n === n), J = 'ジョナ', M = 'マーカス', G = '兵士', R = '無線';
 const dur = (s) => Math.min(6, 1.05 + s.replace(/[…、。「」]/g, '').length * 0.118 + (s.match(/[…、。]/g)?.length || 0) * 0.16);
@@ -14,6 +15,7 @@ const ear = (s) => (b, k) => { // palms and one ear on a cold steel door
   for (const [h, x, y] of [['L', 0.25, 1.50], ['R', -0.20, 1.28]]) { const H = b.hand[h]; H.p.set(b.pos.x + c * x + sn * 0.37, y, b.pos.z - sn * x + c * 0.37); H.q = (H.q || new THREE.Quaternion()).setFromRotationMatrix(m4.makeBasis(vx.set(-sn, 0, -c), vy.set(c * x * -0.4, -0.92, -sn * x * -0.4).normalize(), vz.crossVectors(vx, vy).normalize())); H.pole = null; H.w = k; H.grip = 0.06; }
 };
 const m4 = new THREE.Matrix4(), vx = V(), vy = V(), vz = V();
+const wrap2 = (at) => { const o = { t: 0 }; return (b, k, dt) => { o.t += dt; const A = b.add, w = o.t * 5.5, s = Math.sin(b.yaw), c = Math.cos(b.yaw); A.sp2 = [12 * k, 0, 0]; A.chest = [8 * k, 0, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.q = null; H.pole = null; H.grip = 0.6; H.w = k; const q = i > 0 ? 0 : w; H.p.set(at.x + c * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - s * 0.03, at.y + (i < 0 ? Math.sin(q) * 0.07 : -0.05), at.z - s * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - c * 0.03); } }; };
 const count = (st) => (b, k, dt) => { // a pencil beating along the rows
   st.t += dt; const A = b.add, beat = st.on ? Math.max(0, Math.sin(st.t * 8.2)) ** 2 : 0, sweep = Math.sin(st.t * 0.8) * 16; A.uarmR = [(-62 - beat * 5) * k, 0, -4 * k]; A.farmR = [(-34 - beat * 10) * k, sweep * 0.5 * k, 0]; A.handR = [-8 * beat * k, 0, 0]; b.hand.R.grip = 0.62; A.chest = [0, sweep * 0.25 * k, 0]; A.uarmL = [-12 * k, 0, 2 * k]; A.farmL = [-42 * k, 0, 0];
   b.look.yaw = -sweep * 0.018; b.look.pitch = 0.02 + beat * 0.02;
@@ -21,10 +23,11 @@ const count = (st) => (b, k, dt) => { // a pencil beating along the rows
 
 export class Story {
   constructor(g) { this.g = g; this.reset(); }
-  reset() {
+  reset(from = 'start') {
+    this.cp = from; this.clinch = null; this.hurt = 0; this.g.attack?.reset(); this.g.stage.reset(); this.blackRate = 1.5; this.g.mate.hurt = this.g.mate.show = 0; this.g.mate.pose = null; this.g.mate.lead = 1.5; this.g.uCut?.set(0, 0); this.g.mate.b.group.visible = true;
     const { hero, mate, stage, ground, cam, ui } = this.g; ui.clear(); this.black = 1; this.fade = 1; this.shot = null; this.lookAt = null; this.follow = 0; this.mode = null; this.slow = 0; this.queue = []; this.qT = 0; this.wait = 0; this.pr = null; this.heard = new Set(); this.drone = 0; this.rage = 0; this.quake = 0; this.open = 0.25; this.hushK = 1; this.next = null; this.aimAt = null;
     stage.gateT = stage.gateK = 0; stage.flick = 0; stage.power = 1; stage.quiet = 0; ground.shut = true; hero.locked = false; hero.auto = hero.pose = null; hero.light = false; hero.crouch = false; hero.b.place(cx(1.5) - 0.34, 0, 1.55, 0.10); mate.b.place(cx(2.1) + 0.56, 0, 2.06, -1.9); mate.goal = { z: 2.06, off: 0.56, yaw: -2.0, stay: true }; cam.side = cam.sideS = 1; hero.locked = true; mate.talk = 0; mate.writeT = 0; mate.lookAt = null; cam.first = true; cam.yaw = 0.16; cam.pitch = 0.02; cam.stage = 0; cam.shot = null; cam.idle = 0;
-    this.run = this.script(); this.cond = null; this.started = false;
+    if (from !== 'start') this.place(from); this.run = from === 'start' ? this.script() : this.after(from); this.cond = null; this.started = false;
   }
   say(who, text, hold) { const d = (hold ?? dur(text)); this.g.ui.say(who, text, d); if (who === M) this.g.mate.talk = d; return d; }
   *talk(lines) { while (this.queue.length || this.qT > 0) yield 0.05; for (const l of lines) { if (typeof l === 'number') yield l; else if (typeof l === 'function') l(); else yield this.say(...l) + 0.12; } }
@@ -120,19 +123,73 @@ export class Story {
       yield* this.talk([[J, '前の列が、十二。'], 0.4, [J, '奥へ二十三。余りが……五。'], 0.7]); st.on = 0; yield* this.talk([[J, '……281。'], [M, '板は286だ。'], [J, 'もう一回やる。']]); st.on = 1; S()?.creak(this.door(c), 1.2); this.quake = 0.3;
       this.shot = { ...this.faces(p, c, f, side), fov: 31, rate: 0.55 }; this.drone = 0.8; yield 4.2; st.on = 0; yield* this.talk([[J, '281。'], 0.5, [M, '……五、足りない。']]);
       this.shot = null; hero.pose = null; yield* this.talk([[G, '足りないって何だ。ここから出たやつはいないぞ。'], 0.5, [J, 'じゃあ、五人はどこにいる。']]);
-      // everything behind the bars goes quiet at once
-      stage.quiet = 1; this.hushK = 0; this.drone = 0; this.rage = 0; yield 1.0; stage.flick = 0.5; S()?.creak(null, 0.8); this.quake = 0.4; yield 1.1; stage.flick = 0; yield 1.5;
-      const W = V(cx(45.3) + 2.5, 1.2, 45.3); tap(W, 1, 1.5); hero.auto = null; hero.locked = true; this.lookAt = W; hero.lookAt = W; mate.lookAt = W; this.shot = { pos: V(cx(46.4) - 0.2, 1.55, 47.3), look: V(cx(45.2) + 1.6, 1.3, 45.1), fov: 40, rate: 1.1 }; yield 2.0; tap(W, 2, 2, 0.5); yield 1.8;
-      yield* this.talk([[M, '……そっちは、壁だ。']]); yield 0.5; stage.flick = 0.85; tap(W, 3, 3, 0.35); S()?.sting(1); cam.shake(0.8); this.quake = 1; yield 1.1; this.fade = 1; this.blackRate = 9; yield 1.4; stage.flick = 0; ui.clear(); ui.card('続く', 3.5); yield 4.5; ui.end(); while (true) yield 1; }
+      yield* this.after('fall'); } }
+
+  // ---- put everyone where a retry begins
+  place(from) {
+    const { hero, mate, stage, ground, cam } = this.g, z = from === 'fall' ? 46 : 44.2; stage.gateT = stage.gateK = 1; ground.shut = false; hero.locked = false; hero.b.place(cx(z) - (from === 'fall' ? 1.1 : 0), 0, z, from === 'fall' ? yawAt(z) - Math.PI / 2 : Math.PI); mate.b.place(cx(44.9) + 0.1, 0, from === 'fall' ? 44.9 : 42.6, from === 'fall' ? -1 : Math.PI); mate.goal = { z: 44.9, off: 0.1 }; cam.yaw = hero.b.yaw; cam.pitch = 0.05; this.fade = 0; this.drone = 0;
   }
+  // both hands on something that wants your throat. Returns true when it is thrown off
+  *fight(z, o = {}) {
+    const g = this.g, { hero, ui, cam } = g, C = this.clinch = { z, k: o.k ?? 0.42, t: 0 }; hero.locked = true; hero.auto = hero.pose = null; z.st = 'held'; g.sfx?.play(g.sfx.growl[0], 1.1, z.pos, { ref: 4, wet: 0.3 }); cam.shake(0.6); let gr = 0.9;
+    for (;;) {
+      const dt = this.dt; C.t += dt; if (g.inp.act) { C.k += o.gain ?? 0.095; ui.pressed(); cam.shake(0.12); } if (g.opt.hold && g.inp.hold) C.k += dt * 0.42; C.k -= dt * ((o.drain ?? 0.19) + Math.min(0.10, C.t * 0.012)); gr -= dt; if (gr < 0) { gr = 0.7 + Math.random() * 0.8; g.sfx?.play(g.sfx.growl[(Math.random() * 3) | 0], 0.9, z.pos, { ref: 4, wet: 0.3, rate: 0.9 + Math.random() * 0.3 }); }
+      ui.struggle(C.k); this.hurt = smooth(0.35, 0, C.k) * 0.9; const P = hero.pos, Q = z.pos, mx = (P.x + Q.x) / 2, mz = (P.z + Q.z) / 2, dx = Q.x - P.x, dz = Q.z - P.z, l = Math.hypot(dx, dz) || 1; C.s ??= this.sideOf(mx, mz, dx / l, dz / l); this.shot = { pos: V(mx - dz / l * C.s * 1.25 - dx / l * 0.45, 1.52, mz + dx / l * C.s * 1.25 - dz / l * 0.45), look: V(mx, 1.44, mz), fov: 46, rate: 5 };
+      if (C.k >= 1 || (o.until && o.until(C))) { ui.struggle(null); this.clinch = null; this.hurt = 0; hero.b.hand.L.w = hero.b.hand.R.w = 0; z.shove(V(dx / l, 0, dz / l), 3.2); g.sfx?.hit(0.8); hero.b.vel.set(-dx / l * 0.8, 0, -dz / l * 0.8); return true; }
+      if (C.k <= 0) { ui.struggle(null); this.hurt = 1; g.sfx?.play(g.sfx.rip, 1.2, null); g.fx.blood(hero.b.boneWorld('neck', V()), V(dx / l, 0.2, dz / l), 60, 0.8); cam.shake(1); this.fade = 1; this.blackRate = 3.2; yield 1.9; this.clinch = null; this.dead = true; yield 60; }
+      yield 0;
+    }
+  }
+  sideOf(x, z, dx, dz) { const G = this.g.ground; for (const s of [1, -1]) if (!G.solidAt(x - dz * s * 1.25 - dx * 0.45, 1.52, z + dx * s * 1.25 - dz * 0.45, 0.15)) return s; return 1; }
+
+  *after(from) {
+    const g = this.g, { hero, mate, stage, ground, cam, ui, attack: K } = g, S = () => g.sfx, D = (z) => V(cx(z) + 0.75, ductY(z), z), [A, B2, C2] = K.z; this.next = null;
+    if (from === 'fall') {
+      this.cp = 'fall'; hero.locked = true; stage.quiet = 1; this.hushK = 0; this.drone = 0; this.rage = 0; yield 1.5; K.duct.z = 50.2; K.duct.want = 0.55; S()?.drag(D(49.4), 1.2); yield 0.9; stage.flick = 0.4; S()?.creak(null, 0.5); yield 0.7; stage.flick = 0; yield 1.0;
+      hero.auto = null; hero.locked = true; hero.go(cx(45.7) - 0.75, 45.7, yawAt(45.7) + 0.9); K.duct.want = 1; S()?.drag(D(49), 1.5); const eye = V(); this.lookAt = eye; hero.lookAt = eye; mate.lookAt = eye; mate.goal = { z: 44.3, off: -0.6, yaw: yawAt(44.3) + 0.8, stay: true };
+      // from the floor, past his helmet, at the thing everyone has been walking under
+      this.shot = { pos: V(cx(45.2) - 1.55, 0.95, 44.5), look: D(47.6), fov: 50, rate: 1.4 }; yield* this.talk([[M, '……風か。']]);
+      for (let t = 0, n = 0; t < 7.5; t += this.dt) { const u = Math.min(1, t / 6.6), e = u + Math.sin(u * 31) * 0.012; K.duct.z = 50.2 - e * 4.7; eye.copy(D(K.duct.z)); this.shot.look.lerp(D(K.duct.z - 0.2), 1 - Math.exp(-this.dt * 2)); if (t > n * 0.62) { n++; S()?.drag(D(K.duct.z), 1.5); this.quake = Math.max(this.quake, 0.05); } if (t > 1.3) this.once('k1' + this.tries, () => this.bg([G, '風は、膝で歩かない。'])); if (t > 4.2) this.once('k2' + this.tries, () => this.bg([J, '……ずっと、上にいたのか。'])); yield 0; }
+      while (this.queue.length || this.qT > 0) yield 0.05; yield 1.5; S()?.drag(D(45.5), 1.0); yield 0.7;
+      // it comes down
+      S()?.tearing(D(45.5)); S()?.sting(1); K.duct.tear(45.5); K.duct.want = 0; cam.shake(0.8); this.quake = 0.9; stage.off.push([40.5, 50, 0.12, 2.5]); stage.off.push([46, 47.2, 0.34, 1]); stage.boost = 2.1; stage.flick = 0.35; A.drop(cx(45.5) + 0.45, 45.5, -1.9, 0.75); stage.quiet = 0; this.hushK = 1; this.rage = 1; this.drone = 1; yield 0.35; this.shot = { pos: V(cx(44.6) - 1.3, 1.35, 44.1), look: V(cx(45.5) + 0.3, 0.7, 45.6), fov: 48, rate: 4 }; yield 0.9; stage.flick = 0.12;
+      for (const i of [6, 7, 8]) stage.man(i, { clip: 1 }); stage.walk(6, cx(43.3) - 1.5, 43.3, 1.6, 1, 0.5); this.lookAt = null; hero.lookAt = null; mate.lookAt = null; this.bg([G, '撃つな！　支柱に当たる！']); while (A.st !== 'rush') yield 0; this.shot = null; hero.auto = null; hero.locked = false; B2.drop(cx(48.2) + 0.5, 48.2, 2.6, 1.4); while (A.dist > 0.72) yield 0;
+      const ok = yield* this.fight(A, { k: 0.45, gain: 0.1 }); if (!ok) return; this.bg([M, '今だ！']); yield 0.38; K.shoot(V(stage.troops.A[24] + 0.2, 1.45, 43.4), A, 7); this.shot = { pos: V(cx(44.6) + 1.2, 1.5, 44.2), look: V(cx(46.6) - 0.5, 1.0, 46.9), fov: 50, rate: 5 }; yield 0.7;
+      // the second one is already on somebody; the burst goes wide, and the prop takes it
+      const g7 = V(cx(47.4) - 0.2, 1.3, 47.4); for (let i = 0; i < 7; i++) { const t = V(cx(46) - 1.5 + Math.random() * 0.4, 0.6 + Math.random() * 1.3, 45.6 + Math.random() * 1.2); K.shots.fire(g7, t); g.fx.sparks(t, 12); S()?.heavy(g7); cam.shake(0.2); yield 0.085; } S()?.creak(V(cx(46) - 2, 1, 46), 2); this.quake = 1; cam.shake(0.7); this.bg([G, '支柱が抜けた！　下がれ、下がれ！']); C2.drop(cx(46.9) + 0.4, 46.9, 2.9, 0.9); yield 0.9;
+    }
+    // ---- back the way you came
+    this.cp = 'run'; this.hushK = 1; stage.quiet = 0; stage.alarm = 1; this.rage = 1; this.drone = 1; if (from === 'run') { stage.boost = 2.1; stage.off.push([40.5, 50, 0.12, 2.5]); K.duct.tear(45.5); B2.drop(cx(47.6), 47.6, 3, 0.2); C2.drop(cx(48.4) + 0.4, 48.4, 3, 0.5); }
+    this.shot = null; this.lookAt = null; hero.lookAt = null; hero.auto = null; hero.locked = false; this.noRun = false; ground.zMax = 47.5; for (const z of [B2, C2]) { z.pace = 3.25; if (z.st === 'rush') z.set('chase'); } S()?.klaxon(2); mate.goal = { z: 3.4, hurry: true }; mate.lead = 1.7; this.bg([M, 'ジョナ！　走れ！　籠だ！']); ui.goal('籠まで走る'); let hot = 0, safe = 3.0; for (const z of [B2, C2]) z.calm = 1.6; K.gunT = yawAt(26.6) + Math.PI; hero.b.effort = 1; stage.walk(8, cx(45.0) - 1.6, 44.9, 2.4, 5, 0.3); stage.walk(6, cx(43.4) - 1.75, 43.6, 1.6, 5, 0.2);
+    while (hero.pos.z > 30.6) { for (const z of [B2, C2]) if (z.st === 'rush') z.set('chase'); const n = K.near; safe = Math.max(0, safe - this.dt); hot = n && n.dist < 0.66 && n.st === 'chase' && safe <= 0 ? hot + this.dt : 0; if (hot > 0.28) { if (!(yield* this.fight(n, { k: 0.5, gain: 0.12 }))) return; this.shot = null; hero.locked = false; hot = 0; safe = 5; for (const z of [B2, C2]) if (z !== n) { z.calm = 2.4; } }
+      if (hero.pos.z < 39.4) this.once('sq' + this.tries, () => this.bg([M, '横向き！　止まるな！'])); if (hero.pos.z < 37.0) this.once('turn' + this.tries, () => { K.gunT = yawAt(26.6); stage.walk(3, cx(26.6) - 1.7, 25.72, 1.4, 4, yawAt(26.6)); }); if (hero.pos.z < 34) this.once('turn2' + this.tries, () => this.bg([G, '回せ！　銃口をこっちへ回せ！'])); yield 0; }
+    // they come out of the gap behind you, and the gun is finally pointing the right way
+    this.cut(); this.bg([G, '伏せろ！！']); this.pr = null; this.duck = true; let t = 0; while (!hero.crouch && hero.pos.z > 27.9 && t < 2.6) { t += this.dt; const n = K.near; if (n && n.dist < 0.6) break; yield 0; } this.duck = false; hero.locked = true; hero.auto = null; hero.crouch = true; mate.goal = { z: 22.5, off: -0.8, hurry: true };
+    for (const z of [B2, C2]) { z.hp = 2; if (z.alive) { z.pace = 2.6; if (z.pos.z > 31.6) { z.pos.z = Math.min(z.pos.z, 33.6); } } } { const P = hero.pos.clone(); this.shot = { pos: V(P.x - 0.55, 0.62, P.z - 1.35), look: V(cx(31) + 1.0, 1.15, P.z + 2.4), fov: 54, rate: 7 }; } yield 0.35; K.fire(2.7); yield 1.2; for (let i = 0; i < 40 && K.z.some((z) => z.alive); i++) { if (K.burst < 0.2) K.fire(0.6); yield 0.1; } for (const z of K.z) if (z.alive) z.kill(V(0, 0, 1), 8); yield 1.2;
+    this.shot = null; hero.crouch = false; hero.locked = false; this.rage = 0.15; this.drone = 0.25; stage.alarm = 0.55; yield 1.6; yield* this.talk([[G, '……数は。'], [M, 'こっちで二。向こうで一。'], [G, '五だろ。足りないのは五だ。']]);
+
+    // ---- the walk back. He is holding his arm
+    this.cp = 'walk'; this.noRun = true; mate.hurt = 1; g.uCut.set(1, 0); ui.goal('籠へ戻る'); mate.goal = { z: 11.6, off: 1.35, yaw: -1.2 }; stage.walk(0, cx(33) + 1.6, 30.2, 3.0, 0, 0); while (hero.pos.z > 20.5) yield 0; this.bg([R, '19番、枠は持ちこたえた。管の中で、もう一体仕留めた。'], [R, '落ちてきたのは四体。繰り返す、四体だ。'], [J, '……四？'], [M, '数えるな。今は。']);
+    while (hero.pos.z > 13.6 || this.queue.length || this.qT > 0) yield 0; { const p = { x: cx(11.6) + 0.62, z: 11.9 }; yield* this.use(p, '腕を見る', 1.5); yield* this.goTo(p.x, p.z, Math.atan2(mate.pos.x - p.x, mate.pos.z - p.z)); mate.goal = { z: mate.pos.z, off: mate.pos.x - cx(mate.pos.z), yaw: Math.atan2(p.x - mate.pos.x, p.z - mate.pos.z), stay: true }; mate.show = 1; yield 1.0;
+      const w = () => mate.b.boneWorld('ftwR', V()), at = w(); hero.lookAt = at; mate.lookAt = at; const n = V(hero.pos.x - mate.pos.x, 0, hero.pos.z - mate.pos.z).normalize(), sd = V(n.z, 0, -n.x); this.shot = { pos: at.clone().addScaledVector(n, 0.34).addScaledVector(sd, -0.40).setY(at.y + 0.36), look: at.clone(), fov: 34, rate: 1.6 }; yield* this.talk([0.9, [J, '……マーカス。'], [M, 'テープが切れた。それだけだ。'], 1.2, [J, '……。'], [M, '籠の前で、袖を見られる。分かるな。'], 0.5]);
+      for (const k of [0.5, 1]) { this.pr = k < 1 ? 'テープを巻く' : 'もう一度巻く'; while (!g.inp.act) yield 0; this.pr = null; S()?.tape(); hero.pose = wrap2(at); for (let u = 0; u < 1; u += this.dt / 1.3) { g.uCut.y = k - 0.5 + 0.5 * smooth(0, 1, u); yield 0; } S()?.click(null, 0.3); hero.pose = null; yield* this.talk(k < 1 ? [[J, '二重に巻け、だったな。']] : [0.3, [M, '……ああ。二重だ。']]); }
+      mate.hurt = 0; mate.show = 0; mate.lookAt = null; hero.lookAt = null; this.free(); }
+
+    // ---- "show me your sleeves"
+    stage.man(9, { x: cx(4.1) + 0.95, z: 4.1, yaw: 0.35, clip: 1 }); stage.man(1, { x: cx(3.9) - 1.0, z: 3.9, yaw: -0.1, clip: 0 }); mate.goal = { z: 6.3, off: 0.75, yaw: Math.PI }; this.noRun = true; while (hero.pos.z > 7.0) yield 0; yield* this.talk([[G, '止まれ。袖を見せろ。']]); yield* this.goTo(cx(5.3) - 0.15, 5.3, Math.PI + yawAt(5)); const arms = (b) => { const A = b.add; A.uarmL = [-58, 0, 10]; A.uarmR = [-58, 0, -10]; A.farmL = [-16, -50, 0]; A.farmR = [-16, 50, 0]; b.hand.L.grip = b.hand.R.grip = 0.08; }; hero.pose = (b, k) => { const A = b.add; A.uarmL = [-58 * k, 0, 10 * k]; A.uarmR = [-58 * k, 0, -10 * k]; A.farmL = [-16 * k, -50 * k, 0]; A.farmR = [-16 * k, 50 * k, 0]; b.hand.L.grip = b.hand.R.grip = 0.08; };
+    this.shot = { pos: V(cx(4.4) + 1.15, 1.55, 6.25), look: V(cx(5) - 0.15, 1.28, 5.0), fov: 42, rate: 1.5 }; this.drone = 0.5; yield 2.6; yield* this.talk([[G, 'よし。……次。']]); hero.pose = null; yield* this.goTo(cx(4.9) - 1.25, 5.6, 1.9); mate.goal = { z: 5.25, off: 0.1, yaw: Math.PI, stay: true }; while (!mate.arrived) yield 0; yield 0.3; mate.pose = arms; yield 0.5;
+    { const at = mate.b.boneWorld('ftwR', V()); hero.lookAt = at; this.shot = { pos: at.clone().add(V(-0.62, 0.16, 0.34)), look: at.clone().add(V(0.10, 0.02, -0.04)), fov: 36, rate: 1.3 }; } this.hushK = 0.3; yield 2.8; yield* this.talk([[G, '……二重か。'], 0.7, [M, '性分でね。'], 1.3, [G, '乗れ。']]); mate.pose = null; hero.lookAt = null; this.hushK = 1; this.free(); mate.goal = { z: 2.05, off: 0.56, yaw: 0.4, stay: true }; ui.goal('籠に乗る'); while (hero.pos.z > 2.1 || !mate.arrived) yield 0;
+    ground.shut = true; stage.gateT = 0; S()?.gate(V(cx(2.6), 1.2, 2.6)); yield* this.talk([0.8, [G, 'おい、数えるやつ。いくつ足りなかった。'], [J, '……五。'], [G, '落ちてきたのは、四だ。'], 0.8]); S()?.cage(true); this.ride = 1; yield 1.2; this.fade = 1; this.blackRate = 1.1; stage.power = 0.3; yield 1.6; yield* this.talk([[J, 'あの管、どこへ続いてる。'], 0.6, [M, '……上だ。'], [M, 'うちの記録室の、上を通ってる。'], 1.2]); S()?.cage(false); this.ride = 0; S()?.drag(null, 1.2); yield 2.2; yield* this.ending();
+  }
+  *ending() { const { ui } = this.g; ui.clear(); ui.card('続く', 3.5); yield 4.5; ui.end(); while (true) yield 1; }
 
   update(dt) {
-    const g = this.g, { hero, cam, ui, mate } = g; this.black = damp(this.black, this.fade, this.blackRate ?? 1.5, dt); this.quake = Math.max(0, this.quake - dt * 0.8);
+    const g = this.g, { hero, cam, ui, mate } = g; this.dt = dt; if (this.dead) { this.dead = false; this.tries = (this.tries || 0) + 1; this.reset(this.cp === 'walk' ? 'run' : this.cp); return; } this.black = damp(this.black, this.fade, this.blackRate ?? 1.5, dt); this.quake = Math.max(0, this.quake - dt * 0.8);
     if (this.ride) cam.trauma = Math.max(cam.trauma, 0.16 + noise2(g.time * 3, 2) * 0.05);
     // words in the background, one at a time
     if (this.qT > 0) this.qT -= dt; else if (this.queue.length) { const [w, t, z] = this.queue.shift(); if (z !== undefined && Math.abs(hero.pos.z - z) > 6.5) this.queue = this.queue.filter((l) => l[2] === undefined); else this.qT = this.say(w, t) + 0.12; }
     this.wait -= dt; let n = 0; while (this.wait <= 0 && n++ < 4) { const r = this.run.next(); if (r.done) break; this.wait = Math.max(this.wait, 0) + (r.value || 0); if (!r.value) break; }
-    ui.prompt(this.pr ? 'act' : null, this.pr || ''); if (this.next && hero.pos.z > this.next.z + 5.5 && !hero.locked) this.once('back' + this.next.n, () => this.bg([M, `おい、${this.next.n}番がまだだ。`]));
+    ui.prompt(this.duck ? 'crouch' : this.pr ? 'act' : null, this.duck ? '伏せる' : this.pr || ''); if (this.next && hero.pos.z > this.next.z + 5.5 && !hero.locked) this.once('back' + this.next.n, () => this.bg([M, `おい、${this.next.n}番がまだだ。`]));
     const c = this.next, near = c && c.open ? smooth(6.5, 1.5, Math.hypot(hero.pos.x - cx(c.z) - c.s * 2.4, hero.pos.z - c.z)) : 0; this.near = near; if (!this.lookAt && hero.lookAt && !hero.locked) hero.lookAt = null; if (this.lookAt) hero.lookAt = this.lookAt; else if (!hero.locked) hero.lookAt = null; void wrap; void mate;
   }
 }
