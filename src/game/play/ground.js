@@ -39,13 +39,19 @@ export class Ground {
     const h = this.resolve(p, r, n, !!b.mine), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; const v = Math.min(1.0, e * 5) / e; b.vel.x = ex * v; b.vel.z = ez * v; if (b.wish) { b.wish.x = b.vel.x; b.wish.z = b.vel.z; } return; }   // somebody who was put too close to a wall walks out of it
     if (h) { const v = b.vel.x * h.x + b.vel.z * h.z; if (v < 0) { b.vel.x -= h.x * v; b.vel.z -= h.z * v; } }
   }
+  // what stands near here, in slices of half a metre: made once a step by the camera, which asks thousands of times
+  sift(z) {
+    const S = this.sl ||= { z: 0, L: null, n: -1, b: Array.from({ length: 24 }, () => []) }, L = S.L = this.solids(z); S.z = z - 6; S.n = L.length; for (const q of S.b) q.length = 0;
+    for (const o of L) { const R = Math.hypot(o[2], o[3]) + 0.36, i0 = Math.max(0, Math.floor((o[1] - R - S.z) * 2)), i1 = Math.min(23, Math.floor((o[1] + R - S.z) * 2)); for (let i = i0; i <= i1; i++) S.b[i].push(o); }
+  }
+  near(L, z, r) { const S = this.sl; if (!S || S.L !== L || S.n !== L.length || r > 0.3) return L; const i = Math.floor((z - S.z) * 2); return i >= 0 && i < 24 ? S.b[i] : L; }
   // is a point of the given size buried in something the camera must not enter?
   solidAt(x, y, z, r) {
-    if (z < 0) { if (z < UP + 2.7) { y -= this.lift; if (z < UP + 0.5 + r) return true; } if (y < 0.06 + r || y > roof(z) - 0.34 - r || z > -1.6 - r) return true; const u = Math.abs(x - cx(z)); if (u > halfW(z) - 0.20 - Math.max(0, y - roof(z) + 0.9) * 0.35 - r) return true; if (x - cx(z) > 0.46 - r && x - cx(z) < 1.04 + r && y > roof(z) - 0.66 - r) return true; for (const [X, Z, hx, hz, yaw, h] of this.up.solid) { if (h < 1.0 || y > h + r || Math.abs(z - Z) > 6.5) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (h === 2.4) continue; return true; } } return false; }
+    if (z < 0) { if (z < UP + 2.7) { y -= this.lift; if (z < UP + 0.5 + r) return true; } if (y < 0.06 + r || y > roof(z) - 0.34 - r || z > -1.6 - r) return true; const u = Math.abs(x - cx(z)); if (u > halfW(z) - 0.20 - Math.max(0, y - roof(z) + 0.9) * 0.35 - r) return true; if (x - cx(z) > 0.46 - r && x - cx(z) < 1.04 + r && y > roof(z) - 0.66 - r) return true; for (const [X, Z, hx, hz, yaw, h] of this.near(this.up.solid, z, r)) { if (h < 1.0 || y > h + r || Math.abs(z - Z) > 6.5) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (h === 2.4) continue; return true; } } return false; }
     if (z < 2.75) y -= this.lift;
     if (y < 0.06 + r || y > 2.95 - r || z < 0.5 + r || z > 69.5) return true; const d = Math.abs(x - cx(z)), lim = Math.min(2.44, y > 0.9 && y < 2.3 ? this.face(z, x - cx(z), y < 1.3 ? 0 : 1) : 2.44) - Math.max(0, y - 2.3) * 0.4; if (d > lim - r) return true;
     if (y > 2.32 - r && x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - r) return true;                           // the air duct
-    for (const [X, Z, hx, hz, yaw, h] of this.lv.solid) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (hx > 0.15 && hz > 0.15) return true; } }
+    for (const [X, Z, hx, hz, yaw, h] of this.near(this.lv.solid, z, r)) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (hx > 0.15 && hz > 0.15) return true; } }
     return false;
   }
   // posts and props: too thin to stop the camera arm, too thick to look through
