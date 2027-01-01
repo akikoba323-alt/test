@@ -20,7 +20,7 @@ export function setMaterial(noise) {
   const u = { tNoise: { value: noise }, uLampGain: { value: 1 }, ...surfU, ...scanU }; m.userData.u = u; m.customProgramCacheKey = () => 'set3';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aCol; attribute vec4 aSurf; varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position;\nattribute vec3 aCol; attribute vec4 aSurf; varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol = aCol; vSurf = aSurf; vWN = mat3(modelMatrix) * normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD + '\nuniform float uLampGain;').replace('#include <color_fragment>', `
 {
@@ -32,7 +32,7 @@ export function setMaterial(noise) {
     float up = clamp(N.y, 0.0, 1.0), side = 1.0 - abs(N.y), dist = length(cameraPosition - P);
     vec4 a = nz(P * 0.055), b = nz(P * 0.31 + 0.3), st = nz(vec3(P.x * 0.55, P.y * 0.03, P.z * 0.55) + 0.17);
     int l = k == 0 ? 2 : k == 1 ? 3 : k == 2 ? 4 : k == 3 ? 7 : k == 5 ? 0 : k == 6 ? 5 : k == 7 ? 6 : k == 8 ? 8 : k == 9 ? 9 : 1;
-    Surf s = surf(l, P, N, 1.0, dx, dy); float tone = s.a.x * 2.0, cav = s.a.y; vec3 dn = s.dn; float streak = smoothstep(0.52, 0.72, st.g) * side, damp = smoothstep(0.50, 0.68, a.g * 0.55 + st.g * 0.5);
+    Surf s; s.a = vec4(0.5); s.dn = vec3(0.0); s.h = 0.5; s.wear = 0.0; if (k < 12) s = surf(l, P, N, 1.0, dx, dy); float tone = s.a.x * 2.0, cav = s.a.y; vec3 dn = s.dn; float streak = smoothstep(0.52, 0.72, st.g) * side, damp = smoothstep(0.50, 0.68, a.g * 0.55 + st.g * 0.5);
     if (k == 5) { // rock: close-up relief from the same joints, seepage, mineral stains, lime
       if (dist < 26.0) { Surf s2 = surf(1, P, N, 0.9, dx, dy); dn += s2.dn * 0.75 * smoothstep(26.0, 12.0, dist); tone *= 0.80 + 0.40 * s2.a.x; cav = min(cav, 0.35 + s2.a.y); }
       alb *= tone * (0.55 + 0.9 * a.r); alb *= mix(0.32, 1.12, smoothstep(0.25, 0.65, cav)); alb = mix(alb, alb * vec3(1.35, 0.98, 0.66), smoothstep(0.5, 0.7, b.g) * 0.7); float wet = damp * wear; alb *= mix(1.0, 0.42, wet); gR = mix(0.88, 0.22, wet * smoothstep(0.3, 0.6, s.h)); alb = mix(alb, vec3(0.34, 0.32, 0.27), smoothstep(0.70, 0.80, st.g) * side * 0.55);

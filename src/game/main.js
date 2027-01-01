@@ -44,7 +44,7 @@ class Game {
     if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|Mali|Adreno/i.test(n)) return 'medium'; return 'high';
   }
   async init(qname, tick) {
-    this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; await tick('岩の表面を貼っています', 0.05); const noise = noiseVolume(); buildSurfaces(this.r, q.tex); await loadLight(); await tick('岩の表面を貼っています', 0.14); await loadScans(q.tex);
+    this.auto = !qname || qname === 'auto'; this.qn = this.pickQuality(qname); const q = this.q = { ...QUALITY[this.qn] }, sc = this.scene; lampU.uKN.value = q.taps ?? 9; await tick('岩の表面を貼っています', 0.05); const noise = noiseVolume(); buildSurfaces(this.r, q.tex); await loadLight(); await tick('岩の表面を貼っています', 0.14); await loadScans(q.tex);
     this.stage = new Stage(); await this.stage.init(this.r, sc, noise, q, tick); const lv = this.stage.lv; await tick('人を配置しています', 0.72);
     const [gj, gm] = await Promise.all(['jonah', 'marcus'].map(loadGeometry)), S = (t, o) => skinMaterial(t, noise, o); this.ground = new Ground(lv, this.stage.up);
     this.hero = new Hero(gj, S(TABLES.jonah, { live: 1, seed: 1 }), this.ground); this.mate = new Mate(gm, S(TABLES.marcus, { live: 1, seed: 2 }), this.ground); for (const b of [this.hero, this.mate]) sc.add(b.b.group); const [j0, m0, gw, gn] = await Promise.all(['jonah0', 'marcus0', 'woman', 'man'].map(loadGeometry)), dress = (w, g0, name, seed) => { const a = w.b.mesh, m = new THREE.SkinnedMesh(g0, S(TABLES[name], { live: 1, seed })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; w.b.group.add(m); m.bind(w.b.skeleton, new THREE.Matrix4()); w.outfit([m, a]); return m.material.userData.u.uCut.value; }; this.uCut = this.mate.b.mesh.material.userData.u.uCut.value; dress(this.hero, j0, 'jonah0', 1); this.uCut0 = dress(this.mate, m0, 'marcus0', 2);
@@ -85,7 +85,7 @@ class Game {
   draw() {
     const { story, hero } = this; this.r.info.reset(); this.stage.shadows(this.camera);
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
-    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
+    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }
   finish() { this.state = 'end'; document.body.classList.remove('playing'); this.input.on = false; this.input.unlock(); $('ttl').textContent = '収容率97%'; $('lead').textContent = 'プロローグ　終わり'; $('go').textContent = 'もう一度'; $('cont').hidden = true; $('go').disabled = false; $('menu').classList.remove('off'); }
 }
@@ -110,7 +110,7 @@ async function boot() {
     requestAnimationFrame(loop); const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
     if (g.state === 'play') { const inp = g.input.read(dt); if (inp.pause) pause(); const n = Math.max(1, Math.ceil(dt / 0.024)); for (let i = 0; i < n; i++) g.step(dt / n, i ? { ...inp, yaw: 0, pitch: 0, act: false, light: false, crouch: false, swap: false } : inp); } else if (g.state === 'title') { tt += dt; lampU.uTime.value += dt; const c = g.camera; c.position.set(cx(-4) + 0.95 + Math.sin(tt * 0.12) * 0.05, 1.42 + Math.sin(tt * 0.17) * 0.02, -3.35 + Math.sin(tt * 0.07) * 0.1); c.lookAt(cx(-5) - 0.35, 1.18, -5.6); if (c.fov !== 42) { c.fov = 42; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); g.stage.update(dt, c); g.ductUp.update(dt); g.fx.update(dt, c, g.h, g.lamp, []); } else if (g.state !== 'end' && g.state !== 'pause') return; if (g.state === 'pause') return; g.draw();
     // keep the frame rate by trading resolution
-    if (g.auto && g.state === 'play') { if (ms > 24) { slowN++; fastN = 0; } else if (ms < 17.5) { fastN++; slowN = Math.max(0, slowN - 1); } if (slowN > 40 && g.scale > 0.5) { g.scale = Math.max(0.5, g.scale * 0.86); slowN = 0; g.resize(); } if (fastN > 900 && g.scale < 1) { g.scale = Math.min(1, g.scale * 1.08); fastN = 0; g.resize(); } }
+    if (g.auto && g.state === 'play') { if (ms > 24) { slowN++; fastN = 0; } else if (ms < 17.5) { fastN++; slowN = Math.max(0, slowN - 1); } if (slowN > 40) { slowN = 0; if (g.scale < 0.76 && g.q.ao) { g.q.ao = g.q.lens = g.q.blur = false; g.q.msaa = 0; lampU.uKN.value = 4; g.post.setQuality(g.q); } else if (g.scale > 0.5) { g.scale = Math.max(0.5, g.scale * 0.86); g.resize(); } } if (fastN > 900 && g.scale < 1) { g.scale = Math.min(1, g.scale * 1.08); fastN = 0; g.resize(); } }
   };
   requestAnimationFrame(loop); window.__ready = true;
 }

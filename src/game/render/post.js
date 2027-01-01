@@ -140,11 +140,16 @@ export class Post {
     this.scene.setSize(w, h); this.a.setSize(w, h); this.b.setSize(w, h); this.ldr.setSize(w, h); this.z.setSize(hw, hh); this.f.setSize(hw, hh); this.ao.setSize(hw, hh);
     let a = hw, b = hh; for (let i = 0; i < 6; i++) { this.mips[i].setSize(Math.max(2, a), Math.max(2, b)); this.ups[i].setSize(Math.max(2, a), Math.max(2, b)); a >>= 1; b >>= 1; }
   }
+  // depth of the big still pieces first, so nothing hidden is ever shaded
+  first(list, cam) {
+    if (!this.fm) { this.fs = new THREE.Scene(); this.fs.matrixWorldAutoUpdate = false; this.fm = new THREE.MeshBasicMaterial({ colorWrite: false }); this.fm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position;'); }; this.fm.customProgramCacheKey = () => 'first'; }
+    const C = this.fs.children; C.length = 0; for (const o of list) { let v = true; for (let q = o; q && v; q = q.parent) v = q.visible; if (v) C.push(o); } this.fs.overrideMaterial = this.fm; this.r.render(this.fs, cam); C.length = 0;
+  }
   // f: {time, exposure, haze, lamps:[{x,y,z,s,c}], spots uniforms, hero, lens:{focus,ap}, blur, fade, hurt, vig, sat, cut}
   render(scene, cam, f, out = null) {
     const r = this.r, q = this.q, nf = V2().set(cam.near, cam.far), tan = Math.tan(cam.fov * Math.PI / 360), tanF = V2().set(tan * cam.aspect, tan), hp = V2().set(1 / (this.w >> 1), 1 / (this.h >> 1));
     cam.updateMatrixWorld(); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.ip.copy(this.vp).invert(); if (f.cut || !this.n) this.pv.copy(this.vp);
-    r.setRenderTarget(this.scene); r.render(scene, cam); const D = this.scene.depthTexture;
+    r.setRenderTarget(this.scene); if (f.first?.length) { const ac = r.autoClear; r.autoClear = false; r.clear(); this.first(f.first, cam); r.render(scene, cam); r.autoClear = ac; } else r.render(scene, cam); const D = this.scene.depthTexture;
     this.pHalf.go(r, this.z, { tD: D, nf });
     if (q.ao) this.pAO.go(r, this.ao, { tZ: this.z.texture, px: hp, tanF, fr: this.n % 8 });
     const F = this.pFog.u; for (let i = 0; i < NL; i++) { const l = f.lamps[i]; if (l) { F.lp.value[i].set(l.x, l.y, l.z, l.s); F.lc.value[i].set(l.c[0], l.c[1], l.c[2]); } else F.lc.value[i].set(0, 0, 0); }
