@@ -5,7 +5,8 @@ import { cx, yawAt, UP, LEVELS } from '../mine/line.js';
 import { stageAbove, shift } from './above.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士';
-export const SECOND = ['up'];
+export const SECOND = ['up', 'undress'];
+const K = Math.PI, at = (z, off, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 const STOP = LEVELS[1].y - 0.30;      // the cage never stops quite level
 const guard = (st, k) => st.g.stage.nLow + 7 + k;      // the four men on level 08
 
@@ -19,9 +20,9 @@ function wound(b, p, n) {
 // keep a camera inside the cage
 const inCage = (st, p) => { const c = st.g.stage.cage.root; c.updateMatrixWorld(true); c.worldToLocal(p); p.x = Math.max(-0.86, Math.min(0.86, p.x)); p.z = Math.max(-0.84, Math.min(0.88, p.z)); p.y = Math.min(2.1, p.y); return c.localToWorld(p); };
 
-export function stageSecond(st) {
-  stageAbove(st, 'ride'); const g = st.g; g.uCut.set(1.35, 1); g.hero.canLight = true; st.drone = 0.3;
-  for (const p of Object.values(g.people)) p.b.group.visible = false; shift(st, LEVELS[1].y - 7.5);
+export function stageSecond(st, from = 'up') {
+  stageAbove(st, 'ride'); const g = st.g; g.stage.suits[3].visible = false; g.uCut.set(1.35, 1); g.hero.canLight = true; st.drone = 0.3;
+  for (const p of Object.values(g.people)) p.b.group.visible = false; if (from === 'up') shift(st, LEVELS[1].y - 7.5); else g.uCut.set(2, 1); g.uCut0.copy(g.uCut);
 }
 
 // coming up, the cage stops where it should not, and somebody on the telephone is being told to wait
@@ -53,4 +54,27 @@ function* stuck(st) {
   S()?.play(S().clank[0], 0.9, null, { rate: 0.6, wet: 0.9 }); S()?.cage(true); st.ride = 1; cam.shake(0.35); yield 0.5; st.lookAt = hero.lookAt = mate.lookAt = null; yield* climb(0, 1.0); st.ride = 0; S()?.cage(false); cam.shake(0.25); st.lookK = 1;
 }
 
-export function* second(st) { st.cp = 'up'; yield* stuck(st); while (true) yield 1; }
+// the same room, the other way round: one of them takes the suit off, the other one only the mask
+function* undress(st) {
+  const g = st.g, { hero, mate, stage, ground, cam, ui } = g, S = () => g.sfx, D = stage.up.doors, s5 = stage.nLow + stage.up.posts.length - 1;
+  st.fade = 0; st.rev = true; hero.locked = false; hero.auto = null; st.noRun = true; st.drone = 0.12; D.land.t = 1; D.suits.t = 0; ground.zMin = undefined; mate.pose = null; mate.hurt = 0.55; mate.show = 0; g.uCut0.copy(g.uCut); stage.man(s5, { yaw: yawAt(-56) - 1.5, clip: 9 });
+  S()?.gate(at(-57.2, 0, 1.2)); stage.gateT = 1; ground.shut = false; cam.view(0, 0.04); yield 0.8; ui.goal('着替え部屋へ戻る'); mate.goal = { z: -53.4, off: 0.35 };
+  while (hero.pos.z < -56.6) yield 0; stage.man(s5, { yaw: yawAt(-56) - 0.9 }); yield* st.talk([[G, '二人か。'], 0.5, [M, '……二人だ。']]);
+  mate.goal = { z: -46.5, off: -1.02, yaw: 0.9, stay: true }; while (hero.pos.z < -47.4) yield 0; D.land.t = 0; S()?.door(); ground.zMin = -49.18; mate.hurt = 0; mate.lookAt = null;
+  // his own suit goes back on the rail it came from; the view is on the man who is not undressing
+  const rail = at(-45.9, 1.55); ui.goal('着替える'); yield* st.use(rail, '防護服を脱ぐ', 1.35); yield* st.goTo(rail.x - 0.12, rail.z, K / 2); S()?.zip(); yield 0.3;
+  { const e = head(mate.b), c = Math.cos(mate.b.yaw), n = Math.sin(mate.b.yaw), look = e.clone().setY(e.y - 0.06); st.shot = { pos: V(e.x + n * 0.92 + c * 0.30, 1.56, e.z + c * 0.92 - n * 0.30), look, fov: 37, rate: 1.5 }; let k = 0, off = 0;
+    // both hands up to the straps, the mask comes down, and he breathes
+    mate.pose = (b, dt0) => { const dt = dt0 || st.dt; k += ((off > 1 ? 0 : 1) - k) * (1 - Math.exp(-dt * (off > 1 ? 2.6 : 3.4))); const q = b.boneWorld('head', V()), sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), dn = Math.min(1, off) * 0.42; for (const [s, i] of [['L', 1], ['R', -1]]) { const H = b.hand[s]; H.p.set(q.x + cy * i * 0.105 + sy * (0.10 + dn * 0.55), q.y + 0.01 - dn, q.z - sy * i * 0.105 + cy * (0.10 + dn * 0.55)); H.q = null; H.pole = null; H.grip = 0.5; H.w = k; } b.look.pitch = 0.22 * k; };
+    yield 1.5; S()?.cloth(1.0); mate.wear(0); hero.wear(0); hero.light = false; hero.canLight = false; stage.suits[3].visible = true;
+    for (let t = 0; t < 0.9; t += st.dt) { off = t / 0.9; yield 0; } off = 2; mate.b.effort = 0.9; yield 1.3; mate.pose = null; }
+  yield* st.talk([0.8, [J, '脱がないのか。'], 0.9, [M, '寒いんだ。'], 0.6, [J, '上は、暖かいだろ。'], 1.5, [M, '……じゃあ、俺が寒いんだ。'], 1.2]);
+  // the sleeve, for as long as he lets it be seen
+  { mate.hurt = 0.5; const w = mate.b.boneWorld('ftwR', V()); hero.lookAt = w; st.shot = { pos: V(st.shot.pos.x, 1.50, st.shot.pos.z), look: w, fov: 34, rate: 1.2 }; for (let t = 0; t < 2.0; t += st.dt) { mate.b.boneWorld('ftwR', w); yield 0; } yield* st.talk([[J, '手、見せろ。'], 0.9]); const h = head(hero.b); mate.lookAt = h; const e = head(mate.b); st.shot = { pos: V(st.shot.pos.x, 1.56, st.shot.pos.z), look: e, fov: 35, rate: 1.4 }; yield* st.talk([[M, 'さっき巻いただろ。二重に。'], 1.6, [M, 'ジョナ。今日の数、いくつで書いた。'], 1.0, [J, '……二百九十一。'], 0.8, [M, 'それでいい。']]); }
+  // and above them
+  { const d = V(cx(-45.2) + 0.75, 2.35, -45.2), m = V(d.x - 1.5, 1.35, d.z - 1.7); S()?.drag(d, 1.1); g.fx.grit(d.clone().setY(2.0), 20, 0.5); st.quake = Math.max(st.quake, 0.06); hero.lookAt = d; mate.lookAt = d; st.shot = { pos: m, look: d, fov: 50, rate: 1.7 }; yield 1.6; S()?.drag(V(d.x, d.y, d.z + 1.2), 0.9); g.fx.grit(V(d.x, 2.0, d.z + 0.9), 14, 0.4); yield* st.talk([0.8, [M, '……地鳴りだ。'], 1.3, [J, '……ああ。']]); }
+  mate.lookAt = hero.lookAt = null; st.free(); cam.view(0, 0.05); st.calling = { p: at(-5, 0.49, 0.95), t: 0.4, k: 1 }; ui.goal('検問へ戻る'); D.suits.rate = 1.5; D.suits.t = 1; S()?.door(); ground.zMin = undefined; mate.hurt = 0.5; mate.goal = { z: -43.2, off: -0.35 }; while (hero.pos.z < -42.4) yield 0;
+}
+
+const SCENES = { up: stuck, undress };
+export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }

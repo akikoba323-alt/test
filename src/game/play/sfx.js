@@ -16,6 +16,12 @@ function moan(sr, len, f0, rough, vowel) {
   }
   let m = 0; for (const v of o) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i] / m * (1.3 + rough)) * 0.8; return o;
 }
+// a desk telephone: one clapper between two small steel gongs, a little over twenty blows a second, never two alike
+export function phoneBell(sr) {
+  const n = (2.3 * sr) | 0, d = new Float32Array(n), gong = [[1172, 1], [1496, 1.04]].map(([f, q]) => [[1, 1, 0.26], [1.006, 0.5, 0.24], [2.31, 0.55, 0.15], [3.83, 0.32, 0.09], [5.52, 0.2, 0.05]].map(([m, a, t]) => [f * m * q, a, t]));
+  for (let k = 0, t = 0.004; t < 1.25; k++, t += 0.0455 + (R() - 0.5) * 0.004) { const at = (t * sr) | 0, v = 0.16 * (0.75 + R() * 0.5) * Math.min(1, 0.45 + k * 0.2); for (const [f, a, td] of gong[k & 1]) { const w = 2 * Math.PI * f / sr, p = R() * 0.4, e = Math.exp(-1 / (td * sr)); let g = a * v; for (let i = at, j = 0; i < n && g > 1e-4; i++, j++) { d[i] += Math.sin(w * j + p) * g; g *= e; } } for (let i = 0; i < 90; i++) d[at + i] += (R() * 2 - 1) * 0.10 * v * (1 - i / 90); }
+  let m = 0; for (let i = 0; i < n; i++) { if (i > n - 2000) d[i] *= (n - i) / 2000; m = Math.max(m, Math.abs(d[i])); } for (let i = 0; i < n; i++) d[i] *= 0.8 / m; return d;
+}
 function modal(sr, len, modes, noise, nd, thud) {
   const n = (len * sr) | 0, o = new Float32Array(n); for (const [f, a, d] of modes) { const p = R() * TAU, w = TAU * f / sr; for (let i = 0; i < n; i++) o[i] += Math.sin(p + w * i) * a * Math.exp(-i / sr / d); }
   let l = 0; for (let i = 0; i < n; i++) { const t = i / sr; l += (N() - l) * 0.5; o[i] += l * noise * Math.exp(-t / nd) + Math.sin(TAU * (thud ? 62 + 60 * Math.exp(-t * 40) : 0) * t) * (thud || 0) * Math.exp(-t / 0.055); o[i] *= Math.min(1, i / (sr * 0.0012)); } return o;
@@ -40,9 +46,12 @@ export class Sfx {
     const len = 9, n = (len * sr) | 0, b = this.c.createBuffer(2, n, sr), src = this.moans.map((m) => m.getChannelData(0)); for (let k = 0; k < 140; k++) { const s = src[(R() * src.length) | 0], r = 0.62 + R() * 0.72, at = (R() * n) | 0, pan = R(), a = 0.05 + R() * 0.12, dl = b.getChannelData(0), dr = b.getChannelData(1), sm = 0.08 + R() * 0.4, m = (s.length / r) | 0; let l = 0; for (let i = 0; i < m; i++) { l += (s[(i * r) | 0] - l) * sm; const j = (at + i) % n; dl[j] += l * a * (1 - pan); dr[j] += l * a * pan; } if (k % 24 === 23) await tick?.(); } this.bedBuf = b;
     const M = (fs, d0) => fs.map((f, i) => [f * (0.97 + R() * 0.06), 0.16 / (1 + i * 0.33), d0 / (1 + i * 0.22)]);
     this.grate = Array.from({ length: 6 }, () => { const m = modal(sr, 0.42, M([318, 547, 811, 1190, 1630, 2240, 2980, 3870, 4920], 0.085), 0.42, 0.012, 0.5); return this.buf(() => m, 0.42); }); this.conc = Array.from({ length: 5 }, () => { const m = modal(sr, 0.2, [], 0.42, 0.022, 0.62); return this.buf(() => m, 0.2); });
+    { const m = phoneBell(sr); this.bell = this.buf(() => m, m.length / sr); }
     this.clank = Array.from({ length: 4 }, (_, i) => { const m = modal(sr, 1.6, M([142 + i * 21, 311, 506, 777, 1130, 1690, 2410, 3300], 0.5), 0.5, 0.02, 0.8); return this.buf(() => m, 1.6); }); this.shot = this.buf((n) => { const d = new Float32Array(n); let l1 = 0, l2 = 0, l3 = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = N(); l1 += (w - l1) * 0.62; l2 += (w - l2) * 0.13; l3 += (w - l3) * 0.03; const crack = t < 0.0011 ? 1 - t / 0.00055 : 0; d[i] = crack * 1.3 + l1 * 1.5 * Math.exp(-t / 0.016) + l2 * 3.4 * Math.exp(-t / 0.075) + l3 * 6 * Math.exp(-t / 0.24) + Math.sin(TAU * (46 + 70 * Math.exp(-t * 26)) * t) * 0.9 * Math.exp(-t / 0.11); } let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] / m * 3.2); return d; }, 1.3);
     this.rip = this.buf((q) => Float32Array.from({ length: q }, (_, i) => N() * (R() < 0.12 + 0.3 * Math.sin(i / q * 3.1) ? 1 : 0.12) * Math.sin(i / q * 3.14)), 0.34);
   }
+  // one ring of a telephone somewhere down the passage: doors and distance take the top off it first
+  ring(p, k = 1) { const d = Math.hypot(p.x - this.L.x, p.z - this.L.z); this.play(this.bell, 0.55 * k, p, { ref: 5, lp: Math.max(420, 7000 * Math.exp(-d / 9)), wet: Math.min(0.9, 0.3 + d * 0.02) }); }
   resume() { return this.c.resume(); } pause() { return this.c.suspend(); }
   start() { // continuous layers
     const c = this.c, g = this.g, loop = (b, r = 1) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = r; s.start(); return s; }, flt = (t, f, q = 0.7) => { const x = c.createBiquadFilter(); x.type = t; x.frequency.value = f; x.Q.value = q; return x; };
