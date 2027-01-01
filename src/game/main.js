@@ -64,11 +64,21 @@ class Game {
     { // dim surroundings for highlights on helmets, glass and wet things
       const s = new THREE.Scene(), box = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.05, 0.047, 0.042), side: THREE.BackSide })); s.add(box); for (const [x, y, z, w, h, c] of [[0, 1.5, 0, 0.3, 1.3, [5, 5.4, 5]], [0, 1.5, 6, 0.3, 1.3, [5, 5.4, 5]], [0, 1.5, -6, 0.3, 1.3, [5, 5.4, 5]], [2.6, 0.4, 3, 0.3, 0.4, [6, 4, 2]]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) })); m.position.set(x, y, z); s.add(m); } const p = new THREE.PMREMGenerator(this.r); sc.environment = p.fromScene(s, 0.02).texture; sc.environmentIntensity = 0.32; }
     this.fx = new Fx(sc, () => 0); this.post = new Post(this.r, q); this.cam = new ShoulderCam(this.camera, this.ground, this.opt); this.attack = new Attack(this, gz, (seed) => S(TABLES.zombie, { dead: seed })); this.story = new Story(this); this.resize();
-    await tick('灯りをつけています', 0.86); const c = this.camera; this.lFlash.visible = false; for (const z of [17, 42, 1, -34, -87.5, -12]) { c.position.set(cx(z), 1.6, z); c.lookAt(cx(z + 4 * Math.sign(z)), 1.3, z + 4 * Math.sign(z)); c.updateMatrixWorld(true); this.stage.update(0.016, c); this.stage.dead.cull(c, true); this.stage.troops.cull(c, true); this.stage.shadows(c); try { await this.r.compileAsync(sc, c); } catch { /* compiled on demand */ } if (z > 1) await tick('灯りをつけています', 0.95); }
+    await tick('灯りをつけています', 0.86); const c = this.camera; this.lFlash.visible = false; for (const z of [17, 42, 1, -34, -87.5, -12]) { c.position.set(cx(z), 1.6, z); c.lookAt(cx(z + 4 * Math.sign(z)), 1.3, z + 4 * Math.sign(z)); c.updateMatrixWorld(true); this.stage.update(0.016, c); this.stage.dead.cull(c, true); this.stage.troops.cull(c, true); this.stage.shadows(c); if (z > 1) await tick('灯りをつけています', 0.92); }
+    await Promise.all(this.kinds().filter((q) => !q.late).map((q) => this.r.compileAsync(q.o, c, sc).catch(() => { /* compiled on demand */ }))); await tick('灯りをつけています', 0.96);
     this.draw(); this.post.warm(); this.titleView(); await tick('準備ができました', 1);
-    // every lit surface needs a second program for when the lamp on the helmet is on. Made while the title is on the screen, or
-    // the picture would stand still the first time somebody switches it on
-    { const l = this.lFlash, was = l.visible; l.visible = true; this.r.compileAsync(sc, c).catch(() => {}); l.visible = was; }
+  }
+  // one thing for every shader program there will be, and whether nobody sees any of its kind before the cage has gone down
+  kinds() {
+    const S = this.stage, late = new Set([S.lv.root, S.air.root, S.dead.group, S.reachers.group, ...this.attack.z.map((z) => z.b.group)]), L = new Map();
+    const walk = (o, l) => { l ||= late.has(o); const m = o.material; if (m) { const k = [].concat(m).map((q) => q.uuid).join() + [o.type, +!!o.isInstancedMesh, +!!o.geometry?.morphAttributes?.position, +!!o.receiveShadow], q = L.get(k); if (!q) L.set(k, { o, late: l }); else if (q.late && !l) { q.o = o; q.late = false; } } for (const c of o.children) walk(c, l); }; walk(this.scene, false); return [...L.values()];
+  }
+  // What the first rooms need is there when the title comes up. The rest is made one after the other behind the title and the
+  // first scenes: first what belongs further down, then, for every lit surface, a second program for when the lamp on the
+  // helmet is on. All at once they would keep the title waiting, and left until they are needed the picture would stand still
+  spare() {
+    const l = this.lFlash, all = this.kinds(), Q = [...all.filter((q) => q.late).map((q) => [q.o, false]), ...all.filter((q) => q.o.material.isMeshStandardMaterial).map((q) => [q.o, true])];
+    const next = () => { const q = Q.shift(); if (!q) return; const was = l.visible; l.visible = q[1]; try { this.r.compile(q[0], this.camera, this.scene); } catch { /* then when it is needed */ } l.visible = was; setTimeout(next, this.state === 'title' ? 90 : 900); }; setTimeout(next, 400);
   }
   titleView() { this.state = 'title'; this.story.black = this.story.fade = 0; const h = this.hero.b, m = this.mate.b; h.group.visible = m.group.visible = false; for (const p of Object.values(this.people)) p.b.group.visible = false; for (const i of Object.values(this.stage.up.items)) i.visible = true; this.stage.up.box.visible = true; this.stage.up.box.position.set(cx(-5) + 0.28, 0.931, -5.10); this.pen.visible = false; }
   play(from = 'start') { this.hero.b.group.visible = this.mate.b.group.visible = true; this.story.tries = 0; this.story.reset(from); this.state = 'play'; }
@@ -136,7 +146,10 @@ class Game {
   }
   finish() { this.state = 'end'; this.sfx?.pause(1.6); document.body.classList.remove('playing'); this.input.on = false; this.input.unlock(); $('ttl').textContent = '収容率97%'; $('lead').textContent = 'プロローグ　終わり'; $('go').textContent = 'もう一度'; $('cont').hidden = true; $('go').disabled = false; $('menu').classList.remove('off'); }
 }
-const _a = V(), _b = V();
+const _a = V(), _b = V(), _m = new THREE.Matrix4();
+// The renderer wants to know how far away somebody is, only to put the drawing in order, and would carry fifty thousand points
+// through their bones for it the first time they are seen. Where the hips are is near enough
+THREE.SkinnedMesh.prototype.computeBoundingSphere = function () { const s = this.boundingSphere ||= new THREE.Sphere(); s.center.setFromMatrixPosition(this.skeleton.bones[0].matrixWorld).applyMatrix4(_m.copy(this.bindMatrixInverse)); s.radius = 1.6; };
 
 async function boot() {
   const qs = new URLSearchParams(location.search), canvas = $('view');
@@ -145,7 +158,7 @@ async function boot() {
   const read = () => { g.opt.sens = +$('os').value; g.opt.shake = +$('ok').value; g.opt.invert = $('oi').checked; g.opt.hold = $('oh').checked; g.opt.dist = +$('od').value; g.opt.wide = +$('ow').value; g.opt.assist = $('oa').value; g.opt.dash = $('ot').checked; g.opt.dot = $('oc').checked; g.opt.volume = +$('ov').value; g.sfx?.volume(g.opt.volume); for (const k in O) store.set(k, $(k).type === 'checkbox' ? ($(k).checked ? '1' : '') : $(k).value); };
   for (const k in O) { const v = store.get(k) ?? O[k]; if ($(k).type === 'checkbox') $(k).checked = !!v; else $(k).value = v; $(k).addEventListener('input', read); } read(); g.input.bindTouch($('hud')); if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); g.input.device = 'touch'; }
   const tick = async (m, f) => { go.textContent = `${m}　${Math.round(f * 100)}%`; await new Promise((r) => setTimeout(r, 0)); };
-  await g.init(qs.get('q') || $('oq').value, tick); go.textContent = 'はじめる'; go.disabled = false; const cont = $('cont'), cp = store.get('cp'), PARTS = ['racks', 'check', 'suits', 'ride', 'lower', 'fall', 'run', ...SECOND]; let from = 'start'; if (PARTS.includes(cp)) { cont.hidden = false; go.textContent = '最初から'; cont.onclick = () => { from = cp; go.onclick(); }; } $('oq').addEventListener('change', () => { const n = g.pickQuality($('oq').value); g.auto = $('oq').value === 'auto'; const c = QUALITY[n]; Object.assign(g.q, { ...c, crowdGap: g.q.crowdGap, bare: false }); g.qn = n; g.scale = g.outK = 1; g.pc = null; lampU.uKN.value = c.taps; g.post.setQuality(g.q); g.resize(); });
+  await g.init(qs.get('q') || $('oq').value, tick); go.textContent = 'はじめる'; go.disabled = false; g.spare(); const cont = $('cont'), cp = store.get('cp'), PARTS = ['racks', 'check', 'suits', 'ride', 'lower', 'fall', 'run', ...SECOND]; let from = 'start'; if (PARTS.includes(cp)) { cont.hidden = false; go.textContent = '最初から'; cont.onclick = () => { from = cp; go.onclick(); }; } $('oq').addEventListener('change', () => { const n = g.pickQuality($('oq').value); g.auto = $('oq').value === 'auto'; const c = QUALITY[n]; Object.assign(g.q, { ...c, crowdGap: g.q.crowdGap, bare: false }); g.qn = n; g.scale = g.outK = 1; g.pc = null; lampU.uKN.value = c.taps; g.post.setQuality(g.q); g.resize(); });
   addEventListener('resize', () => g.resize());
   if (__DEV__) { window.G = g; window.LAMPU = lampU; window.NONE = NONE; window.CX_ = cx; window.LANE_ = lane; window.Sfx = class extends Sfx { constructor(c) { super(c, bank); } }; if (qs.has('auto')) { $('menu').hidden = true; g.play(); if (qs.get('from')) g.story.reset(qs.get('from')); window.__ready = true; return; } }
   let last = performance.now(), slowN = 0, fastN = 0, busy = false;
