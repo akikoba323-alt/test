@@ -9,10 +9,10 @@ export class Ground {
   // how far the real rock stands from the middle at the height of a hand and of a head, read from the walls themselves
   measure(root) {
     const N = 352, T = this.wall = [0, 1].map(() => [0, 1].map(() => new Float32Array(N).fill(2.44))); root.updateMatrixWorld(true);
-    root.traverse((o) => { const P = o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position; if (!P || o.userData.noWall) return; const a = P.array, e = o.matrixWorld.elements, same = Math.abs(e[0] - 1) + Math.abs(e[12]) + Math.abs(e[13]) + Math.abs(e[14]) < 1e-6; if (!same) return; for (let i = 0; i < a.length; i += 3) { const y = a[i + 1]; if (y < 0.9 || y > 2.1) continue; const z = a[i + 2]; if (z < 0.2 || z > 70) continue; const d = a[i] - cx(z), k = Math.abs(d); if (k < 1.86 || k > 2.44) continue; const b = T[y < 1.45 ? 0 : 1][d > 0 ? 0 : 1], j = Math.round(z * 5); if (k < b[j]) b[j] = k; } });
+    root.traverse((o) => { const P = o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position; if (!P || o.userData.noWall) return; const a = P.array, e = o.matrixWorld.elements, same = Math.abs(e[0] - 1) + Math.abs(e[12]) + Math.abs(e[13]) + Math.abs(e[14]) < 1e-6; if (!same) return; for (let i = 0; i < a.length; i += 3) { const y = a[i + 1]; if (y < 0.9 || y > 2.1) continue; const z = a[i + 2]; if (z < 3.5 || z > 70) continue; const d = a[i] - cx(z), k = Math.abs(d); if (k < 1.86 || k > 2.44) continue; const b = T[y < 1.45 ? 0 : 1][d > 0 ? 0 : 1], j = Math.round(z * 5); if (k < b[j]) b[j] = k; } });
   }
   // inner face of the rock on a side (+1: left, +x), hand or head height
-  face(z, side, head = 1) { const T = this.wall; if (!T || z < 0) return 2.44; const b = T[head][side > 0 ? 0 : 1], f = Math.max(0, Math.min(350, z * 5)), j = Math.floor(f); return Math.min(b[j], b[j + 1]); }
+  face(z, side, head = 1) { const T = this.wall; if (!T || z < 0) return 2.44; const b = T[head][side > 0 ? 0 : 1], f = Math.max(0, Math.min(350, z * 5)), j = Math.floor(f); const w = Math.min(b[j], b[j + 1]), m = this.me; if (m && Math.abs(z - m.z) < 0.6) { const o = m.x - cx(m.z); if (o * side > 0) return Math.max(w, Math.min(2.44, Math.abs(o) + 0.16)); } return w; }   // where the player can stand there is room to look from
   squeeze(z) { return smooth(SQ.z0 - 0.35, SQ.z0 + 0.25, z) * (1 - smooth(SQ.z1 - 0.25, SQ.z1 + 0.35, z)); }
   solids(z) { return z < 0 ? this.up.solid : this.lv.solid; }
   // pushes p out of everything; returns the last surface normal touched, or null

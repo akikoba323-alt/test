@@ -16,12 +16,18 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(),
 const Q5 = (u, x0, v0, T) => { const u3 = u * u * u, u4 = u3 * u, u5 = u4 * u; return x0 * (1 - 10 * u3 + 15 * u4 - 6 * u5) + v0 * T * (u - 6 * u3 + 8 * u4 - 3 * u5); };
 class Travel {
   constructor() { this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.f = 40; this.of = new THREE.Vector3(); this.ov = new THREE.Vector3(); this.ax = new THREE.Vector3(1, 0, 0); this.an = 0; this.av = 0; this.ff = 0; this.t = 9; this.T = 1; this.v = new THREE.Vector3(); this.on = false; this.dq = new THREE.Quaternion(); this.lp = new THREE.Vector3(); }
-  step(P, O, F, next, dt, T, slow = 1, most = 3.0, rush = 1, folk = null) {
+  // the place on the way `ahead` seconds from now, if where it is going stays put
+  at(P, ahead) { const u = Math.min(1, (this.t + ahead) / this.T); w2.copy(P).addScaledVector(this.of, Q5(u, 1, 0, this.T)).addScaledVector(this.ov, Q5(u, 0, 1, this.T)); if (this.bow) w2.addScaledVector(this.bow, 16 * (u * (1 - u)) ** 2); return w2; }
+  step(P, O, F, next, dt, T, slow = 1, most = 3.0, rush = 1, folk = null, solid = null) {
     if (!this.on) { this.p.copy(P); this.q.copy(O); this.f = F; this.t = 9; this.T = 1; this.v.set(0, 0, 0); this.on = true; this.lp.copy(this.p); return; }
     if (next) {
       this.of.copy(this.p).sub(P); this.ov.copy(this.v); this.dq.copy(O).invert().premultiply(this.q); if (this.dq.w < 0) this.dq.set(-this.dq.x, -this.dq.y, -this.dq.z, -this.dq.w); this.an = 2 * Math.acos(Math.min(1, this.dq.w)); const s = Math.sqrt(Math.max(1e-12, 1 - this.dq.w * this.dq.w)); this.ax.set(this.dq.x / s, this.dq.y / s, this.dq.z / s); if (this.an < 1e-4) this.ax.set(1, 0, 0);
       // a straight line through somebody's chest becomes a way round them
       this.bow = (this.bow || new THREE.Vector3()).set(0, 0, 0); { const dx = P.x - this.p.x, dz = P.z - this.p.z, l = Math.hypot(dx, dz); if (l > 0.5) for (const q of folk || []) { const t = ((q.x - this.p.x) * dx + (q.z - this.p.z) * dz) / (l * l); if (t < 0.08 || t > 0.92) continue; const nx = -dz / l, nz = dx / l, off = (this.p.x + dx * t - q.x) * nx + (this.p.z + dz * t - q.z) * nz, need = 0.52 - Math.abs(off); if (need > 0) { const w = Math.max(0.35, 16 * (t * (1 - t)) ** 2), m = need / w * (off >= 0 ? 1 : -1); if (Math.abs(m) > this.bow.length()) this.bow.set(nx * m, 0, nz * m); } } if (this.bow.length() > 0.9) this.bow.setLength(0.9); }
+      if (solid) { // and a line through a wall or a frame swings out until it is clear
+        const dx = P.x - this.p.x, dz = P.z - this.p.z, l = Math.hypot(dx, dz) || 1, b0 = this.bow.clone(), cost = (bx, bz) => { let n = 0; for (let i = 1; i < 12; i++) { const u = i / 12, e = 1 - Q5(u, 1, 0, 1), w = 16 * (u * (1 - u)) ** 2; if (solid(this.p.x + dx * e + bx * w, this.p.y + (P.y - this.p.y) * e, this.p.z + dz * e + bz * w)) n++; for (const q of folk || []) if (Math.hypot(this.p.x + dx * e + bx * w - q.x, this.p.z + dz * e + bz * w - q.z) < 0.40) n += 0.5; } return n; };
+        let best = cost(b0.x, b0.z); if (best > 0) for (const m of [0.35, 0.65, 0.95]) for (const s of [1, -1]) { const x = -dz / l * m * s, z = dx / l * m * s, n = cost(x, z) + m * 0.2; if (n < best) { best = n; this.bow.set(x, 0, z); } }
+      }
       this.ff = this.f - F; this.t = 0; this.T = T ?? clamp((0.95 + this.of.length() * 0.42 + this.an * 0.35) * slow, 0.42, most);
     }
     this.t += dt * rush; const u = Math.min(1, this.t / this.T), k = Q5(u, 1, 0, this.T), kv = Q5(u, 0, 1, this.T);
@@ -55,6 +61,8 @@ export class ShoulderCam {
     }
     return best;
   }
+  // how far along from a (free) to c one can go without being inside anything
+  out(a, c, r) { const B = this.box; if (!B.solidAt || !B.solidAt(c.x, c.y, c.z, r)) return 1; let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const m = (lo + hi) * 0.5; if (B.solidAt(a.x + (c.x - a.x) * m, a.y + (c.y - a.y) * m, a.z + (c.z - a.z) * m, r)) hi = m; else lo = m; } return lo; }
   // out of the other people's faces: step round them, towards the side the view is already on
   clear(p, r) { for (const q of this.folk || []) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4 && p.y - q.y < 2.0) { const k = (r - d) / d; p.x += dx * k; p.z += dz * k; } } }
   // is somebody other than the player standing there?
@@ -114,8 +122,8 @@ export class ShoulderCam {
       a.set(body.pos.x, py + 0.08, body.pos.z); const far = (r) => { if (!this.box.solidAt(c.x, c.y, c.z, r)) return 1; let lo = 0, hi = 1; for (let i = 0; i < 8; i++) { const m = (lo + hi) * 0.5; if (this.box.solidAt(a.x + (c.x - a.x) * m, a.y + (c.y - a.y) * m, a.z + (c.z - a.z) * m, r)) hi = m; else lo = m; } return lo; };
       const soft = far(0.10), hard = far(0.03), was = reset ? soft : this.free, l = Math.max(0.3, Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z)); this.free = Math.max(damp(was, soft, soft < was ? 16 : 3, dt), 0); if (this.free > hard) this.free = Math.max(hard, was - 7 * dt / l); if (this.free < 0.999) c.lerp(a, 1 - this.free);
     }
-    this.box.aside?.(c, 0.24); this.clear(c, 0.52);
-    { const l = w1.copy(c).sub(a).applyQuaternion(q3.copy(q).invert()), m = this.loc ||= l.clone(), vv = this.lv ||= new THREE.Vector3(); if (reset) vv.set(0, 0, 0); else { const d = l.distanceTo(m), k = Math.min(4.6, Math.sqrt(2 * 26 * d), d / dt) / Math.max(d, 1e-6), wv = w2.copy(l).sub(m).multiplyScalar(k).sub(vv), g = wv.length(), most = 42 * dt; if (g > most) wv.multiplyScalar(most / g); vv.add(wv); if (vv.length() * dt >= d && g <= most) vv.setLength(d / dt || 0); l.copy(m).addScaledVector(vv, dt); } m.copy(l); c.copy(l).applyQuaternion(q).add(a); }   // whatever happens around it, the view itself never hops
+    { const x = c.x, z = c.z; this.box.aside?.(c, 0.24); this.clear(c, 0.52); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = x; c.z = z; } }
+    { const l = w1.copy(c).sub(a).applyQuaternion(q3.copy(q).invert()), m = this.loc ||= l.clone(), vv = this.lv ||= new THREE.Vector3(); if (reset) vv.set(0, 0, 0); else { const d = l.distanceTo(m), k = Math.min(4.6, Math.sqrt(2 * 26 * d), d / dt) / Math.max(d, 1e-6), wv = w2.copy(l).sub(m).multiplyScalar(k).sub(vv), g = wv.length(), most = 42 * dt; if (g > most) wv.multiplyScalar(most / g); vv.add(wv); if (vv.length() * dt >= d && g <= most) vv.setLength(d / dt || 0); l.copy(m).addScaledVector(vv, dt); } c.copy(l).applyQuaternion(q).add(a); const f = this.out(a, c, 0.012); if (f < 1) { c.lerp(a, 1 - f); l.copy(c).sub(a).applyQuaternion(q3); } m.copy(l); }   // whatever happens around it, the view itself never hops
 
     // the player's own view and every staged one are stations of the same journey: what changes is where it is going
     const st = extra.shot, now = st || null; let next = now !== this.at; if (next && now && this.at && !st.cut && now.pos.distanceTo(this.lsP) < 0.2 && now.look.distanceTo(this.lsL) < 0.3) next = false;   // the same framing, moving along with what it shows
@@ -125,12 +133,12 @@ export class ShoulderCam {
       a.copy(st.look).sub(st.pos).normalize(); q2.setFromEuler(e.set(Math.asin(clamp(a.y, -1, 1)), Math.atan2(-a.x, -a.z), st.roll || 0));
       if (st.w !== undefined && st.w < 1) { c.lerp(st.pos, st.w); q.slerp(q2, st.w); F += ((st.fov ?? fov) - F) * st.w; } else { c.copy(st.pos); q.copy(q2); F = st.fov ?? fov; }
     }
-    this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : 1.5, st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3, [...(this.folk || []), body.pos]);   // handing the view back does not keep a running player waiting
+    const w0 = this.w0 ||= new THREE.Vector3(); w0.copy(c); this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : 1.5, st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3, [...(this.folk || []), body.pos], this.box.solidAt ? (x, y, z) => this.box.solidAt(x, y, z, 0.07) : null);   // handing the view back does not keep a running player waiting
     c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
     if (!st && this.trip.t < this.trip.T && this.box.solidAt) {   // on the way back to the player the view keeps out of the walls as well
-      const hx = body.pos.x, hy = py + 0.08, hz = body.pos.z; let f = 1; if (this.box.solidAt(c.x, c.y, c.z, 0.08)) { let lo = 0, hi = 1; for (let i = 0; i < 8; i++) { const m = (lo + hi) * 0.5; if (this.box.solidAt(hx + (c.x - hx) * m, hy + (c.y - hy) * m, hz + (c.z - hz) * m, 0.08)) hi = m; else lo = m; } f = lo; }
+      let f = 1; w1.set(body.pos.x, py + 0.08, body.pos.z); for (const s of [0, 0.10, 0.20, 0.30]) f = Math.min(f, this.out(w1, this.trip.at(w0, s), 0.07));   // where it is, and where it will be in a moment
       this.f2 = damp(this.f2 ?? 1, f, f < (this.f2 ?? 1) ? 15 : 3, dt); } else this.f2 = damp(this.f2 ?? 1, 1, 3, dt); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);
-    if (!st) { const px = c.x, pz = c.z; this.clear(c, 0.46); const e1 = 1 - Math.exp(-dt * 12); this.ax = (this.ax || 0) + (c.x - px - (this.ax || 0)) * e1; this.az = (this.az || 0) + (c.z - pz - (this.az || 0)) * e1; c.x = px + this.ax; c.z = pz + this.az; } else this.ax = this.az = 0;
+    if (!st) { const px = c.x, pz = c.z; this.clear(c, 0.46); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = px; c.z = pz; } const e1 = 1 - Math.exp(-dt * 12); this.ax = (this.ax || 0) + (c.x - px - (this.ax || 0)) * e1; this.az = (this.az || 0) + (c.z - pz - (this.az || 0)) * e1; c.x = px + this.ax; c.z = pz + this.az; w1.set(body.pos.x, py + 0.08, body.pos.z); const f = this.trip.t < this.trip.T ? 1 : this.out(w1, c, 0.012); if (f < 1) c.lerp(w1, 1 - f); }   // on the move the soft giving way above is enough; a hop would show more else this.ax = this.az = 0;
     if (this.stage > 0.01) q.multiply(q2.setFromEuler(e.set((n(5, 0.7) * 0.006 * shakeK + n(12, 10) * tr * 0.03) * this.stage, (n(6, 0.6) * 0.006 * shakeK + n(11, 9) * tr * 0.025) * this.stage, (n(7, 0.5) * 0.006 * shakeK + n(13, 8) * tr * 0.04) * this.stage)));
     this.cam.position.copy(c); this.cam.quaternion.copy(q);
     if (Math.abs(this.cam.fov - F) > 0.01) { this.cam.fov = F; this.cam.updateProjectionMatrix(); }
