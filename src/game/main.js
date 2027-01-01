@@ -75,6 +75,8 @@ class Game {
     if (a > 21) { p.good = 0; const k = Math.max(0.78, Math.min(0.96, Math.sqrt(17 / a))); if (this.ratio > 0.345) { p.cap = this.scale * 0.97; p.t = 0; this.scale *= k; this.resize(); } else if (this.q.lens || this.q.blur) { this.q.lens = this.q.blur = false; this.post.setQuality(this.q); } else if (a > 30 && (this.outK ?? 1) > 0.62) { this.outK = (this.outK ?? 1) * 0.88; this.resize(); } }
     else if (a < 17.6 && ++p.good > 4 && this.ratio < 0.99 && this.scale * 1.07 < p.cap) { p.good = 2; this.scale *= 1.07; this.resize(); }
   }
+  // everybody the player cannot walk through
+  around(h) { const L = this.near ||= []; L.length = 0; L.push(this.mate); if (h.pos.z < 0.5) for (const k in this.people) { const p = this.people[k]; if (p.b.group.visible && Math.abs(p.pos.z - h.pos.z) < 2) L.push(p); } return L; }
   // who moved since the last picture, and by how much
   movers() {
     const L = this.mvs ||= new Map(), out = [], P = this.camera.position, all = [this.hero.b, this.mate.b, ...Object.values(this.people).map((p) => p.b), ...this.attack.z.map((z) => z.b)];
@@ -84,7 +86,7 @@ class Game {
 
   step(dt, inp) {
     const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }
-    story.update(dt); const C = story.clinch; if (C) { clinch(hero, C.z, Math.max(0, Math.min(1, C.k)), C.t, dt, this.ground); hero.b.effort = damp(hero.b.effort, 1, 1.4, dt); } else hero.update(dt, story.noRun ? { ...inp, run: false } : inp, cam, [mate], { slow: story.slow }); mate.update(dt, hero, [hero]); this.attack.update(dt, hero, C?.z); const above = hero.pos.z < 0 || this.camera.position.z < 0; if (above) { for (const p of Object.values(this.people)) if (p.b.group.visible) p.update(dt, hero); this.ductUp.update(dt); } this.ductUp.mesh.visible = above; face(hero.b, hero.b.mesh.material.userData.u, dt, { talk: hero.talk, ...(hero.b.faceO || {}) }); face(mate.b, mate.b.mesh.material.userData.u, dt, { talk: mate.talk });
+    story.update(dt); const C = story.clinch; if (C) { clinch(hero, C.z, Math.max(0, Math.min(1, C.k)), C.t, dt, this.ground); hero.b.effort = damp(hero.b.effort, 1, 1.4, dt); } else hero.update(dt, story.noRun ? { ...inp, run: false } : inp, cam, this.around(hero), { slow: story.slow }); mate.update(dt, hero, [hero]); this.attack.update(dt, hero, C?.z); const above = hero.pos.z < 0 || this.camera.position.z < 0; if (above) { for (const p of Object.values(this.people)) if (p.b.group.visible) p.update(dt, hero); this.ductUp.update(dt); } this.ductUp.mesh.visible = above; face(hero.b, hero.b.mesh.material.userData.u, dt, { talk: hero.talk, ...(hero.b.faceO || {}) }); face(mate.b, mate.b.mesh.material.userData.u, dt, { talk: mate.talk });
     const sp = Math.hypot(hero.b.vel.x, hero.b.vel.z), z = hero.pos.z; stage.sounds.push({ x: hero.pos.x, z, r: hero.crouch ? 3.5 : 5 + sp * 2, k: hero.crouch ? 0.35 : 0.5 + sp * 0.14 }); if (mate.talk > 0) stage.sounds.push({ x: mate.pos.x, z: mate.pos.z, r: 7, k: 0.7 });
     for (const [b, own] of [[hero.b, true], [mate.b, false], ...this.attack.z.filter((z) => z.alive).map((z) => [z.b, false])]) for (const s of b.steps) { const q = b.pos.z; S?.step(own ? null : s.pos, s.speed, (q > 0 && q < 2.6) || q < UP + 2.6, own, q < 0 && q > -31.5); }
     const mode = story.mode || ((z > 0 && z < 2.9) || z < UP + 2.9 ? 'cage' : z < 0 ? (inp.focus && !hero.locked ? 'focus' : z < -49.5 ? 'walk' : 'indoor') : hero.sq > 0.4 ? 'squeeze' : hero.crouch ? 'crouch' : inp.focus && !hero.locked ? 'focus' : hero.running && sp > 2 ? 'run' : 'walk');
@@ -107,7 +109,7 @@ class Game {
     lampU.uFr.value = (lampU.uFr.value + 0.61803399) % 1;
     const { story, hero } = this; this.r.info.reset(); this.comb(); this.stage.shadows(this.camera);
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
-    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
+    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }
   finish() { this.state = 'end'; document.body.classList.remove('playing'); this.input.on = false; this.input.unlock(); $('ttl').textContent = '収容率97%'; $('lead').textContent = 'プロローグ　終わり'; $('go').textContent = 'もう一度'; $('cont').hidden = true; $('go').disabled = false; $('menu').classList.remove('off'); }
 }

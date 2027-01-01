@@ -19,11 +19,13 @@ function aim(off, dir, xAxis, out) {
   m2.makeBasis(e, d, c).multiply(m1);
   return out.setFromRotationMatrix(m2);
 }
-const u = new THREE.Vector3(), v = new THREE.Vector3(), E = new THREE.Vector3(), T = new THREE.Vector3();
+const u = new THREE.Vector3(), v = new THREE.Vector3(), E = new THREE.Vector3(), T = new THREE.Vector3(), T2 = new THREE.Vector3(), E2 = new THREE.Vector3();
 // pole: world direction the middle joint points to; leg: knees bend forward, elbows backward
 export function twoBone(upper, lower, end, target, pole, leg, w = 1) {
   if (w <= 0.001) return;
   S.setFromMatrixPosition(upper.matrixWorld);
+  // half way to a thing the hand is half way there, and the elbow with it
+  if (w < 1 && !leg) { const t0 = T2.setFromMatrixPosition(end.matrixWorld), e0 = E2.setFromMatrixPosition(lower.matrixWorld); u.copy(t0).sub(S).normalize(); e0.sub(S); e0.addScaledVector(u, -e0.dot(u)); const h = e0.length(); if (h > 1e-4) e0.divideScalar(h); target = t0.lerp(target, w); pole = e0.multiplyScalar(0.9 * (1 - w)).addScaledVector(pole, w); w = Math.min(1, w / 0.3); w = w * w * (3 - 2 * w); }
   const l1 = lower.position.length(), l2 = end.position.length();
   u.copy(target).sub(S);
   let L = u.length(); if (L < 1e-5) return;

@@ -19,18 +19,21 @@ export function face(b, u, dt, o = {}) {
   F.update(dt, { gx: b.eyeX, gy: b.eyeY, effort: b.effort > 0.3 ? b.effort : 0, lid: b.lidK, shift: jump, still: o.still }); void far; for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, 1); F.write(u); b.jaw = F.jaw;
 }
 // move a body by a step that is not its own: the floor it stands on is moving
-export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
+export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; if (b.ez) b.ez.mass.p[1] += dz; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
 
 export class Person {
   constructor(geo, mat, style, seed) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 7, skull: 1.05, ...style }, seed); this.b.shut = 2.35; this.u = mat.userData.u; this.talk = 0; this.look = null; this.act = null; this.path = []; this.still = 0; this.sk = 0; this.t = seed * 1.7; this.radius = 0.25; this.face = null; this.ak = 0; }
   get pos() { return this.b.pos; }
   place(x, z, yaw) { this.b.place(x, 0, z, yaw); this.yaw = yaw; this.path.length = 0; this.b.first = true; }
   walk(...pts) { this.path = pts; }
-  aim(p) { const b = this.b, e = b.b.head.matrixWorld.elements, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14]; b.look.yaw = clamp(wrap(Math.atan2(dx, dz) - b.yaw), -1.25, 1.25); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz)); }
+  // somebody has to get past: a step aside, and back when they have gone
+  shoved(x, z) { if (!this.soft) return; if (this.bump > 0) return; const d = Math.hypot(x, z) || 1; this.bump = 0.45; this.sx = x / d * 0.75; this.sz = z / d * 0.75; }
+  aim(p) { const b = this.b, e = b.b.head.matrixWorld.elements, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14]; const y = wrap(Math.atan2(dx, dz) - b.yaw), back = Math.abs(y) > (this.behind ? 2.0 : 2.45); this.behind = back; b.look.yaw = back ? 0 : clamp(y, -1.25, 1.25); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz)); }
   update(dt, hero) {
     const b = this.b, A = b.add; this.sk = damp(this.sk, this.still, this.still ? 9 : 3, dt); const q = 1 - this.sk * 0.97; this.t += dt * q; this.talk = Math.max(0, this.talk - dt); const t = this.t; for (const n in A) A[n] = [0, 0, 0]; b.hipOff.set(0, 0, 0); b.stand.L = [0, 0]; b.stand.R = [0, 0]; b.crouchT = 0; b.look.w = 1;
     const P = this.path[0]; let wx = 0, wz = 0, yaw = this.yaw; if (P) { const dx = P.x - b.pos.x, dz = P.z - b.pos.z, d = Math.hypot(dx, dz), s = Math.min(P.v ?? 1.2, d * 2.4) * q; if (d < 0.1) { if (P.yaw !== undefined) this.yaw = P.yaw; this.path.shift(); } else { wx = dx / d * s; wz = dz / d * s; yaw = d > 0.35 ? Math.atan2(dx, dz) : P.yaw ?? yaw; } }
-    drive(b, wx, wz, yaw, dt, { turn: 4 }); b.pos.x += b.vel.x * dt; b.pos.z += b.vel.z * dt;
+    if (this.soft && !P) { const hx = this.hx ??= b.pos.x, hz = this.hz ??= b.pos.z, ex = hx - b.pos.x, ez = hz - b.pos.z, d = Math.hypot(ex, ez); this.bump = Math.max(0, (this.bump || 0) - dt); if (hero) { const v0 = hero.b.vel, vs = v0.x * v0.x + v0.z * v0.z, rx = b.pos.x - hero.pos.x, rz = b.pos.z - hero.pos.z, tc = vs > 0.15 ? (rx * v0.x + rz * v0.z) / vs : -1; if (tc > 0 && tc < 1.0) { const px = rx - v0.x * tc, pz = rz - v0.z * tc, off = Math.hypot(px, pz); if (off < 0.52) { const sp = Math.sqrt(vs), nx = -v0.z / sp, nz = v0.x / sp; if (this.bump <= 0) this.sd = px * nx + pz * nz >= 0 ? 1 : -1; this.bump = 0.3; this.sx = nx * this.sd * 0.8; this.sz = nz * this.sd * 0.8; } } } if (this.bump > 0) { wx = this.sx; wz = this.sz; } else if (d > 0.04 && (!hero || Math.hypot(hx - hero.pos.x, hz - hero.pos.z) > 0.85)) { const k = Math.min(0.6, d * 2.4) / d; wx = ex * k; wz = ez * k; } } else this.hx = this.hz = undefined;
+    drive(b, wx, wz, yaw, dt, { turn: 4 }); b.pos.x += b.vel.x * dt; b.pos.z += b.vel.z * dt; if (this.soft && hero && this.bump > 0) hero.g.resolve(b.pos, 0.20, N2);
     b.look.yaw = noise2(t * 0.31, b.seed) * 0.55; b.look.pitch = 0.10 + noise2(t * 0.23, b.seed + 4) * 0.2; this.ak = damp(this.ak, this.act && !P ? 1 : 0, 4, dt); for (const s of ['L', 'R']) if (!this.act) b.hand[s].w = damp(b.hand[s].w, 0, 6, dt); if (this.act) this.act(b, t, dt * q, this.ak, this);
     if (this.talk > 0 && !this.keep) { const g = Math.max(0, noise2(t * 0.9, b.seed + 20)) * 14; A.head = [(A.head?.[0] || 0) + noise2(t * 2.1, b.seed) * 3, 0, noise2(t * 1.3, b.seed + 2) * 4]; if (!this.act) { A.uarmR = [-10 - g, 0, 0]; A.farmR = [-26 - g * 2.4, 0, 0]; } }
     if (this.bow) { A.neck = [-this.bow * 0.4, 0, 0]; A.head = [(A.head?.[0] || 0) - this.bow * 0.6, A.head?.[1] || 0, A.head?.[2] || 0]; }
@@ -40,6 +43,7 @@ export class Person {
 }
 // palm basis: X out of the left palm's back (into the right palm), Y from the fingers to the wrist
 export function palm(h, X, Y) { const x = X.clone().normalize(), y = Y.clone().addScaledVector(x, -Y.dot(x)).normalize(), z = new THREE.Vector3().crossVectors(x, y); (h.q ||= new THREE.Quaternion()).setFromRotationMatrix(m.makeBasis(x, y, z)); }
+const N2 = { x: 0, z: 0 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // both arms round a box. box: the object that follows
 export const carry = (box) => (b, k) => {
