@@ -15,10 +15,11 @@ export const lampU = {
   uSpotC: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) },
   uFireP: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFireC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
   // fixtures with cast shadows (render/keylights.js)
-  tKey: { value: noKey }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) },
+  tKey: { value: noKey }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uKW: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 1)) },   // uKW: a wall the lamp has in front of it (normal, distance): past it only what its map has seen is lit
+ 
   // baked light volumes: A = the hall, B = everything indoors (offices are stored behind the lower level)
   tGA0: { value: null }, tGA1: { value: null }, tGB0: { value: null }, tGB1: { value: null },
-  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uKN: { value: 6 }, uQuad: { value: 0 }, uFr: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
+  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uStill: { value: 0 }, uGBz: { value: 0 }, uKN: { value: 6 }, uQuad: { value: 0 }, uFr: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
 };
 export const PIT = -9.5;
 // Shaders are worked out for two by two points at a time, and a point may ask how a value differs from its neighbours'. Some
@@ -36,8 +37,8 @@ uniform float uTime, uFloodI, uDeckI, uRoadI, uAlarm, uFill;
 uniform vec3 uDark;
 uniform vec4 uSpotP[5]; uniform vec4 uSpotD[5]; uniform vec3 uSpotC[5]; uniform vec4 uFireP[8]; uniform vec3 uFireC[8];
 precision highp sampler3D;
-uniform sampler3D tGA0, tGA1, tGB0, tGB1; uniform vec3 uGA0, uGA1, uGB0, uGB1; uniform float uGBz, uOffice, uCorr;
-precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex, uFr; uniform int uKN; uniform float uQuad; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8];
+uniform sampler3D tGA0, tGA1, tGB0, tGB1; uniform vec3 uGA0, uGA1, uGB0, uGB1; uniform float uGBz, uOffice, uCorr; uniform vec3 uTone;
+precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex, uFr; uniform int uKN; uniform float uQuad; uniform vec4 uKP[8], uKD[8], uKC[8], uKW[8]; uniform mat4 uKM[8];
 #ifdef SSS
 vec3 gSoftN; float gSoft = 0.0;
 #endif
@@ -55,7 +56,7 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
   // the shadows of things a hand's breadth away, hat, chin, other people; the small ones come from the picture (post.js)
   Pk += (gSoftN * 0.016 + normalize(uKP[i].xyz - P) * 0.030) * gSoft;
 #endif
-  vec4 q = uKM[i] * vec4(Pk, 1.0); if (q.w <= 0.0) return 1.0; vec3 nd = q.xyz / q.w; q.xyz = nd * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return 1.0;
+  float away = step(dot(uKW[i].xyz, P), uKW[i].w); vec4 q = uKM[i] * vec4(Pk, 1.0); if (q.w <= 0.0) return away; vec3 nd = q.xyz / q.w; q.xyz = nd * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return away;
   vec2 tile = vec2(float(i % 4), float(i / 4)); float s = 0.0;
 #ifdef KEYROT
   // how the depth of this very surface changes across the map: every sample is compared with where the surface would be
@@ -76,7 +77,7 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
 #else
   s = keyAt(q.xy, tile, q.z);
 #endif
-  return mix(s, 1.0, smoothstep(0.455, 0.492, e));
+  return mix(s, away, smoothstep(0.455, 0.492, e));
 }
 #ifdef SSS
 // light that enters skin comes out again a little further on, red furthest
@@ -108,7 +109,7 @@ void lampAdd(vec3 P, vec3 N, vec3 Vd, float rough, vec3 lp, vec3 col, float rang
 // baked light: average (rgb) and dominant direction (length = how directional) per cell, two volumes
 void giAt(vec3 P, vec3 N, out vec3 R0, out vec3 D) {
   vec4 g0, g1;
-  if (P.z > 0.2) { vec3 u = (P + N * 0.55 - uGA0) * uGA1; g0 = texture(tGA0, u); g1 = texture(tGA1, u); } else { vec3 u = (P + N * 0.30 - uGB0) * uGB1; g0 = texture(tGB0, u); g1 = texture(tGB1, u); }
+  if (P.z > 0.2) { vec3 u = (P + N * 0.55 - uGA0) * uGA1; g0 = texture(tGA0, u); g1 = texture(tGA1, u); g0.rgb *= sqrt(uTone); } else { vec3 u = (P + N * 0.30 - uGB0) * uGB1; g0 = texture(tGB0, u); g1 = texture(tGB1, u); }
   R0 = g0.rgb * g0.rgb * 24.0 * uFloodI; if (P.z < 0.2 && P.y < -0.6) { R0 = mix(R0, vec3(0.050, 0.050, 0.044), smoothstep(-0.6, -2.0, P.y)); g1 = vec4(0.5, 0.62, 0.5, 0.0); }
   D = g1.xyz * 2.0 - 1.0;
 }

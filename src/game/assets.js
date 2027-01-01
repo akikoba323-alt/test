@@ -13,8 +13,9 @@ import soldier from './assets/soldier.bin';
 import soldier1 from './assets/soldier_lod1.bin';
 import zombie from './assets/zombie.bin';
 import zombie1 from './assets/zombie_lod1.bin';
+import deadarm from './assets/deadarm.bin';
 
-const RAW = { jonah, marcus, jonah0, marcus0, man, woman, irena: woman, woman1: woman, holt: man, man1: man, man2: man, soldier, soldier1, zombie, zombie1 };
+const RAW = { jonah, marcus, jonah0, marcus0, man, woman, irena: woman, woman1: woman, holt: man, man1: man, man2: man, soldier, soldier1, zombie, zombie1, deadarm };
 const FACE = { man1, man2, woman1 };   // another face for the same triangles: how far each point of the head moves (tools/game/bake.mjs, reface)
 const open = (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 export async function loadGeometry(name) {

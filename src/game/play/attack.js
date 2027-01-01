@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Body, DEAD_STYLE } from '../actor/body.js';
 import { Ragdoll, track } from '../actor/ragdoll.js';
-import { Rise, Over, posture, CRAWL } from '../actor/rise.js';
+import { Rise, posture, CRAWL } from '../actor/rise.js';
 import { Nerves, Shoved, startle } from '../actor/react.js';
 import { ill, grope } from '../actor/ill.js';
 import { Dread, fallBoard, takeBoard } from './fear.js';
@@ -57,7 +57,7 @@ export class Ghoul {
   constructor(geo, mat, ground, seed, kind) { this.b = new Body(geo, mat, ill(seed, DEAD_STYLE, kind), seed); this.n = new Nerves(this.b, 1.25); this.g = ground; this.radius = 0.22; this.b.group.visible = false; this.st = 'off'; this.t = 0; this.seed = seed; this.pace = 2.7; this.onLand = null; this.push = new Shoved(); this.slow = 0; this.rock = (p, r) => ground.resolve(p, r, spot, false); }
   get pos() { return this.b.pos; }
   get alive() { return this.st !== 'off' && this.st !== 'dead'; }
-  hide() { this.st = 'off'; this.b.group.visible = false; this.rag = this.up = this.over = null; this.lock?.end(); this.lock = null; this.slow = 0; if (this.whole) { Object.assign(this.b.style, this.whole); this.whole = null; } this.b.limpArm = null; }
+  hide() { this.st = 'off'; this.b.group.visible = false; this.rag = this.up = null; this.lock?.end(); this.lock = null; this.slow = 0; if (this.whole) { Object.assign(this.b.style, this.whole); this.whole = null; } this.b.limpArm = null; }
   // out of the duct on hands and knees, head first, whichever way round it was lying. hold: seconds on the floor. fast: it is up again almost at once
   drop(x, z, yaw, hold = 0.9, fast = false) {
     const B = this.b, tip = 0.35 + 0.5 * R(); this.hide(); B.group.visible = true; B.place(x, 0, z, yaw); B.update(1 / 60); const r = this.rag = this.limp('drop'); r.alive = 1; r.jerk.on = 0.5; left.set(Math.cos(yaw), 0, -Math.sin(yaw)); r.set(posture(CRAWL, x, z, yaw, 1.86, tip, R() < 0.5), V(Math.sin(yaw) * 0.5 + (R() - 0.5) * 0.4, -0.5, Math.cos(yaw) * 0.5 + (R() - 0.5) * 0.4), left.applyAxisAngle(UP, R() - 0.5), 0.5 + 1.1 * R());
@@ -78,14 +78,14 @@ export class Ghoul {
   // J: newton seconds left in it. A rifle round has about four; it stops in somebody, it does not throw them. Running, it goes on the way it ran
   kill(dir, part = 'head', J = 4) {
     if (this.st === 'dead') return; const [mode, , n] = HIT[part]; this.lock?.end(); this.lock = null; const B = this.b; if (this.rag) { this.rag.fallAs(mode); this.rag.alive = 0; this.rag.gaze = null; } else this.rag = this.limp(mode, { clutch: mode === 'sag' && R() < 0.5 ? (R() < 0.5 ? 'L' : 'R') : null });
-    this.up = this.over = null; this.rag.kick(n, a.copy(dir).multiplyScalar(J)); B.jaw = 0.5; this.set('dead');
+    this.up = null; this.rag.kick(n, a.copy(dir).multiplyScalar(J)); B.jaw = 0.5; this.set('dead');
   }
   update(dt, T, others = []) {
     const B = this.b, A = B.add; this.t += dt; const t = this.t; if (this.st === 'off') return; if (this.st === 'dead') { this.rag.step(dt); return; }
     d.set(T.pos.x - B.pos.x, 0, T.pos.z - B.pos.z); const dist = this.dist = d.length() || 1, yaw = Math.atan2(d.x, d.z);
     // on the floor: nothing but weight, then it finds its way up
     if (this.st === 'fall' || this.st === 'heap') { const r = this.rag, p = r.p; B.steps.length = 0; B.feet.L.air = B.feet.R.air = true; r.step(dt); B.pos.set(p[0].x, 0, p[0].z); if (this.st === 'fall') { if (Math.min(p[0].y, p[7].y) < 0.24 || t > 1.5) { this.set('heap'); this.onLand?.(this); } } else if (t > this.hold) { this.eye = V(T.pos.x, 1.6, T.pos.z); this.up = new Rise(r, this.eye, { fast: this.fast, pace: this.fast ? 0.9 : undefined }); this.set('rise'); } return; }
-    if (this.st === 'rise' && this.up) { this.eye.set(T.pos.x, 1.6, T.pos.z); B.steps.length = 0; if (this.up.step(dt)) { const p = this.rag.p[0]; B.pos.set(p.x, 0, p.z); return; } this.over = new Over(B); this.ot = 0; const q = this.up.spot, p = this.rag.p; this.up = this.rag = null; B.place(q.x, 0, q.z, q.yaw); B.trk = null; B.crouch = 1.35; for (const [s, n] of [['L', 5], ['R', 6]]) { const f = B.feet[s]; { const e = B.b['toe' + s].matrixWorld.elements, x = e[12] - p[n].x, y = e[14] - p[n].z; if (Math.hypot(x, y) > 0.06) f.yaw = q.yaw + clamp(wrap(Math.atan2(x, y) - q.yaw), -0.7, 0.7); } f.g.set(p[n].x, 0, p[n].z); B.solveAnkle(f); } }
+    if (this.st === 'rise' && this.up) { this.eye.set(T.pos.x, 1.6, T.pos.z); B.steps.length = 0; if (this.up.step(dt)) { const p = this.rag.p[0]; B.pos.set(p.x, 0, p.z); return; } this.ot = 0; const q = this.up.spot; this.up = this.rag = null; B.takeOver(q.x, 0, q.z, q.yaw); B.trk = null; B.crouch = 1.35; }
     for (const k in A) A[k] = [0, 0, 0]; for (const s of ['L', 'R']) B.hand[s].w = damp(B.hand[s].w, 0, 9, dt); B.look.w = 1; B.look.yaw = clamp(wrap(yaw - B.yaw), -1.2, 1.2); this.slow = Math.max(0, this.slow - dt);
     if (this.st === 'rise') { const u = (this.ot += dt) / 0.55; B.crouchT = 0.3; A.sp1 = [12 * (1 - u), 0, 0]; A.sp2 = [14 * (1 - u), 0, 0]; B.jaw = 1; drive(B, Math.sin(yaw) * u * 1.4, Math.cos(yaw) * u * 1.4, yaw, dt, { turn: 3, accel: 3 }); this.g.move(B, dt, this.radius, []); if (u >= 1) this.set('rush'); }
     else if (this.st === 'rush' || this.st === 'chase') {
@@ -97,7 +97,7 @@ export class Ghoul {
       if (t > this.trip) { B.update(dt); track(B); const r = this.rag = this.limp('drop'); r.alive = 1; r.jerk.on = 0.5; r.push('hips', a.copy(B.vel).multiplyScalar(0.3)); this.hold = 0.35 + 0.7 * R(); this.fast = R() < 0.5; this.set('heap'); this.onLand?.(this, 0.5); return; }
       if (!on && t > this.stun) { this.calm = 0.5 + 0.9 * R(); this.set('chase'); }
     }
-    B.update(dt); if (this.over) { const k = 1 - smooth(0, 0.45, this.ot += this.st === 'rise' ? 0 : dt); this.over.apply(B, k); if (k <= 0) this.over = null; } track(B);
+    B.update(dt); track(B);
   }
 }
 

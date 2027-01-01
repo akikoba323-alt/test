@@ -12,6 +12,7 @@ import { marksAir, dustStream } from './airlook.js';
 import { buildFan, FAN, GATES, GX, OLDW, OAKW, PLATE, RUB, BRASS, WIRE } from './airfan.js';
 import { duct, strips } from './airducts.js';
 import { buildMed } from './airmed.js';
+import { pocket } from './pocket.js';
 import { gateHurt } from './airgate.js';
 import { frontThings, rearThings, crawlThings, backThings } from './airstuff.js';
 
@@ -117,6 +118,8 @@ export function buildAir(mat, noise) {
   const A = { t: 0, draught: 1 }; let seen = '';
   const api = {
     root, solid, over: overs, doors, rooms, mat, live, fan: F, landing: landingDoor(mat, signs, dirt, at), lever: F.lever, wheels: F.wheels, needle: F.needle, lamps: F.lamps, ducts, curtain, dust, arm: Md.arm, tubes: Md.tubes, med: Md, spots,
+    // what one man had on him
+    get pocket() { return this.pk ||= pocket(Geo, mat); },
     // puts the fan at a speed at once: 1 running, 0 long stopped; the blood is gone and every tube is back in its hole
     set(k) { F.set(k); F.wheels[3].bleed = 0; for (const t of Md.tubes) { if (t.parent !== root) root.add(t); t.position.copy(t.userData.home); t.quaternion.copy(t.userData.turn); } for (const d of ducts) { d.k = k * F.wheels[d.i].turn; d.v = 0; } A.draught = k; api.step(0.001); },
     step(dt, cam, px) {

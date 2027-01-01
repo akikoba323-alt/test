@@ -10,28 +10,34 @@ import { Body } from '../actor/body.js';
 import { BONE_NAMES } from '../sculpt/rig.js';
 import { LAMP_GLSL, lampU } from '../render/lamps.js';
 import { Penned, Garrison } from './crowd.js';
+import { IN_HAND } from '../actor/moves.js';
 
 const NB = BONE_NAMES.length, FRAMES = 60, FPS = 30;
-// Every clip as 60 poses of the whole skeleton (three rows of a matrix a bone, out of the bind pose). A walking clip is
-// exactly two strides long, however long those take, so that its end is its beginning.
-export function bakeClips(clips) {
-  const data = new Float32Array(NB * 3 * 4 * FRAMES * clips.length), m = new THREE.Matrix4(), info = [];
+// Every clip as poses of the whole skeleton (three rows of a matrix a bone, out of the bind pose), sixty of them unless the
+// clip asks for more. A walking clip is two strides long (or as many as it says), however long those take, so that its end
+// is its beginning. The first bone carries no skin: it is where the rifle is, in the right hand or where the clip laid it.
+export function bakeClips(clips) { const g = baking(clips); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+// the same, a few poses at a time: every `next` is one or two of them, the last one gives the result
+export function* baking(clips) {
+  const len = clips.map((c) => c.frames || FRAMES), from = []; let all = 0; for (const n of len) { from.push(all); all += n; }
+  const data = new Float32Array(NB * 3 * 4 * all), m = new THREE.Matrix4(), G = new THREE.Matrix4(), info = [], HR = BONE_NAMES.indexOf('handR');
   const none = new THREE.BufferGeometry(), nm = new THREE.MeshBasicMaterial();
-  clips.forEach((c, ci) => {
-    const b = new Body(none, nm, c.style, c.seed ?? ci + 1); b.place(0, 0, 0, 0);
-    const go = (dt) => { c.pose(b, b.t, dt); b.pos.addScaledVector(b.vel, dt); b.update(dt); c.after?.(b, b.t); }; for (let i = 0; i < (c.warm ?? (b.vel.lengthSq() > 0.1 ? 90 : 45)); i++) go(1 / FPS);
-    let per = c.secs || FRAMES / FPS; const walks = Math.hypot(b.vel.x, b.vel.z) > 0.3; if (walks) { const P = b.phase; let n = 0, t = 0, last = P; while (n < 2 && t < 8) { go(1 / 60); t += 1 / 60; const d = (b.phase - P + 1) % 1; if ((last - P + 1) % 1 > 0.5 && d < 0.5 && ++n === 2) t -= d / ((b.phase - last + 1) % 1) / 60; last = b.phase; } per = t; } info.push({ per, aim: !!c.aim, go: walks ? { v: Math.hypot(b.vel.x, b.vel.z), per } : null });
-    const rec = [], N = FRAMES + 14, sub = Math.max(1, Math.round(per / FRAMES * FPS));
+  for (let ci = 0; ci < clips.length; ci++) {
+    const c = clips[ci], b = new Body(none, nm, c.style, c.seed ?? ci + 1), FR = len[ci]; b.place(0, 0, 0, 0); let T = -(c.warm ?? 45) / FPS;   // T: where in the clip, 0 at its first picture
+    const go = (dt) => { c.pose(b, b.t, dt, T); b.pos.addScaledVector(b.vel, dt); b.update(dt); c.after?.(b, b.t, T); T += dt; }; for (let i = 0; i < (c.warm ?? (b.vel.lengthSq() > 0.1 ? 90 : 45)); i++) { go(1 / FPS); yield; }
+    let per = c.secs || FR / FPS; const walks = Math.hypot(b.vel.x, b.vel.z) > 0.3; if (walks) { const P = b.phase, W = c.strides || 2, h = W > 2 ? 1 / 30 : 1 / 60; let n = 0, t = 0, last = P; while (n < W && t < 12) { go(h); t += h; if (W > 2) yield; const d = (b.phase - P + 1) % 1; if ((last - P + 1) % 1 > 0.5 && d < 0.5 && ++n === W) t -= d / ((b.phase - last + 1) % 1) * h; last = b.phase; } per = t; } info.push({ per, n: FR, from: from[ci], aim: !!c.aim, go: walks ? { v: Math.hypot(b.vel.x, b.vel.z), per } : null, laid: !!c.gun, still: c.still ?? 0 });
+    const rec = [], N = FR + 14, sub = Math.max(1, Math.round(per / FR * FPS)), into = b.rig.M.handR.clone().multiply(IN_HAND).invert(); if (!walks) T = 0;
     for (let f = 0; f < N; f++) {
-      for (let i = 0; i < sub; i++) go(per / FRAMES / sub);
+      for (let i = 0; i < sub; i++) go(per / FR / sub); yield;
       const a = new Float32Array(NB * 12);
       b.rig.bones.forEach((bo, i) => { m.multiplyMatrices(bo.matrixWorld, b.skeleton.boneInverses[i]); const e = m.elements; const tx = e[12] - b.pos.x, tz = e[14] - b.pos.z; a.set([e[0], e[4], e[8], tx, e[1], e[5], e[9], e[13], e[2], e[6], e[10], tz], i * 12); });
+      if (c.gun) { c.gun(b, G, T); const e = G.multiply(into).elements; a.set([e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14]], 0); } else a.copyWithin(0, HR * 12, HR * 12 + 12);
       rec.push(a);
     }
     // fold the overrun back over the start so the loop closes
-    for (let f = 0; f < FRAMES; f++) { const w = f < 14 ? 1 - (f + 1) / 15 : 0, A = rec[f], B = rec[f + FRAMES] || A, o = (ci * FRAMES + f) * NB * 12; for (let k = 0; k < NB * 12; k++) data[o + k] = A[k] * (1 - w) + B[k] * w; }
-  });
-  return { data, frames: FRAMES, fps: FPS, clips: info };
+    for (let f = 0; f < FR; f++) { const w = f < 14 ? 1 - (f + 1) / 15 : 0, A = rec[f], B = rec[f + FR] || A, o = (from[ci] + f) * NB * 12; for (let k = 0; k < NB * 12; k++) data[o + k] = A[k] * (1 - w) + B[k] * w; }
+  }
+  return { data, fps: FPS, clips: info };
 }
 
 function material(tex, table, frag, o) {
@@ -98,7 +104,7 @@ export class Horde {
   constructor(count, baked, table, lods, o = {}) {
     this.n = count; this.o = o; this.rows = Math.min(count, o.rows || count);
     this.A = new Float32Array(count * 4); this.B = new Float32Array(count * 4); this.seen = new Int32Array(count).fill(-9); this.tick = 0;
-    this.mind = new (o.army ? Garrison : Penned)(count, baked); this.pose = new Float32Array(this.rows * NB * 12); const tex = this.tex = new THREE.DataTexture(this.pose, NB * 3, this.rows, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
+    this.mind = new (o.army ? Garrison : Penned)(count, baked, o.more); this.pose = new Float32Array(this.rows * NB * 12); const tex = this.tex = new THREE.DataTexture(this.pose, NB * 3, this.rows, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
     this.group = new THREE.Group(); this.cursor = 0;
     this.lods = lods.map((l) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = l.geo.index; for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatA', 'aMatB', 'aEx', 'aAO']) g.setAttribute(k, l.geo.attributes[k]);

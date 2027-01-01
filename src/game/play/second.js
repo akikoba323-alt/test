@@ -8,8 +8,9 @@ import { Prowl } from './prowl.js';
 import { V, J, M, G, H, W, N, smooth, clamp, K, at, head, hug, wound, kneel, between, cutTo } from './stagecraft.js';
 import { Ramp } from '../actor/alive.js';
 import { fan, med } from './deep.js';
+import { down, below, call } from './below.js';
 
-export const SECOND = ['up', 'undress', 'gate', 'mess', 'shelves', 'record', 'fan', 'med'];
+export const SECOND = ['up', 'undress', 'gate', 'mess', 'shelves', 'record', 'fan', 'med', 'down', 'below', 'call'];
 const STOP = LEVELS[1].y - 0.30;      // the cage never stops quite level
 const guard = (st, k) => st.g.stage.nLow + 7 + k;      // the four men on level 08
 
@@ -21,7 +22,7 @@ export function stageSecond(st, from = 'up') {
   stageAbove(st, 'ride'); const g = st.g; g.stage.suits[3].visible = false; g.uCut.set(1.35, 1); g.hero.canLight = true; st.drone = 0.3;
   for (const p of Object.values(g.people)) p.b.group.visible = false; if (from === 'up') shift(st, LEVELS[1].y - 7.5); else g.uCut.set(2, 1); g.uCut0.copy(g.uCut);
   const n = SECOND.indexOf(from), D = g.stage.up.doors, hs = g.stage.up.handset; st.supper = null; st.rev = true; hs.position.copy(hs.userData.home); hs.rotation.set(0, yawAt(-36.25), 0); hs.updateMatrixWorld(true); hs.userData.cord();
-  if (n > 1) { const [a, b] = { gate: [at(-42.9, 0.1), at(-43.6, -0.75)], mess: [at(-32.3, 0.05), at(-33.1, -0.45)], shelves: [at(-23.7, -0.9), at(-24.5, 0.1)], record: [at(-8.95, 0.95), at(-8.6, 1.55)], fan: [at(-95.3, 0.30), at(-96.8, 0.26)], med: [at(-78.3, -0.84), at(-79.4, -0.6)] }[from]; g.hero.wear(0); g.mate.wear(0); g.hero.light = g.hero.canLight = false; g.stage.suits[3].visible = true; g.hero.b.place(a.x, 0, a.z, 0); g.mate.b.place(b.x, 0, b.z, 0); g.mate.goal = null; g.cam.view(0, 0.05); D.suits.t = D.suits.k = 1; D.land.t = D.land.k = 0; if (from === 'gate') st.calling = { p: at(-5, 0.49, 0.95), t: 1.5, k: 1 }; else D.steel.t = D.steel.k = 1; if (from === 'record') { dark(st); nest(st); } }
+  if (n > 1) { const [a, b] = { gate: [at(-42.9, 0.1), at(-43.6, -0.75)], mess: [at(-32.3, 0.05), at(-33.1, -0.45)], shelves: [at(-23.7, -0.9), at(-24.5, 0.1)], record: [at(-8.95, 0.95), at(-8.6, 1.55)], fan: [at(-95.3, 0.30), at(-96.8, 0.26)], down: [at(-51.72, -1.62), at(-52.75, -0.95)], below: [at(-51.72, -1.62), at(-52.75, -0.95)], call: [at(-51.72, -1.62), at(-52.75, -0.95)], med: [at(-78.3, -0.84), at(-79.4, -0.6)] }[from]; g.hero.wear(0); g.mate.wear(0); g.hero.light = g.hero.canLight = false; g.stage.suits[3].visible = true; g.hero.b.place(a.x, 0, a.z, 0); g.mate.b.place(b.x, 0, b.z, 0); g.mate.goal = null; g.cam.view(0, 0.05); D.suits.t = D.suits.k = 1; D.land.t = D.land.k = 0; if (from === 'gate') st.calling = { p: at(-5, 0.49, 0.95), t: 1.5, k: 1 }; else D.steel.t = D.steel.k = 1; if (from === 'record') { dark(st); nest(st); } }
 }
 
 // coming up, the cage stops where it should not, and somebody on the telephone is being told to wait
@@ -217,5 +218,7 @@ function* record(st) {
   yield* st.use({ x: hx.x, z: hx.z }, '戸をくぐる', 0.95); mate.goal = { z: -3.1, off: 1.1, yaw: 0.3, stay: true }; yield* st.goTo(hx.x - 0.02, -2.42, 0); D.hatch.rate = 1.5; D.hatch.t = 1; yield 1.1; hero.crouch = true; yield 0.5; S()?.drag(at(-1.2, 1.2, 1.4), 0.4); st.blackRate = 1.1; st.later(0.6, () => { st.fade = 1; }); ground.zTop = -1.2; hero.go(hx.x, -1.55, 0); yield 1.6; hero.crouch = false;
 }
 
-const SCENES = { up: stuck, undress, gate, mess, shelves, record, fan, med };
-export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }
+const SCENES = { up: stuck, undress, gate, mess, shelves, record, fan, med, down, below, call };
+// how unwell he is by then
+const ILL = { up: 0.08, undress: 0.12, gate: 0.14, mess: 0.18, shelves: 0.18, record: 0.20, fan: 0.24, med: 0.30, down: 0.38, below: 0.46, call: 0.60 };
+export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; st.g.mate.ill = ILL[n] ?? 0; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }

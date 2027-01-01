@@ -33,7 +33,7 @@ export class Ground {
     for (let it = 0; it < 3; it++) {
       for (const [x, z, hx, hz, yaw] of this.solids(p.z)) if (hx > 0 && Math.abs(p.z - z) < 7) this.box(p, r, x, z, hx, hz, yaw, put);
       if (p.z < 0) { const a = yawAt(p.z), d = p.x - cx(p.z), lim = halfW(p.z) - 0.34 - r; if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -lim) put(Math.cos(a), -Math.sin(a), -lim - d); if (p.z > -1.8) put(0, -1, p.z + 1.8); if (this.shut && p.z > AIR) { const q = UP + 2.86; if (p.z < q && p.z > UP + 2.5 - r) put(0, -1, p.z - UP - 2.5 + r); else if (p.z >= q && p.z < q + 0.16 + r) put(0, 1, q + 0.16 + r - p.z); } if (mine && this.zMin !== undefined && p.z < this.zMin) put(0, 1, this.zMin - p.z); if (mine && this.zTop !== undefined && p.z > this.zTop) put(0, -1, p.z - this.zTop); continue; }
-      for (const o of this.extra) this.box(p, r, ...o, put);
+      for (const o of this.extra) this.box(p, r, ...o, put); if (p.z < 8 && this.lv.cell.room(p, r, mine, put)) continue;
       const c = cx(p.z), a = yawAt(p.z), d = p.x - c; let lim = 2.33 - r, l2 = lim; for (const o of OPEN) { const k = 1 - smooth(1.75, 2.25, Math.abs(p.z - o.z)); if (k > 0) { if (o.s > 0) lim = Math.min(lim, 2.33 - r - k * 0.62); else l2 = Math.min(l2, 2.33 - r - k * 0.62); } }
       if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -l2) put(Math.cos(a), -Math.sin(a), -l2 - d);
       if (this.shut && p.z > 2.5 - r) put(0, -1, p.z - 2.5 + r); if (mine && p.z > this.zMax) put(0, -1, p.z - this.zMax); if (mine && this.zLow !== undefined && p.z < this.zLow) put(0, 1, this.zLow - p.z);
@@ -45,11 +45,22 @@ export class Ground {
     let nx, nz, d; if (ax > 0 && az > 0) { const l = Math.hypot(ax, az); if (l >= r) return; nx = Math.sign(lx) * ax / l; nz = Math.sign(lz) * az / l; d = r - l; } else if (ax > az) { nx = Math.sign(lx) || 1; nz = 0; d = r - ax; } else { nx = 0; nz = Math.sign(lz) || 1; d = r - az; }
     put(nx * c + nz * s, -nx * s + nz * c, d);
   }
+  // where the story ends the way for now he is not stopped by nothing at all in full stride: he slows down to it
+  upTo(b, wz) {
+    const z = b.pos.z, A = z < 0, lo = A ? this.zMin : this.zLow, hi = A ? this.zTop : this.zMax, most = (d) => Math.max(0, d < 0.06 ? 0 : Math.sqrt(2 * 5 * (d - 0.06)) * smooth(0.06, 0.4, d));
+    if (wz < 0 && lo !== undefined) wz = -Math.min(-wz, most(z - lo)); else if (wz > 0 && hi !== undefined) wz = Math.min(wz, most(hi - z)); return wz;
+  }
+  // he sees what he is about to walk into: the last steps to it are slower, whether it is a wall or somebody
+  ease(b, dt, r, others) {
+    const p = b.pos, slow = (nx, nz, gap, own) => { const d = -(b.vel.x * nx + b.vel.z * nz) - own, lim = Math.sqrt(12 * Math.max(0, gap)) + 0.10; if (d > lim) { const k = Math.min(d - lim, 13 * dt); for (const v of b.wish ? [b.vel, b.wish] : [b.vel]) { v.x += nx * k; v.z += nz * k; } } };
+    for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24), v = o.b?.vel; if (d < R + 0.55 && d > 1e-4) slow(dx / d, dz / d, d - R, v ? -Math.max(0, -(v.x * dx + v.z * dz) / d) : 0); }
+    if (Math.hypot(b.vel.x, b.vel.z) < 0.4 || this.squeeze(p.z) > 0.01) return; const q = Q; q.x = p.x; q.z = p.z; const h = this.resolve(q, r + 0.30, N2, !!b.mine); if (h) { const e = Math.hypot(q.x - p.x, q.z - p.z); if (e > 1e-4) slow((q.x - p.x) / e, (q.z - p.z) / e, 0.30 - e, 0); }
+  }
   move(b, dt, r, others) {
-    const p = b.pos, n = N; p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;
-    for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24); if (d < R && d > 1e-4) { const k = (R - d) * 0.6; p.x += dx / d * k; p.z += dz / d * k; o.shoved?.(-dx / d * (R - d), -dz / d * (R - d)); } }
+    const p = b.pos, n = N; if (b.al && others.length) this.ease(b, dt, r, others); p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;
+    for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24); if (d < R && d > 1e-4) { const k = (R - d) * 0.6; p.x += dx / d * k; p.z += dz / d * k; stop(b, dx / d, dz / d, 0.85); o.shoved?.(-dx / d * (R - d), -dz / d * (R - d)); } }
     const h = this.resolve(p, r, n, !!b.mine), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; const v = Math.min(1.0, e * 5) / e; b.vel.x = ex * v; b.vel.z = ez * v; if (b.wish) { b.wish.x = b.vel.x; b.wish.z = b.vel.z; } return; }   // somebody who was put too close to a wall walks out of it
-    if (h) { const v = b.vel.x * h.x + b.vel.z * h.z; if (v < 0) { b.vel.x -= h.x * v; b.vel.z -= h.z * v; } }
+    if (h) stop(b, h.x, h.z, 1);
   }
   // what stands near here, in slices of half a metre: made once a step by the camera, which asks thousands of times
   sift(z) {
@@ -65,9 +76,9 @@ export class Ground {
       for (const [X, Z, hx, hz, , y0, y1] of A.over) if (y > y0 - r && y < y1 + r && Math.abs(x - X) < hx + r && Math.abs(z - Z) < hz + r) return true; return false;
     }
     if (z < 0) { if (z < UP + 2.7) { y -= this.lift; if (z < UP + 0.5 + r) return true; } if (y < 0.06 + r || y > roof(z) - 0.34 - r || z > -1.6 - r) return true; const u = Math.abs(x - cx(z)); if (u > halfW(z) - 0.20 - Math.max(0, y - roof(z) + 0.9) * 0.35 - r) return true; if (x - cx(z) > 0.46 - r && x - cx(z) < 1.04 + r && y > roof(z) - 0.66 - r) return true; for (const [X, Z, hx, hz, yaw, h] of this.near(this.up.solid, z, r)) { if (h < 1.0 || y > h + r || Math.abs(z - Z) > 6.5) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (h === 2.4) continue; return true; } } return false; }
-    if (z < 2.75) y -= this.lift;
+    if (this.staged && z < 8 && this.lv.cell.within(x, y, z, r)) return false; if (z < 2.75) y -= this.lift;
     if (y < 0.06 + r || y > 2.95 - r || z < 0.5 + r || z > 69.5) return true; const d = Math.abs(x - cx(z)), lim = Math.min(2.44, y > 0.9 && y < 2.3 ? this.face(z, x - cx(z), y < 1.3 ? 0 : 1) : 2.44) - Math.max(0, y - 2.3) * 0.4; if (d > lim - r) return true;
-    if (y > 2.32 - r && x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - r) return true;                           // the air duct
+    if (x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - 0.24 * (z < 31 ? this.lv.stale.k : 0) - r) return true;                           // the air duct
     for (const [X, Z, hx, hz, yaw, h] of this.near(this.lv.solid, z, r)) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (hx > 0.15 && hz > 0.15) return true; } }
     return false;
   }
@@ -77,4 +88,6 @@ export class Ground {
   aside(p, r) { for (const [X, Z, hx, hz, , h] of this.posts(p.z)) { const dx = p.x - X, dz = p.z - Z, d = Math.hypot(dx, dz), m = Math.max(hx, hz) + r; if (d < m && d > 1e-4 && p.y < h) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } } }
   ray(o, d, L, r) { if (this.solidAt(o.x, o.y, o.z, 0.02)) return L * 0.3; for (let t = 0; t < L; t += 0.045) { const k = Math.min(r, 0.03 + t * 0.6); if (this.solidAt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, k)) return Math.max(0, t - 0.045); } return L; }
 }
-const N = { x: 0, z: 0 };
+const N = { x: 0, z: 0 }, N2 = { x: 0, z: 0 }, Q = { x: 0, z: 0 };
+// nobody goes on walking on the spot against a wall or against somebody: what goes into it is taken out of his speed, and out of where he leans
+function stop(b, nx, nz, k) { for (const v of b.wish ? [b.vel, b.wish] : [b.vel]) { const d = v.x * nx + v.z * nz; if (d < 0) { v.x -= nx * d * k; v.z -= nz * d * k; } } }
