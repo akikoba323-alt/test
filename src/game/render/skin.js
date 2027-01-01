@@ -171,7 +171,7 @@ float gH;
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 ${who?.civil ? '' : 'totalEmissiveRadiance += uEmit * vEx.r;'}`)
       .replace('#include <aomap_fragment>', `
-reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
+reflectedLight.indirectDiffuse *= mix(vec3(gAO), pow(vec3(max(gAO, 0.02)), vec3(0.42, 0.78, 0.90)), clamp(gSSS, 0.0, 1.0)); reflectedLight.indirectSpecular *= gAO * gAO;   /* in a fold of skin it is red, not black: the light comes through from both sides */
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);
 reflectedLight.directDiffuse *= 1.0 + gSSS * vec3(0.10, 0.04, 0.03);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${who ? 'gFine > 0.5 ? 0.42 : 0.5' : '0.5'};`);   // tells the frame builder that this moves by itself

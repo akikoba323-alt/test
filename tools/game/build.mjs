@@ -15,7 +15,7 @@ import { squeeze, further } from './squeeze.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const dev = process.argv.includes('--dev');
 // the models go out packed (squeeze.mjs); what has been packed once is kept
-const pack = (f) => { const b = fs.readFileSync(f); if (!/^(jonah0?|marcus0?|woman|man|soldier|zombie|soldier_lod1|zombie_lod1)\.bin$/.test(path.basename(f))) return b; const c = path.join(os.tmpdir(), 'squeezed-4-' + createHash('sha1').update(b).digest('hex')); if (!fs.existsSync(c)) fs.writeFileSync(c, squeeze(/(soldier|zombie)\.bin$/.test(f) ? b : further(b, /_lod1/.test(f)))); return fs.readFileSync(c); };
+const pack = (f) => { const b = fs.readFileSync(f); if (!/^(jonah0?|marcus0?|woman|man|soldier|zombie|soldier_lod1|zombie_lod1|deadarm)\.bin$/.test(path.basename(f))) return b; const c = path.join(os.tmpdir(), 'squeezed-5-' + createHash('sha1').update(b).digest('hex')); if (!fs.existsSync(c)) fs.writeFileSync(c, squeeze(/(soldier|zombie|deadarm)\.bin$/.test(f) ? b : further(b, /_lod1/.test(f)))); return fs.readFileSync(c); };
 const inside = { name: 'inside', setup(b) { b.onLoad({ filter: /\.bin$/ }, (a) => ({ contents: pack(a.path), loader: 'binary' })); } };
 const used = new Set(), beside = { name: 'beside', setup(b) { b.onLoad({ filter: /\.bin$/ }, (a) => { used.add(a.path); return { contents: `export default self.__A[${JSON.stringify(path.basename(a.path))}];`, loader: 'js' }; }); } };
 const r = await esbuild.build({

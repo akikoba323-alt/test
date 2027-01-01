@@ -60,7 +60,7 @@ export async function loadGeometry(name) {
   const L = []; if (o + 4 <= buf.byteLength) { let c = dv.getUint32(o, true); o += 4; while (c--) { const k = dv.getUint32(o, true); o += 4; L.push(list(k)); } }
   if (L[0]) g.userData.shade = L[0]; if (L[2]?.length) g.userData.hair = L[2]; if (L[1]?.length) { const f = g.userData.far = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(new THREE.BufferAttribute(L[1], 1)); f.userData.shade = L[0]; }
   if (L[2]?.length) hairline(g);
-  if (L[3]?.length) { const f = g.userData.off = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(new THREE.BufferAttribute(L[3], 1)); f.userData.shade = L[4]; }   // for the back of a crowd (tools/game/squeeze.mjs, further)
+  if (L[3]?.length) { const f = g.userData.off = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(new THREE.BufferAttribute(L[3], 1)); f.userData.shade = L[4]?.length ? L[4] : L[0]; }   // for two steps away, and for the back of a crowd (tools/game/squeeze.mjs, further)
   g.computeBoundingSphere();
-  if (g.userData.far) g.userData.far.boundingSphere = g.boundingSphere; return g;
+  for (const k of ['far', 'off']) if (g.userData[k]) g.userData[k].boundingSphere = g.boundingSphere; return g;
 }
