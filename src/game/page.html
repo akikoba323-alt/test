@@ -22,7 +22,7 @@
   .row { display: flex; flex-wrap: wrap; gap: 14px; }
   .go.alt { background: none; color: var(--bone); box-shadow: inset 0 0 0 1px #6b6a62; }
   .set { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 22px; font-size: 15px; color: #bdbaae; }
-  .set label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .set label { display: flex; align-items: center; gap: 10px; min-height: 44px; white-space: nowrap; }
   .set select { background: #151616; border: 1px solid #3f403c; padding: 6px 8px; font-size: 16px; flex: 1; min-width: 0; } .set input[type=range] { flex: 1; min-width: 60px; accent-color: var(--bone); } .set input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--bone); }
   .note { font-size: 14px; color: var(--dim); margin: 0; max-width: 60ch; }
   .keys { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; color: #a9a79b; margin: 0; padding: 0; list-style: none; } .keys b { color: var(--bone); font-weight: 700; margin-right: 6px; }
@@ -69,13 +69,13 @@
       <label for="ov">音量<input id="ov" type="range" min="0" max="1" step="0.05" value="0.7"></label>
       <label for="os">視点の速さ<input id="os" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
       <label for="ok">画面の揺れ<input id="ok" type="range" min="0" max="1" step="0.1" value="1"></label>
-      <label for="oi"><input id="oi" type="checkbox">上下を反転</label>
-      <label for="od">カメラの距離<input id="od" type="range" min="-5" max="5" step="1" value="0"></label>
+      <label for="od">カメラ距離<input id="od" type="range" min="-5" max="5" step="1" value="0"></label>
       <label for="ow">視野の広さ<input id="ow" type="range" min="-5" max="5" step="1" value="0"></label>
-      <label for="oa">カメラの補助<select id="oa"><option value="auto">自動</option><option value="on">入</option><option value="off">切</option></select></label>
-      <label for="ot"><input id="ot" type="checkbox">走るを切り替えにする</label>
-      <label for="oc"><input id="oc" type="checkbox">画面の中央に点を出す</label>
-      <label for="oh"><input id="oh" type="checkbox">連打を長押しにする</label>
+      <label for="oa">カメラ補助<select id="oa"><option value="auto">自動</option><option value="on">入</option><option value="off">切</option></select></label>
+      <label for="oi"><input id="oi" type="checkbox">上下を反転</label>
+      <label for="ot"><input id="ot" type="checkbox">走るを切り替え</label>
+      <label for="oc"><input id="oc" type="checkbox">中央に点を出す</label>
+      <label for="oh"><input id="oh" type="checkbox">連打を長押しに</label>
     </div>
     <p class="note">流血、急な大きい音、灯りの点滅があります。ヘッドホン推奨。声は入っていないので、会話は字幕で出ます。</p>
   </div>

@@ -187,7 +187,7 @@ export class ShoulderCam {
       q2.setFromEuler(e.set(Math.asin(clamp(a.y, -1, 1)), Math.atan2(-a.x, -a.z), st.roll || 0));
       if (st.w !== undefined && st.w < 1) { c.lerp(at, st.w); q.slerp(q2, st.w); F += ((st.fov ?? fov) - F) * st.w; } else { c.copy(at); q.copy(q2); F = st.fov ?? fov; }
     }
-    const w0 = this.w0 ||= new THREE.Vector3(); w0.copy(c); this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : 1.5, st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3 * (1 - 0.7 * (this.way?.k || 0) * smooth(1.6, 2.5, Math.abs(this.way?.arc || 0))), [...(this.folk || []), body.pos], this.box.solidAt ? (x, y, z) => this.box.solidAt(x, y, z, 0.07) : null);   // handing the view back does not keep a running player waiting
+    const w0 = this.w0 ||= new THREE.Vector3(); w0.copy(c); this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : clamp(1.5 + (this.trip.p.distanceTo(c) - 2.2) * 0.35, 1.5, 2.6), st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3 * (1 - 0.7 * (this.way?.k || 0) * smooth(1.6, 2.5, Math.abs(this.way?.arc || 0))), [...(this.folk || []), body.pos], this.box.solidAt ? (x, y, z) => this.box.solidAt(x, y, z, 0.07) : null);   // handing the view back does not keep a running player waiting
     c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
     // from one side of him to the other the way back goes round his shoulder, not through his head; also when the player whirls the view about meanwhile
     const R = this.trip, home = !st && R.t < R.T, W = this.way ||= { arc: 0, in: 1.5, k: 0 }, mid = (w) => {
@@ -196,7 +196,8 @@ export class ShoulderCam {
       const arc = wrap(Math.atan2(w0.x - body.pos.x, w0.z - body.pos.z) - Math.atan2(R.st.x - body.pos.x, R.st.z - body.pos.z));
       if (next) { W.arc = arc; W.k = 0; W.asked = false; } else W.arc = arc + Math.PI * 2 * Math.round((W.arc - arc) / (Math.PI * 2));
       if (!W.asked && Math.abs(W.arc) > 1.6) {
-        W.asked = true; W.in = 1.5; W.k = 1; if (this.box.solidAt) {
+        W.asked = true; W.in = 1.5; const far = Math.hypot(R.st.x - body.pos.x, R.st.z - body.pos.z) > 2.6; W.k = far ? 0 : 1; if (this.box.solidAt && !far) {   // from far away the straight line is the shorter one, and it keeps clear of him anyway
+
           const go = mid(w5); let least = 1.6; W.k = 0; for (const [A, tight, cost] of [[arc, 1.5, 0], [arc, 2.3, 0.3], [arc - Math.sign(arc) * Math.PI * 2, 1.5, 0.4], [arc - Math.sign(arc) * Math.PI * 2, 2.3, 0.7]]) { if (Math.abs(A) > 4.2 || (!next && A !== arc)) continue; let n = cost; for (let i = 1; i < 12; i++) { go(i / 12, A, tight); if (this.box.solidAt(w5.x, R.st.y + (w0.y - R.st.y) * (1 - i / 12), w5.z, 0.05)) n++; } if (n < least) { least = n; W.arc = A; W.in = tight; W.k = 1; } }
           if (W.k && next) R.bow?.set(0, 0, 0);
         }
