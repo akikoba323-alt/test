@@ -491,7 +491,8 @@ export class Body {
   // it; what the scene adds to hand.p (the hand lifted to look under it) is kept
   clasp(s) {
     const h = this.hand[s], H = this.handE[s], m = s === 'L' ? 1 : -1, F = this.b['farm' + (m > 0 ? 'R' : 'L')]; F.updateMatrixWorld(true); const e = F.matrixWorld.elements, l = Math.hypot(e[0], e[1], e[2]); v1.set(e[8], e[9], e[10]).divideScalar(l); v2.set(e[0] * m, e[1] * m, e[2] * m).divideScalar(l); v3.crossVectors(v1, v2);
-    hx1.copy(h.p); if (this.gripAt) hx1.sub(this.gripAt); else hx1.set(0, 0, 0); hx1.y -= 0.045; if (hx1.lengthSq() > 0.04) hx1.set(0, 0, 0); H.p.set(m * -0.004, -0.117, 0.046).applyMatrix4(F.matrixWorld).add(hx1); H.q.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); H.qw = 1;
+    hx1.copy(h.p); if (this.gripAt) hx1.sub(this.gripAt); else hx1.set(0, 0, 0); hx1.y -= 0.045; if (hx1.lengthSq() > 0.04) return;   // the scene has sent this hand somewhere else meanwhile
+    H.p.set(m * -0.004, -0.117, 0.046).applyMatrix4(F.matrixWorld).add(hx1); H.q.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); H.qw = 1;
   }
   // hand.p is the palm contact point in world space, hand.q the world rotation of the hand. Between the shoulder and the hand the elbow is free to go
   // round; it goes where the wrist, the forearm and the trunk can live with what the hand is asked to do. What is still too much for a wrist it does not do
