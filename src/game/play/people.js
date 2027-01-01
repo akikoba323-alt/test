@@ -26,6 +26,8 @@ export class Person {
   get pos() { return this.b.pos; }
   place(x, z, yaw) { this.b.place(x, 0, z, yaw); this.yaw = yaw; this.path.length = 0; this.b.first = true; }
   walk(...pts) { this.path = pts; }
+  // the cup in the right hand: upright between thumb and fingers, tipped as it nears the mouth
+  carryMug() { const b = this.b, m = this.mug, on = !!this.act && !this.path.length && b.group.visible; if (!on) { if (this.mugAt) { m.position.copy(this.mugAt); m.rotation.set(0, 0, 0); } return; } const s = Math.sin(b.yaw), c = Math.cos(b.yaw); b.boneWorld('handR', v); const h = Math.max(0, v.y - b.floor - 0.90), t = Math.min(0.85, h * 3.2); m.visible = true; m.position.set(v.x + c * 0.048 + s * 0.075, v.y - 0.050 + t * 0.01, v.z - s * 0.048 + c * 0.075); m.rotation.set(-t * c, 0, t * s); if (h < 0.01) this.mugAt = (this.mugAt || V()).copy(m.position).setY(b.floor + 0.767); }
   // somebody has to get past: a step aside, and back when they have gone
   shoved(x, z) { if (!this.soft) return; if (this.bump > 0) return; const d = Math.hypot(x, z) || 1; this.bump = 0.45; this.sx = x / d * 0.75; this.sz = z / d * 0.75; }
   aim(p) { const b = this.b, e = b.b.head.matrixWorld.elements, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14]; const y = wrap(Math.atan2(dx, dz) - b.yaw), back = Math.abs(y) > (this.behind ? 2.0 : 2.45); this.behind = back; b.look.yaw = back ? 0 : clamp(y, -1.25, 1.25); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz)); }
@@ -39,6 +41,7 @@ export class Person {
     if (this.bow) { A.neck = [-this.bow * 0.4, 0, 0]; A.head = [(A.head?.[0] || 0) - this.bow * 0.6, A.head?.[1] || 0, A.head?.[2] || 0]; }
     if (this.look) this.aim(this.look.isVector3 ? this.look : this.look.boneWorld('head', v)); else if (this.talk > 0 && hero) this.aim(hero.b.boneWorld('head', v)); if (this.frozen) this.aim(this.frozen);
     b.effort = this.still ? 0 : 0.1; face(b, this.u, dt, { talk: this.talk, ...(this.face || {}) }); b.update(dt);
+    if (this.mug) this.carryMug();
   }
 }
 // palm basis: X out of the left palm's back (into the right palm), Y from the fingers to the wrist

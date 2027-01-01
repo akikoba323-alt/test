@@ -101,7 +101,7 @@ export class Horde {
     this.n = count; this.o = o;
     this.A = new Float32Array(count * 4); this.B = new Float32Array(count * 4); this.C = new Float32Array(count * 4);
     this.yawT = new Float32Array(count); this.act = new Float32Array(count); this.want = new Float32Array(count); this.home = new Float32Array(count); this.live = new Uint8Array(count).fill(1);
-    this.group = new THREE.Group(); this.cursor = 0; this.tick = 0;
+    this.group = new THREE.Group(); this.cursor = 0;
     this.lods = lods.map((l) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = l.geo.index; for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMatA', 'aMatB', 'aEx', 'aAO']) g.setAttribute(k, l.geo.attributes[k]);
       const at = ['iA', 'iB', 'iC'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(l.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; });
@@ -125,9 +125,8 @@ export class Horde {
     const kd = 1 - Math.exp(-dt * 1.7);
     for (let i = 0; i < this.n; i++) { const o = i * 4; if (!this.live[i]) continue; const w = this.want[i]; if (w > 0.03 || this.act[i] > 0.01) { this.act[i] += (w - this.act[i]) * kd; C[o + 1] = this.act[i] * this.act[i] * (3 - 2 * this.act[i]); let d = this.yawT[i] - A[o + 3]; d = Math.atan2(Math.sin(d), Math.cos(d)); A[o + 3] += d * kd * 0.9; } }
   }
-  // rebuild the visible lists every few frames, dynamic instances every frame
-  cull(cam, force) {
-    if (!force && this.tick++ % 3) return;
+  // who can be seen, and where they are and what they do at this moment: every frame, or they would move in jerks
+  cull(cam) {
     const L = this.lods, e = cam.matrixWorldInverse.elements, tan = Math.tan(cam.fov * Math.PI / 360), th = tan * cam.aspect;
     for (const l of L) l.c = 0;
     const A = this.A;
