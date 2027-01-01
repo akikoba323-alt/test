@@ -50,8 +50,14 @@ export class Ground {
     const z = b.pos.z, A = z < 0, lo = A ? this.zMin : this.zLow, hi = A ? this.zTop : this.zMax, most = (d) => Math.max(0, d < 0.06 ? 0 : Math.sqrt(2 * 5 * (d - 0.06)) * smooth(0.06, 0.4, d));
     if (wz < 0 && lo !== undefined) wz = -Math.min(-wz, most(z - lo)); else if (wz > 0 && hi !== undefined) wz = Math.min(wz, most(hi - z)); return wz;
   }
+  // he sees what he is about to walk into: the last steps to it are slower, whether it is a wall or somebody
+  ease(b, dt, r, others) {
+    const p = b.pos, slow = (nx, nz, gap, own) => { const d = -(b.vel.x * nx + b.vel.z * nz) - own, lim = Math.sqrt(12 * Math.max(0, gap)) + 0.10; if (d > lim) { const k = Math.min(d - lim, 13 * dt); for (const v of b.wish ? [b.vel, b.wish] : [b.vel]) { v.x += nx * k; v.z += nz * k; } } };
+    for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24), v = o.b?.vel; if (d < R + 0.55 && d > 1e-4) slow(dx / d, dz / d, d - R, v ? -Math.max(0, -(v.x * dx + v.z * dz) / d) : 0); }
+    if (Math.hypot(b.vel.x, b.vel.z) < 0.4 || this.squeeze(p.z) > 0.01) return; const q = Q; q.x = p.x; q.z = p.z; const h = this.resolve(q, r + 0.30, N2, !!b.mine); if (h) { const e = Math.hypot(q.x - p.x, q.z - p.z); if (e > 1e-4) slow((q.x - p.x) / e, (q.z - p.z) / e, 0.30 - e, 0); }
+  }
   move(b, dt, r, others) {
-    const p = b.pos, n = N; p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;
+    const p = b.pos, n = N; if (b.al && others.length) this.ease(b, dt, r, others); p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;
     for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24); if (d < R && d > 1e-4) { const k = (R - d) * 0.6; p.x += dx / d * k; p.z += dz / d * k; stop(b, dx / d, dz / d, 0.85); o.shoved?.(-dx / d * (R - d), -dz / d * (R - d)); } }
     const h = this.resolve(p, r, n, !!b.mine), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; const v = Math.min(1.0, e * 5) / e; b.vel.x = ex * v; b.vel.z = ez * v; if (b.wish) { b.wish.x = b.vel.x; b.wish.z = b.vel.z; } return; }   // somebody who was put too close to a wall walks out of it
     if (h) stop(b, h.x, h.z, 1);
@@ -82,6 +88,6 @@ export class Ground {
   aside(p, r) { for (const [X, Z, hx, hz, , h] of this.posts(p.z)) { const dx = p.x - X, dz = p.z - Z, d = Math.hypot(dx, dz), m = Math.max(hx, hz) + r; if (d < m && d > 1e-4 && p.y < h) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } } }
   ray(o, d, L, r) { if (this.solidAt(o.x, o.y, o.z, 0.02)) return L * 0.3; for (let t = 0; t < L; t += 0.045) { const k = Math.min(r, 0.03 + t * 0.6); if (this.solidAt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, k)) return Math.max(0, t - 0.045); } return L; }
 }
-const N = { x: 0, z: 0 };
+const N = { x: 0, z: 0 }, N2 = { x: 0, z: 0 }, Q = { x: 0, z: 0 };
 // nobody goes on walking on the spot against a wall or against somebody: what goes into it is taken out of his speed, and out of where he leans
 function stop(b, nx, nz, k) { for (const v of b.wish ? [b.vel, b.wish] : [b.vel]) { const d = v.x * nx + v.z * nz; if (d < 0) { v.x -= nx * d * k; v.z -= nz * d * k; } } }
