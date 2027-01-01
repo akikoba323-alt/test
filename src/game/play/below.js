@@ -92,10 +92,15 @@ export function* below(st) {
   hero.lookAt = null; st.free(); cam.view(-K / 2, 0.02); C.light(0.55);
 }
 
+// how it stands when the bar is on and the number is written
+export function sealed(st) {
+  const g = st.g, { hero, mate, stage, ground, cam } = g, C = stage.cell; const a = V(C.stand.x + 0.1, 0, C.stand.z); hero.b.place(a.x, 0, a.z, -K / 2); mate.b.place(C.inside.x, 0, C.inside.z, C.inside.yaw); ground.lift = 0; stage.home(CAGE, 0); g.attack.gone = false; for (const p of Object.values(g.people)) p.b.group.visible = false; stageBelow(st); C.door.t = C.door.k = 0; C.bar.swing(1); C.plate.write(1); C.light(0.55); const box = stage.up.blank; g.scene.add(box); box.visible = true; box.position.set(C.plate.stand.x + 0.10, 0.155, C.plate.stand.z + 0.62); box.rotation.set(0, K / 2, 0); cam.view(-K / 2, 0.02); g.uCut.set(1.55, 1); ground.zLow = undefined; ground.zMax = 9.6; stage.gateT = 1; ground.shut = false;
+}
+
 // somebody above has an answer at last
 export function* call(st) {
   const g = st.g, { hero, mate, stage, ground, cam, ui } = g, S = () => g.sfx, C = stage.cell, ph = C.phone, ps = C.phoneStand;
-  if (!st.heard.has('sunk')) { const a = V(C.stand.x + 0.1, 0, C.stand.z); hero.b.place(a.x, 0, a.z, -K / 2); mate.b.place(C.inside.x, 0, C.inside.z, C.inside.yaw); ground.lift = 0; stage.home(CAGE, 0); g.attack.gone = false; for (const p of Object.values(g.people)) p.b.group.visible = false; stageBelow(st); C.door.t = C.door.k = 0; C.bar.swing(1); C.plate.write(1); C.light(0.55); const box = stage.up.blank; g.scene.add(box); box.visible = true; box.position.set(C.plate.stand.x + 0.10, 0.155, C.plate.stand.z + 0.62); box.rotation.set(0, K / 2, 0); cam.view(-K / 2, 0.02); g.uCut.set(1.55, 1); ground.zLow = undefined; ground.zMax = 9.6; stage.gateT = 1; ground.shut = false; } st.heard.add('sunk');
+  if (!st.heard.has('sunk')) sealed(st); st.heard.add('sunk');
   mate.noBoard = true; mate.hurt = 0.5; mate.goal = null; mate.way = [{ x: C.face.x, z: C.face.z, yaw: C.stand.yaw + K, v: 0.5 }]; st.fade = 0; st.noRun = true; hero.locked = false; st.hushK = 0.4; yield 2.6;
   st.calling = { p: ph.at.clone(), t: 0, k: 1 }; yield 2.2; mate.lookAt = ph.at; st.bg([M, '……出ろよ。上からだ。']); ui.goal('電話に出る'); yield* st.use(ps, '受話器を取る', 1.2); yield* st.goTo(ps.x, ps.z, ps.yaw); st.calling = null; { let u = 0, l = 0; const E = {}, Z = V(), F = V(), N = V(), P = V(), at0 = V(), HF = [0.25, 0.12, 0.95], HN = [0.95, 0, -0.25]; st.hang = () => { l = 1; };
     // reached for, lifted off, and laid against the head: the long side from the mouth to the ear
@@ -114,4 +119,4 @@ export function* call(st) {
   // the cage goes up, and nobody is in it
   st.shot = { pos: at(5.35, 0.62, 1.42), look: at(1.6, 0.05, 1.50), fov: 44, rate: 1.0, cut: true }; hero.go(at(3.35, 0.15).x, 3.35, K); hero.lookAt = at(1.5, 0, 1.5); stage.gateT = 0; S()?.gate(at(2.6, 0, 1.2)); yield 1.4; S()?.cage(true, at(1.5, 0, 1)); cam.shake(0.2); { let y = 0, v = 0; for (let t = 0; t < 7.5; t += st.dt) { v = Math.min(0.85, v + st.dt * 0.35); y += v * st.dt; stage.home(CAGE, y); if (t > 3.0) hero.lookAt = at(1.5, 0, 1.5 + Math.min(1.6, y * 0.6)); yield 0; } } st.fade = 1; st.blackRate = 1.6; yield 1.8; S()?.finish(); yield 0.6; ui.card('収容率98%', 5); yield 6; g.save?.(null); ui.end(); while (true) yield 1;
 }
-const pfOf = (m) => { const e = head(m.b); return V(e.x, e.y - 0.05, e.z); };
+export const pfOf = (m) => { const e = head(m.b); return V(e.x, e.y - 0.05, e.z); };

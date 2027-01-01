@@ -9,8 +9,9 @@ import { V, J, M, G, H, W, N, smooth, clamp, K, at, head, hug, wound, kneel, bet
 import { Ramp } from '../actor/alive.js';
 import { fan, med } from './deep.js';
 import { down, below, call } from './below.js';
+import { THIRD, SCENES3 } from './third.js';
 
-export const SECOND = ['up', 'undress', 'gate', 'mess', 'shelves', 'record', 'fan', 'med', 'down', 'below', 'call'];
+export const SECOND = ['up', 'undress', 'gate', 'mess', 'shelves', 'record', 'fan', 'med', 'down', 'below', 'call', ...THIRD];
 const STOP = LEVELS[1].y - 0.30;      // the cage never stops quite level
 const guard = (st, k) => st.g.stage.nLow + 7 + k;      // the four men on level 08
 
@@ -241,7 +242,7 @@ function* record(st) {
   yield* st.use({ x: hx.x, z: hx.z }, '戸をくぐる', 0.95); cam.idle = 3; st.lookK = 1.5; st.lookAt = V(hx.x + 0.02, 1.02, -1.7); yield* st.goTo(hx.x - 0.02, -2.42, 0); D.hatch.rate = 1.5; D.hatch.t = 1; yield 1.1; hero.crouch = true; yield 0.5; S()?.drag(at(-1.2, 1.2, 1.4), 0.4); st.blackRate = 1.1; st.later(0.6, () => { st.fade = 1; }); ground.zTop = -1.2; hero.go(hx.x, -1.55, 0); yield 1.1; mate.goal = { z: -3.1, off: 1.1, yaw: 0.3, stay: true }; yield 0.5; st.lookAt = null; st.lookK = 1; hero.crouch = false;
 }
 
-const SCENES = { up: stuck, undress, gate, mess, shelves, record, fan, med, down, below, call };
+const SCENES = { up: stuck, undress, gate, mess, shelves, record, fan, med, down, below, call, ...SCENES3 };
 // how unwell he is by then
-const ILL = { up: 0.08, undress: 0.12, gate: 0.14, mess: 0.18, shelves: 0.18, record: 0.20, fan: 0.24, med: 0.30, down: 0.38, below: 0.46, call: 0.60 };
+const ILL = { up: 0.08, undress: 0.12, gate: 0.14, mess: 0.18, shelves: 0.18, record: 0.20, fan: 0.24, med: 0.30, down: 0.38, below: 0.46, call: 0.60, erase: 0.62, wait: 0.64 };
 export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; st.g.mate.ill = ILL[n] ?? 0; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }
