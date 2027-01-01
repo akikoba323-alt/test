@@ -45,11 +45,16 @@ export class Ground {
     let nx, nz, d; if (ax > 0 && az > 0) { const l = Math.hypot(ax, az); if (l >= r) return; nx = Math.sign(lx) * ax / l; nz = Math.sign(lz) * az / l; d = r - l; } else if (ax > az) { nx = Math.sign(lx) || 1; nz = 0; d = r - ax; } else { nx = 0; nz = Math.sign(lz) || 1; d = r - az; }
     put(nx * c + nz * s, -nx * s + nz * c, d);
   }
+  // where the story ends the way for now he is not stopped by nothing at all in full stride: he slows down to it
+  upTo(b, wz) {
+    const z = b.pos.z, A = z < 0, lo = A ? this.zMin : this.zLow, hi = A ? this.zTop : this.zMax, most = (d) => Math.max(0, d < 0.06 ? 0 : Math.sqrt(2 * 5 * (d - 0.06)) * smooth(0.06, 0.4, d));
+    if (wz < 0 && lo !== undefined) wz = -Math.min(-wz, most(z - lo)); else if (wz > 0 && hi !== undefined) wz = Math.min(wz, most(hi - z)); return wz;
+  }
   move(b, dt, r, others) {
     const p = b.pos, n = N; p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;
-    for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24); if (d < R && d > 1e-4) { const k = (R - d) * 0.6; p.x += dx / d * k; p.z += dz / d * k; o.shoved?.(-dx / d * (R - d), -dz / d * (R - d)); } }
+    for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24); if (d < R && d > 1e-4) { const k = (R - d) * 0.6; p.x += dx / d * k; p.z += dz / d * k; stop(b, dx / d, dz / d, 0.85); o.shoved?.(-dx / d * (R - d), -dz / d * (R - d)); } }
     const h = this.resolve(p, r, n, !!b.mine), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; const v = Math.min(1.0, e * 5) / e; b.vel.x = ex * v; b.vel.z = ez * v; if (b.wish) { b.wish.x = b.vel.x; b.wish.z = b.vel.z; } return; }   // somebody who was put too close to a wall walks out of it
-    if (h) { const v = b.vel.x * h.x + b.vel.z * h.z; if (v < 0) { b.vel.x -= h.x * v; b.vel.z -= h.z * v; } }
+    if (h) stop(b, h.x, h.z, 1);
   }
   // what stands near here, in slices of half a metre: made once a step by the camera, which asks thousands of times
   sift(z) {
@@ -78,3 +83,5 @@ export class Ground {
   ray(o, d, L, r) { if (this.solidAt(o.x, o.y, o.z, 0.02)) return L * 0.3; for (let t = 0; t < L; t += 0.045) { const k = Math.min(r, 0.03 + t * 0.6); if (this.solidAt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, k)) return Math.max(0, t - 0.045); } return L; }
 }
 const N = { x: 0, z: 0 };
+// nobody goes on walking on the spot against a wall or against somebody: what goes into it is taken out of his speed, and out of where he leans
+function stop(b, nx, nz, k) { for (const v of b.wish ? [b.vel, b.wish] : [b.vel]) { const d = v.x * nx + v.z * nz; if (d < 0) { v.x -= nx * d * k; v.z -= nz * d * k; } } }
