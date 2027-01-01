@@ -17,14 +17,14 @@ export class Glide {
     return x;
   }
 }
-// the same for a direction in space
+// the same for a direction in space. time(degrees) -> seconds: the way over is planned as a whole, with a bell-shaped speed
 export class Turn {
-  constructor(rate, w) { this.rate = rate; this.w = w; this.x = new THREE.Quaternion(); this.last = new THREE.Quaternion(); this.o = new THREE.Quaternion(); this.k = 1; this.on = false; }
+  constructor(rate, w, time = null) { this.rate = rate; this.w = w; this.time = time; this.o0 = new THREE.Quaternion(); this.t = 1; this.T = 1; this.x = new THREE.Quaternion(); this.last = new THREE.Quaternion(); this.o = new THREE.Quaternion(); this.k = 1; this.on = false; }
   reset() { this.on = false; }
   step(t, dt) {
     if (!this.on) { this.x.copy(t); this.last.copy(t); this.o.identity(); this.on = true; return this.x; }
-    const a = this.last.angleTo(t); if (a > this.rate * dt) this.o.multiply(q0.copy(this.last).multiply(q1.copy(t).invert()));
-    this.o.slerp(ID, 1 - Math.exp(-this.w * dt)); this.last.copy(t); return this.x.copy(this.o).multiply(t);
+    const a = this.last.angleTo(t); if (a > this.rate * dt) { this.o.multiply(q0.copy(this.last).multiply(q1.copy(t).invert())); if (this.time) { this.o0.copy(this.o); this.T = this.time(this.o.angleTo(ID) * 57.3); this.t = 0; } }
+    if (this.time) { this.t += dt; const u = Math.min(1, this.t / this.T); this.o.copy(this.o0).slerp(ID, u * u * u * (10 - 15 * u + 6 * u * u)); } else this.o.slerp(ID, 1 - Math.exp(-this.w * dt)); this.last.copy(t); return this.x.copy(this.o).multiply(t);
   }
 }
 // a place that is pushed about (a wall, a shoulder): what shows speeds up and slows down like a body does
