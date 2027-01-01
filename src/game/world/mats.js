@@ -4,18 +4,20 @@
 import * as THREE from 'three';
 import { patchLamps } from '../render/lamps.js';
 import { surfU, SURF_GLSL } from '../render/surf.js';
+import { scanU, SCAN_GLSL } from '../render/scan.js';
 
 const HEAD = `#include <common>
 precision highp sampler3D;
 varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;
 uniform sampler3D tNoise;
 ${SURF_GLSL}
+${SCAN_GLSL}
 float gR, gM; vec3 gE, gN;
 vec4 nz(vec3 p) { return texture(tNoise, p); }`;
 
 export function setMaterial(noise) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, envMapIntensity: 1 });
-  const u = { tNoise: { value: noise }, uLampGain: { value: 1 }, ...surfU }; m.userData.u = u; m.customProgramCacheKey = () => 'set2';
+  const u = { tNoise: { value: noise }, uLampGain: { value: 1 }, ...surfU, ...scanU }; m.userData.u = u; m.customProgramCacheKey = () => 'set3';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aCol; attribute vec4 aSurf; varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;')
@@ -37,28 +39,27 @@ export function setMaterial(noise) {
     } else if (k == 0 || k == 11) {
       alb *= tone * (0.70 + 0.6 * a.r) * mix(0.55, 1.06, smoothstep(0.25, 0.6, cav)); float wet = damp * wear; alb *= mix(1.0, 0.45, wet); gR = mix(clamp(0.74 + (s.a.z - 0.5) * 0.7, 0.4, 1.0), 0.20, wet * 0.8);
       alb = mix(alb, vec3(0.15, 0.066, 0.026), streak * smoothstep(0.48, 0.72, b.g) * wear * 0.62); alb = mix(alb, vec3(0.33, 0.32, 0.28), smoothstep(0.68, 0.8, st.b * 0.5 + b.r * 0.5) * side * 0.35 * wear); alb = mix(alb, vec3(0.030, 0.027, 0.022), smoothstep(0.30, 0.0, fract(P.y * 0.0)) * 0.0 + bend * 0.25);
-    } else if (k == 1) { // paint over steel: chips gather on edges and in patches, rust bleeds down
-      float chip = clamp(s.wear * smoothstep(0.42, 0.60, b.g * 0.6 + b.r * 0.4 + wear * 0.16) + bend * smoothstep(0.35, 0.6, nz(P * 3.1).r + wear * 0.12) * 1.2, 0.0, 1.0); vec3 rust = mix(vec3(0.10, 0.034, 0.012), vec3(0.19, 0.17, 0.155), smoothstep(0.55, 0.75, nz(P * 2.0).g) * 0.8);
-      alb *= tone * (0.80 + 0.35 * b.r); alb = mix(alb, vec3(0.13, 0.055, 0.022), streak * smoothstep(0.45, 0.70, b.g) * wear * 0.75); alb = mix(alb, rust, chip); alb *= mix(1.0, 0.55, smoothstep(0.5, 0.75, a.g) * wear * 0.6) * mix(0.6, 1.03, smoothstep(0.2, 0.55, cav)); gR = clamp(gR + (s.a.z - 0.5) * 0.5 + chip * 0.3, 0.12, 1.0); gM *= 1.0 - chip * 0.6;
+    } else if (k == 1) { // painted steel: wear pattern and rust come from a photographed, flaking plate
+      Scan A = scan(5, P, N, 1.35, dx, dy), A2 = scan(5, P + 0.43, N, 0.42, dx, dy); float red = smoothstep(0.10, 0.45, (A.c.r - A.c.g) / max(lumi(A.c), 0.05) * 0.5), gate = smoothstep(0.60, 0.44, b.g * 0.55 + a.b * 0.45 - wear * 0.10 - bend * 0.25), rs = red * gate; rs = max(rs, bend * smoothstep(0.45, 0.62, b.r) * 0.8);
+      alb *= (0.80 + 0.35 * b.r) * (0.80 + 0.20 * lumi(A2.c)); alb = mix(alb, alb * 0.55, smoothstep(0.5, 0.75, a.g) * wear * 0.6); alb = mix(alb, vec3(0.13, 0.055, 0.022), streak * smoothstep(0.45, 0.70, b.g) * wear * 0.45); alb = mix(alb, A.c * vec3(0.105, 0.062, 0.045), rs); dn = A.dn * mix(0.18, 0.9, rs) + A2.dn * 0.12; gR = clamp(mix(gR + (A2.r - 0.5) * 0.35, 0.85, rs), 0.15, 1.0); gM *= 1.0 - rs;
     } else if (k == 2) {
       float rs = clamp(s.wear * (0.35 + wear) * smoothstep(0.38, 0.62, b.g), 0.0, 1.0); alb *= 0.55 + 0.75 * s.a.x; alb = mix(alb, mix(vec3(0.075, 0.026, 0.010), vec3(0.19, 0.070, 0.022), s.a.w), rs); alb = mix(alb, vec3(0.42, 0.42, 0.41), bend * (1.0 - rs) * 0.4); gR = clamp(gR + (s.a.z - 0.5) * 0.55 + rs * 0.42, 0.14, 1.0); gM *= 1.0 - rs * 0.92;
-    } else if (k == 3) { dn *= 1.0 - smoothstep(2.0, 9.0, dist); alb *= (0.65 + 0.7 * s.a.x) * (0.62 + 0.7 * b.r); alb = mix(alb, vec3(0.055, 0.046, 0.034), smoothstep(0.45, 0.7, b.g) * wear * 0.6); }
+    } else if (k == 3) { Scan A = scan(6, P, N, 0.24, dx, dy); float cn = 1.0 - smoothstep(1.5, 6.0, dist); dn = dn * 0.5 * cn + A.dn * 0.7 * cn; alb *= mix(1.0, lumi(A.c), cn * 0.8) * (0.62 + 0.7 * b.r); gR = clamp(A.r, 0.5, 1.0); alb = mix(alb, vec3(0.055, 0.046, 0.034), smoothstep(0.45, 0.7, b.g) * wear * 0.6); }
     else if (k == 6) { // floor: dirt in the traffic, oil, standing water where it sags
       alb *= tone * (0.65 + 0.7 * a.r); float oil = smoothstep(0.62, 0.74, b.g * 0.6 + a.b * 0.3), pud = smoothstep(0.55, 0.62, a.g * 0.65 + b.r * 0.35 - s.h * 0.16 + wear * 0.08) * up; alb *= mix(1.0, 0.42, oil); alb = mix(alb, alb * 0.42, pud); gR = mix(clamp(0.70 + (s.a.z - 0.5) * 0.7 - oil * 0.25, 0.25, 1.0), 0.045, pud); dn *= 1.0 - pud;
     } else if (k == 7) { alb *= mix(1.0, tone, 0.75) * (0.86 + 0.28 * a.r); alb = mix(alb, alb * vec3(0.55, 0.50, 0.42), streak * 0.55 * wear); alb *= mix(1.0, 0.60, smoothstep(0.35, 0.0, P.y) * side * wear); gR = clamp(gR + (s.a.z - 0.5) * 0.5, 0.2, 1.0); }
     else if (k == 8) { alb *= tone * (0.6 + 0.8 * a.r); gR = mix(0.75, 0.05, s.wear); alb *= mix(1.0, 0.4, s.wear); alb = mix(alb, vec3(0.040, 0.0055, 0.004), smoothstep(0.52, 0.66, b.g) * 0.65); dn *= 1.0 - s.wear; }
-    else if (k == 13) { // sawn timber: grain, checks, boot-worn middle, salt trodden in
-      vec4 gr = nz(P * vec3(0.55, 6.0, 9.0)), g2 = nz(P * vec3(1.7, 30.0, 41.0)); alb *= (0.50 + 0.95 * gr.r) * (0.72 + 0.55 * g2.r); float chk = smoothstep(0.66, 0.74, g2.g) * smoothstep(0.5, 0.65, gr.g); alb *= 1.0 - 0.7 * chk; dn += vec3(0.0, 0.0, (g2.r - 0.5) * 0.9 + (gr.r - 0.5) * 0.7); float tr = up * smoothstep(0.95, 0.25, abs(P.x)) * smoothstep(0.35, 0.62, b.r * 0.6 + gr.b * 0.4); alb = mix(alb, vec3(0.27, 0.255, 0.23), tr * 0.62); alb = mix(alb, vec3(0.035, 0.026, 0.02), smoothstep(0.60, 0.72, a.g) * 0.55); gR = 0.72 + (gr.g - 0.5) * 0.4; }
-    else if (k == 12) { // rock salt: warped beds of white, grey and rust, cutter-drum scars, seeping brine, crystal facets
-      float yy = P.y + (nz(vec3(P.x * 0.011, 0.3, P.z * 0.011)).r - 0.5) * 6.0 + (a.r - 0.5) * 1.1 + (b.r - 0.5) * 0.14, sd = mix(0.22, 1.0, side);
-      float q1 = yy * 0.62 + 0.42 * sin(yy * 1.31) + 0.25 * sin(yy * 2.83 + 1.0), w1 = fwidth(yy) * 0.9, i1 = floor(q1), f1 = fract(q1), h1 = hash1(i1 + 3.0), h2 = hash1(i1 + 71.0), e1 = min(f1, 1.0 - f1), q2 = yy * 6.5, w2 = fwidth(q2), h3 = hash1(floor(q2) + 11.0), fd2 = 1.0 - smoothstep(0.25, 0.8, w2), fd1 = 1.0 - smoothstep(0.4, 1.1, w1);
-      vec3 bed = alb * mix(0.48, 1.20, h1); bed = mix(bed, alb * vec3(0.24, 0.235, 0.24), step(h2, 0.24) * (0.7 + 0.3 * b.g)); bed = mix(bed, alb * vec3(0.90, 0.56, 0.35), step(0.78, h2) * (0.45 + 0.6 * a.g)); bed = mix(bed, alb * 0.85, smoothstep(0.35, 0.7, b.b) * 0.4); bed *= 1.0 + (h3 - 0.5) * 0.55 * fd2; alb = mix(alb * (0.80 + 0.25 * (1.0 - side)), bed, sd * fd1 * mix(1.0, 0.25, smoothstep(-0.35, -0.85, N.y)));
-      float seam = (1.0 - smoothstep(0.012, 0.035 + w1, e1)) * fd1 * side; seam *= smoothstep(0.35, 0.65, b.r + (h2 - 0.5) * 0.4); alb *= 1.0 - 0.34 * seam; dn.y += (f1 < 0.5 ? -1.0 : 1.0) * seam * 0.55 + (h1 - 0.5) * 0.55 * side * fd1 + (h3 - 0.5) * 0.5 * side * fd2;
-      float jn = abs(nz(vec3(P.x * 0.17, P.y * 0.022, P.z * 0.17) + 0.4).b - 0.5), jw = fwidth(jn); float crack = (1.0 - smoothstep(0.004, 0.011 + jw, jn)) * (1.0 - smoothstep(0.03, 0.10, jw)); crack *= smoothstep(0.52, 0.70, nz(P * 0.09 + 0.6).g); alb *= 1.0 - 0.45 * crack; dn.y -= crack * 0.2;
-      float arc = length(vec2(mod(P.z + P.x + hash1(floor(P.y * 0.42)) * 3.0, 3.1) - 1.55, mod(P.y, 2.38) - 3.0)) * 15.0; float af = (1.0 - smoothstep(0.5, 1.6, fwidth(arc))) * side; dn.y += cos(arc) * 0.20 * af; alb *= 1.0 - 0.16 * af * smoothstep(0.3, 1.0, sin(arc));
-      if (dist < 30.0) { Surf s2 = surf(1, P, N, 1.9, dx, dy), s3 = surf(0, P, N, 2.7, dx, dy); float nr = smoothstep(30.0, 6.0, dist); dn += (s2.dn * 0.55 + s3.dn * 0.6) * nr; alb *= mix(1.0, (0.55 + 0.9 * s2.a.x) * (0.5 + s3.a.x), nr * 0.8); cav = min(cav, 0.3 + s2.a.y); }
-      float rf = smoothstep(-0.4, -0.8, N.y); alb *= mix(1.0, tone, 0.75 - rf * 0.3) * (0.74 + 0.5 * mix(b.r, 0.5, rf * 0.6)) * mix(0.40, 1.08, smoothstep(0.2, 0.6, cav)); float brine = smoothstep(0.60, 0.74, st.g) * side; alb *= mix(1.0, 0.45, brine); gR = mix(clamp(0.58 + (s.a.z - 0.5) * 0.7, 0.28, 1.0), 0.14, brine);
-      vec3 fc = nz(P * 6.1).rgb - 0.5; dn += fc * 0.55 * smoothstep(7.0, 1.5, dist); float reach = (1.0 - smoothstep(-8.3, -6.6, P.y + (b.r - 0.5) * 1.6 + (st.g - 0.5) * 2.4)) * side * step(abs(P.x), 19.0); alb = mix(alb, mix(vec3(0.050, 0.034, 0.024), vec3(0.060, 0.012, 0.008), smoothstep(0.5, 0.66, b.b)), reach * 0.88); gR = mix(gR, 0.38, reach * 0.6); alb = mix(alb, vec3(0.13, 0.12, 0.105), up * wear * smoothstep(0.30, 0.62, b.g) * 0.75); }
+    else if (k == 13) { Scan A = scan(4, P, N, 0.95, dx, dy); alb *= pow(A.c, vec3(1.15)) * 1.15 * (0.75 + 0.5 * b.r); dn = A.dn * 0.9; gR = clamp(A.r, 0.35, 1.0); alb = mix(alb, vec3(0.27, 0.255, 0.23), up * smoothstep(0.45, 0.68, b.r * 0.6 + a.b * 0.4) * 0.45); }
+    else if (k == 12) { // rock salt: photographed fracture and cut faces, tinted by the beds that run through the level
+      float yy = P.y + (nz(vec3(P.x * 0.011, 0.3, P.z * 0.011)).r - 0.5) * 6.0 + (a.r - 0.5) * 1.1 + (b.r - 0.5) * 0.30, q1 = yy * 0.62 + 0.42 * sin(yy * 1.31) + 0.25 * sin(yy * 2.83 + 1.0), i1 = floor(q1), f1 = fract(q1), ft = smoothstep(0.0, 0.16, f1); float ha = mix(hash1(i1 + 70.0), hash1(i1 + 71.0), ft), hb = mix(hash1(i1 + 2.0), hash1(i1 + 3.0), ft);
+      vec3 tint = vec3(mix(0.62, 1.12, hb)); tint = mix(tint, tint * vec3(0.46, 0.45, 0.46), smoothstep(0.30, 0.18, ha) * 0.85); tint = mix(tint, tint * vec3(1.02, 0.74, 0.54), smoothstep(0.74, 0.86, ha) * 0.75); tint = mix(vec3(0.92), tint, mix(0.25, 0.9, side));
+      Scan A, B; float flo = smoothstep(0.55, 0.8, N.y);
+      if (flo < 0.99) { A = scan(0, P + vec3(0.0, a.g * 0.25, 0.0), N, 2.3, dx, dy); B = scan(1, P + vec3(0.9, 0.37, 0.4), N, 2.9, dx, dy); float m = smoothstep(0.40, 0.60, a.b * 0.6 + b.g * 0.4 + (lumi(B.c) - lumi(A.c)) * 0.10); A.c = mix(A.c, B.c, m); A.dn = mix(A.dn, B.dn, m); A.r = mix(A.r, B.r, m); }
+      if (flo > 0.01) { Scan F = scan(7, P, N, 2.1, dx, dy), G = scan(3, P + 0.5, N, 1.5, dx, dy); float path = smoothstep(0.35, 0.65, a.g * 0.5 + b.r * 0.5), g2 = (1.0 - path) * 0.9; F.c = mix(F.c, G.c, g2); F.dn = mix(F.dn, G.dn, g2); F.r = mix(F.r, G.r, g2); F.c *= 0.82; if (flo > 0.99) A = F; else { A.c = mix(A.c, F.c, flo); A.dn = mix(A.dn, F.dn, flo); A.r = mix(A.r, F.r, flo); } }
+      vec3 pc = mix(vec3(lumi(A.c)), A.c, 0.45); alb *= tint * pow(pc, vec3(1.12)); dn = A.dn * mix(0.95, 0.75, flo); gR = clamp(A.r * 0.92, 0.25, 1.0);
+      if (dist < 7.0) { Scan C = scan(2, P + 0.21, N, 0.62, dx, dy); float nr = smoothstep(7.0, 2.0, dist); alb *= mix(1.0, 0.45 + 0.55 * lumi(C.c), nr * 0.8); dn += C.dn * 0.55 * nr; }
+      float brine = smoothstep(0.60, 0.74, st.g) * side; alb *= mix(1.0, 0.5, brine); gR = mix(gR, 0.20, brine * 0.8); alb = mix(alb, alb * vec3(0.52, 0.48, 0.43), flo * smoothstep(0.42, 0.62, b.b) * 0.55);
+    }
     else if (k == 9) { float rs = smoothstep(0.50, 0.68, b.g * 0.7 + s.wear * 0.3) * wear; alb *= 0.55 + 0.8 * s.a.x; alb = mix(alb, vec3(0.40, 0.40, 0.39), s.a.w * 0.35 * (1.0 - rs)); alb = mix(alb, vec3(0.10, 0.038, 0.015), rs * (1.0 - s.a.w * 0.5)); gR = clamp(0.42 + rs * 0.45 - s.a.w * 0.12, 0.15, 1.0); gM = 0.75 * (1.0 - rs); }
     alb = mix(alb, vec3(0.105, 0.092, 0.072), up * smoothstep(0.42, 0.72, b.r + 0.1) * (k == 6 || k == 9 || k == 8 ? 0.12 : 0.55) * wear);
     gN = normalize(N + dn - N * dot(dn, N)); vec3 fn = fwidth(gN); gR = sqrt(clamp(gR * gR + min(0.20, dot(fn, fn) * 0.5), 0.0, 1.0)); // specular that would sparkle becomes roughness

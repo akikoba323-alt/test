@@ -13,8 +13,9 @@ import { frameLights, QUALITY } from '../render/frame.js';
 import { lampU } from '../render/lamps.js';
 import { buildSurfaces } from '../render/surf.js';
 import { loadLight } from '../render/gi.js';
+import { loadScans } from '../render/scan.js';
 export async function drift(canvas, q) {
-  const W = +(q.get('w') || 960), H = +(q.get('h') || 540), r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; buildSurfaces(r, 1024); await loadLight();
+  const W = +(q.get('w') || 960), H = +(q.get('h') || 540), r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; buildSurfaces(r, 1024); await loadLight(); await loadScans(1024);
   const Q = QUALITY.high, sc = new THREE.Scene(), lv = buildLevel(noiseVolume()); sc.add(lv.root); const [z1, z2, s0, s1] = await Promise.all(['zombie1', 'zombie2', 'soldier', 'soldier1'].map(loadGeometry)), rf = rifleForHorde(makeRig(), BONE_INDEX.handR);
   const D = new Horde(lv.dead.length, bakeClips(DEAD_CLIPS), TABLES.zombie, [{ geo: z1, max: 90, dist: 14, frag: true }, { geo: z2, max: 400, dist: 1e9, frag: false }], { pack: 0, vary: 1, react: [3, 4, 3, 5, 4] }); lv.dead.forEach(([x, y, z, yaw, c, sd], i) => D.set(i, x, y, z, yaw, c, (sd * 0.37) % 1, 0.94 + (sd % 1) * 0.12, sd)); const T = new Horde(lv.posts.length, bakeClips(TROOP_CLIPS), TABLES.soldier, [{ geo: withRifle(s0, rf), max: 3, dist: 6.5, frag: true }, { geo: withRifle(s1, rf), max: 30, dist: 1e9, frag: true }], { pack: 0, vary: 0, army: 1 }); lv.posts.forEach(([x, y, z, yaw, c], i) => T.set(i, x, y, z, yaw, c, i * 0.31 % 1, 1.02, i * 17.3)); sc.add(D.group, T.group);
   const K = new KeyLights(r, LAMPS, 1536); K.cast(lv.root, lv.mat, [D, T]); const post = new Post(r, Q); post.size(W, H); const cam = new THREE.PerspectiveCamera(50, W / H, 0.08, 200); lampU.uDeckI.value = 0;
