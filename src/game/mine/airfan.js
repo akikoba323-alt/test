@@ -172,7 +172,7 @@ export function buildFan(ctx) {
       const f = ss(0.030, 0.14, sm); rot.rotation.z = A.ang + A.rock; motR.rotation.z = (A.ang + A.rock) * SR / MR; const solid = f < 0.999; blades.visible = solid; marks.visible = sm < 0.16; smear.visible = f > 0.002; U.uTurn.value = (A.ang + A.rock) % (K * 2); U.uSmear.value = sm; U.uShow.value = f; U.uLean.value = 0.13 * (1 - f);
       api.thru = mix(1, 0.46 + 0.05 * Math.sin(A.ang * 10) * ss(0.6, 0.2, sm), ss(0.5, 1, f));
       belts.morphTargetInfluences[0] = Math.sin(t * 47) * ss(0.02, 0.4, A.speed) * (0.5 + 0.5 * Math.sin(t * 3.1)); belts.morphTargetInfluences[1] = Math.cos(t * 47) * ss(0.02, 0.4, A.speed) * 0.8; { const [x, y, a] = along(-(A.ang + A.rock) * SR); chalk.position.x = C + x; chalk.position.y = y; chalk.rotation.z = a + K; chalk.visible = sm < 0.10; }
-      const aim = clamp(A.speed * 0.66 + (A.on ? 0.012 * Math.sin(t * 5.3) * A.speed + 0.008 * Math.sin(t * 13.7) * A.speed : 0), 0, 1); A.hunt += (aim - A.hunt) * (1 - Math.exp(-dt * 5)); needle.rotation.x = -(-K * 0.75 + A.hunt * K * 1.5);
+      const aim = clamp(A.speed * 0.575 + (A.on ? 0.012 * Math.sin(t * 5.3) * A.speed + 0.008 * Math.sin(t * 13.7) * A.speed : 0), 0, 1); A.hunt += (aim - A.hunt) * (1 - Math.exp(-dt * 5)); needle.rotation.x = -(-K * 0.75 + A.hunt * K * 1.5);
       lamps[0].visible = A.speed > 0.55; lamps[1].visible = A.speed <= 0.55 && (A.on ? Math.sin(t * 7) > 0 : Math.sin(t * 9) > -0.2); lamps[2].visible = A.speed < 0.30 && Math.sin(t * 5) > -0.3; lamps[3].visible = true;
       for (const W of wheels) { W.k += (W.turn - W.k) * (1 - Math.exp(-dt * 9)); W.wheel.rotation.x = W.k * K * 2 * 3.5; W.gate.position.x = C + GX - 0.485 * W.k; W.angle = W.wheel.rotation.x; }
     },
