@@ -12,7 +12,7 @@ export function drive(b, wx, wz, face, dt, o = {}) {
   const dot = sp > 0.3 && ws > 0.1 ? (b.vel.x * wx + b.vel.z * wz) / (sp * ws) : 1;
   const acc = dot < -0.3 ? 9.5 : ws < sp - 0.05 ? o.decel ?? 6.8 : o.accel ?? (sp < 0.5 ? 4.6 : 5.6);
   if (dot < -0.3 && sp > 0.8) { wx *= 0.05; wz *= 0.05; }                       // plant first, then go the other way
-  let dx = wx - b.vel.x, dz = wz - b.vel.z; const d = Math.hypot(dx, dz), st = acc * dt; if (d > st) { dx *= st / d; dz *= st / d; }
+  (b.wish ||= { x: 0, z: 0 }).x = wx; b.wish.z = wz; let dx = wx - b.vel.x, dz = wz - b.vel.z; const d = Math.hypot(dx, dz), st = acc * dt; if (d > st) { dx *= st / d; dz *= st / d; }
   b.vel.x += dx; b.vel.z += dz;
   if (face !== null) {
     const e = wrap(face - b.yaw), max = (o.turn ?? 7.5) * (sp > 2.4 ? 0.62 : 1); b.wy ??= 0;

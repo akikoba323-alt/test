@@ -17,7 +17,7 @@ export function buildMesh(def, rig, lod = 0) {
   const { J, tip } = rig;
   const prims = def.sculpt(rig);
   const parts = def.parts(rig, lod);
-  const pos = [], nrm = [], idx = [], partOf = [], edge = [], given = [], solid = prims.filter((p) => !p.ghost), index = buildPrimIndex(prims, 0.08), D = (x, y, z) => evalIndexed(index, x, y, z);
+  const lock = [], pos = [], nrm = [], idx = [], partOf = [], edge = [], given = [], solid = prims.filter((p) => !p.ghost), index = buildPrimIndex(prims, 0.08), D = (x, y, z) => evalIndexed(index, x, y, z);
   for (const [pi, part] of parts.entries()) {
     const m = meshSDF(part.filter ? solid.filter(part.filter) : solid, { cell: part.cell, bounds: part.bounds, region: part.region, project: part.project ?? 2 });
     const base = pos.length / 3, q = m.positions, N = m.normals; let tri = m.indices;
@@ -32,7 +32,7 @@ export function buildMesh(def, rig, lod = 0) {
       partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0007, Math.max(0, t - 0.0030) * 0.25); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
     }
   }
-  if (def.hard && !lod) for (const h of def.hard(rig, solid)) { const b = pos.length / 3; for (const v of h.pos) pos.push(v); for (const v of h.nrm) nrm.push(v); for (const i of h.idx) idx.push(i + b); for (let i = 0; i < h.pos.length / 3; i++) { given[b + i] = h.exv ? { ...h, ex: h.exv[i] } : h; partOf.push(parts.length); edge.push(0); } }
+  if (def.hard && !lod) for (const h of def.hard(rig, solid)) { const b = pos.length / 3; for (const v of h.pos) pos.push(v); for (const v of h.nrm) nrm.push(v); for (const i of h.idx) idx.push(i + b); for (let i = 0; i < h.pos.length / 3; i++) { given[b + i] = h.exv ? { ...h, ex: h.exv[i] } : h; if (h.keep) lock.push(b + i); partOf.push(parts.length); edge.push(0); } }
   const nV = pos.length / 3;
 
   // materials: soft nearest primitive, 8 channels + 4 extra channels (def decides their meaning)
@@ -92,7 +92,7 @@ export function buildMesh(def, rig, lod = 0) {
   }
 
   // a definition may say outright what follows one bone (the jaw)
-  if (def.follow) for (let v = 0; v < nV; v++) { const [bone, w] = def.follow(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], rig), i = BONE_INDEX[bone], o = v * NB; if (w === undefined) continue; const r = 1 - W[o + i]; for (let b = 0; b < NB; b++) W[o + b] = b === i ? w : r > 1e-4 ? W[o + b] / r * (1 - w) : b === BONE_INDEX.head ? 1 - w : 0; }
+  if (def.follow) for (let v = 0; v < nV; v++) { if (given[v]?.keep) continue; const [bone, w] = def.follow(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], rig), i = BONE_INDEX[bone], o = v * NB; if (w === undefined) continue; const r = 1 - W[o + i]; for (let b = 0; b < NB; b++) W[o + b] = b === i ? w : r > 1e-4 ? W[o + b] / r * (1 - w) : b === BONE_INDEX.head ? 1 - w : 0; }
 
   // cloth folds and other surface displacement, then normals from the displaced triangles
   if (def.displace && !lod) {
@@ -143,7 +143,7 @@ export function buildMesh(def, rig, lod = 0) {
     let left = 255;
     for (let k = n - 1; k >= 0; k--) { si[v * 4 + k] = top[k]; const q = k === 0 ? left : Math.round(W[o + top[k]] / s * 255); sw[v * 4 + k] = q; left -= q; }
   }
-  return { nV, pos, nrm, idx, mat, ex, ao, cav, si, sw, D };
+  return { nV, pos, nrm, idx, mat, ex, ao, cav, si, sw, D, lock };
 }
 
 // what every point really sees of its surroundings: rays over the hemisphere, walked through the distance field

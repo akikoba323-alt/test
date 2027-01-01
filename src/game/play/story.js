@@ -7,6 +7,8 @@ import { noise2 } from '../../core/rng.js';
 import { ductY } from './attack.js';
 import { above, stageAbove, shift, ORDER } from './above.js';
 import { UP, CAGE } from '../mine/line.js';
+import { act } from './acting.js';
+import { FaceAct } from '../actor/faceact.js';
 
 export const WHO = { 'イレーナ': 'irena', 'ホルト': 'holt', '女性職員': 'woman1' };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cell = (n) => CELLS.find((c) => c.n === n), J = 'ジョナ', M = 'マーカス', G = '兵士', R = '無線';
@@ -33,7 +35,9 @@ export class Story {
     this.timers = []; this.pen = null; this.turn = 0; hero.b.faceO = null; hero.talk = 0; for (const n of Object.values(this.g.people)) n.b.group.visible = false; const up = ORDER.includes(from); if (up) { stageAbove(this, from); this.shot = null; } else { hero.wear(1); mate.wear(1); hero.canLight = true; mate.noBoard = false; this.g.clip.visible = true; this.g.attack.gone = false; stage.home(CAGE, 0); ground.lift = 0; ground.zMin = undefined; ground.zLow = undefined; this.g.uCut.set(0.001, 1); hero.b.group.visible = true; if (from !== 'lower') this.place(from); }
     this.run = up ? this.whole(from) : from === 'lower' ? this.script() : this.after(from); this.cond = null; this.started = false;
   }
-  say(who, text, hold) { const d = (hold ?? dur(text)), g = this.g; g.ui.say(who, text, d); if (who === M) g.mate.talk = d; else if (who === J) g.hero.talk = d; else if (WHO[who]) g.people[WHO[who]].talk = d; else if (who === '男性職員') { const h = g.hero.pos, a = g.people.man1, b = g.people.man2; (Math.abs(a.pos.z - h.z) < Math.abs(b.pos.z - h.z) ? a : b).talk = d; } return d; }
+  say(who, text, hold) { const d = (hold ?? dur(text)), g = this.g; g.ui.say(who, text, d); { const b = this.mouth(who), A = act(text); if (b) (b.fa ||= new FaceAct(b.seed)).speak(A.kana, d, A.mood, A.k); } if (who === M) g.mate.talk = d; else if (who === J) g.hero.talk = d; else if (WHO[who]) g.people[WHO[who]].talk = d; else if (who === '男性職員') { const h = g.hero.pos, a = g.people.man1, b = g.people.man2; (Math.abs(a.pos.z - h.z) < Math.abs(b.pos.z - h.z) ? a : b).talk = d; } return d; }
+  // whose face says it
+  mouth(who) { const g = this.g; if (who === M) return g.mate.b; if (who === J) return g.hero.b; if (WHO[who]) return g.people[WHO[who]].b; if (who === '男性職員') { const z = g.hero.pos.z, a = g.people.man1, b = g.people.man2; return (Math.abs(a.pos.z - z) < Math.abs(b.pos.z - z) ? a : b).b; } return null; }
   *whole(from) { yield* above(this, from); this.g.save?.('lower'); yield* this.script(true); }
   later(t, f) { this.timers.push([t, f]); }
   wrap2(at) { return wrap2(at); }

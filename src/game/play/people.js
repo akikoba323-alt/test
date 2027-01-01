@@ -6,13 +6,17 @@ import { drive } from './hero.js';
 import { damp, clamp, wrap, smooth } from '../actor/ik.js';
 import { noise2 } from '../../core/rng.js';
 import { UP, CAGE, cx } from '../mine/line.js';
+import { FaceAct } from '../actor/faceact.js';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), u = new THREE.Vector3(), Z = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n * 127.1) * 43758.5453);
-// eyes and mouth of a living person. u: uniforms of the face being worn
+// eyes, mouth and what shows on the face of a living person. u: uniforms of the face being worn
 export function face(b, u, dt, o = {}) {
-  const t = b.faceT = (b.faceT ?? b.seed * 3.7) + dt, k = Math.floor(t * 0.9 + noise2(t * 0.3, b.seed) * 0.8), fix = o.fix ?? 0.35, gx = (h1(k + b.seed) - 0.5) * 0.30 * fix, gy = (h1(k * 1.7 + b.seed) - 0.5) * 0.16 * fix, want = clamp((b.look.yaw - (b.lookS?.[0].x ?? 0)) * 0.9, -0.34, 0.34); b.eyeX = damp(b.eyeX ?? 0, gx + want, 26, dt); b.eyeY = damp(b.eyeY ?? 0, gy + (o.down ?? 0) - clamp((b.look.pitch - (b.lookS?.[1].x ?? 0)) * 0.7, -0.22, 0.22), 26, dt);
-  const e = o.period ?? 3.4, c = Math.floor(t / e), p = fr(t / e) * e - h1(c + b.seed) * (e - 0.5), bl = p > 0 && p < 0.24 ? Math.sin(Math.min(1, p / 0.24) * Math.PI) : 0; b.lidK = damp(b.lidK ?? 1, o.lid ?? 1, 8, dt); const q = Math.max(0, b.lidK - bl * 1.3);
-  for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, q); const a = o.talk > 0.15 ? Math.max(0, noise2(t * 6.3, b.seed + 3) * 0.9 + 0.22) * (0.5 + 0.5 * Math.abs(noise2(t * 1.9, b.seed + 9) + 0.4)) * 0.62 : 0; b.jaw = damp(b.jaw, a, 20, dt);
+  const F = b.fa ||= new FaceAct(b.seed), t = b.faceT = (b.faceT ?? b.seed * 3.7) + dt, far = F.skip;
+  // the eyes jump, rest, jump again; they get there before the head does and come back as it catches up
+  F.sac = (F.sac ?? 0) - dt; if (F.sac < 0) { F.sac = 0.35 + 1.5 * h1(Math.floor(t * 7) + b.seed) ** 2; const f = (o.fix ?? 0.35); F.sx = (h1(t * 3.1 + b.seed) - 0.5) * 0.26 * f; F.sy = (h1(t * 5.7 + b.seed) - 0.5) * 0.13 * f; }
+  const want = clamp((b.look.yaw - (b.lookS?.[0].x ?? 0)) * 0.95, -0.42, 0.42), wy = (o.down ?? 0) - clamp((b.look.pitch - (b.lookS?.[1].x ?? 0)) * 0.8, -0.30, 0.24), tx = F.sx + want, ty = F.sy + wy, jump = Math.hypot(tx - (b.eyeX ?? 0), ty - (b.eyeY ?? 0));
+  b.eyeX = damp(b.eyeX ?? 0, tx, 34, dt); b.eyeY = damp(b.eyeY ?? 0, ty, 34, dt); b.lidK = damp(b.lidK ?? 1, o.lid ?? 1, 8, dt);
+  F.update(dt, { gx: b.eyeX, gy: b.eyeY, effort: b.effort > 0.3 ? b.effort : 0, lid: b.lidK, shift: jump, still: o.still }); void far; for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, 1); F.write(u); b.jaw = F.jaw;
 }
 // move a body by a step that is not its own: the floor it stands on is moving
 export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }

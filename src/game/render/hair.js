@@ -12,8 +12,8 @@ export const CUTS = {
   holt: { len: 0.0120, side: 0.38, cell: 0.00095, lean: 1.15, flow: [0.35, 0.0, -1.0], curl: 0.25, lock: 0.7 },
   man1: { len: 0.0060, side: 0.45, cell: 0.00100, lean: 0.25, flow: [0, 0, 0.3], curl: 1.4, lock: 0.9 },
   man2: { len: 0.0150, side: 0.55, cell: 0.00100, lean: 0.95, flow: [0.5, -0.1, 0.8], curl: 0.7, lock: 0.85 },
-  irena: { len: 0.0034, side: 1, cell: 0.00070, lean: 2.2, flow: [0, 0, -1], curl: 0.1, lock: 0.4, long: 1 },
-  woman1: { len: 0.0038, side: 1, cell: 0.00075, lean: 2.0, flow: [0, 0, -1], curl: 0.35, lock: 0.5, long: 1 },
+  irena: { len: 0.0024, side: 1, cell: 0.00060, lean: 3.4, flow: [0, 0, -1], curl: 0.1, lock: 0.4, long: 1 },
+  woman1: { len: 0.0030, side: 1, cell: 0.00065, lean: 2.8, flow: [0, 0, -1], curl: 0.35, lock: 0.5, long: 1 },
 };
 CUTS.jonah0 = CUTS.jonah; CUTS.marcus0 = CUTS.marcus; CUTS.jonah = { ...CUTS.jonah, len: 0.0045, side: 0.75, below: 1.742 }; CUTS.marcus = { ...CUTS.marcus, below: 1.742 };   // what shows under a helmet
 
@@ -49,7 +49,7 @@ ${TAPER}`)
   float nz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr + hT * 7.3); if (cv <= nz * 0.98 + 0.01) discard; hAO = mix(0.28, 1.0, smoothstep(0.0, 0.8, hT)); }`)
       .replace('#include <color_fragment>', `{ float gy = step(1.0 - uOld * 0.34, hRnd); vec3 hc = uHair * (0.55 + 0.9 * fract(hRnd * 7.7)) * mix(0.7, 1.25, hT); hc = mix(hc, hc * 1.9 + 0.035, gy * uOld); diffuseColor.rgb = hc; }`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-{ vec3 gv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); normal = normalize(vNormal); vec3 tx = normalize(cross(normal, gv) + 1e-4), ty = cross(tx, normal); normal = normalize(normal + tx * hTilt.x * 0.95 + ty * hTilt.y * 0.55); }`)
+{ vec3 gv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); normal = normalize(vNormal); vec3 tx = normalize(cross(normal, gv) + 1e-4), ty = cross(tx, normal); float tl = uCurl.z > 0.5 ? 0.42 : 1.0; normal = normalize(normal + (tx * hTilt.x * 0.95 + ty * hTilt.y * 0.55) * tl); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.36, 0.56, hRnd);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= hAO; reflectedLight.directDiffuse *= mix(0.45, 1.0, hAO); reflectedLight.directSpecular *= hAO * 0.7; reflectedLight.indirectSpecular *= hAO * 0.6;')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.5;');
