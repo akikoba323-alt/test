@@ -130,7 +130,7 @@ class Game {
   cageStep() { const c = this.stage.cage.root.position, m = this.cm ||= { x: c.x, y: c.y, z: c.z, dx: 0, dy: 0, dz: 0 }, far = Math.abs(c.y - m.y) + Math.abs(c.z - m.z) > 0.8; m.dx = far ? 0 : c.x - m.x; m.dy = far ? 0 : c.y - m.y; m.dz = far ? 0 : c.z - m.z; m.x = c.x; m.y = c.y; m.z = c.z; return m; }
   draw() {
     lampU.uFr.value = (lampU.uFr.value + 0.61803399) % 1;
-    const { story, hero } = this; this.r.info.reset(); this.comb(); this.stage.shadows(this.camera);
+    const { story, hero } = this; this.r.info.reset(); this.comb(); this.stage.shadows(this.camera, this.cut || this.cam?.cutNow);   /* after a cut every lamp looks anew: otherwise its old shadow lies on the wall for the first few pictures */
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
     this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), people: this.doubles(), things: this.things(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }

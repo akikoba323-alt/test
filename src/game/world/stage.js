@@ -91,5 +91,5 @@ export class Stage {
     for (const i in this.going || {}) this.march(i, this.going[i], dt); this.troops.mind.step(dt, this.troops.A); this.troops.mind.grow(2); this.reachers.update(dt);
     this.dead.hear(this.quiet ? [] : this.sounds, dt); this.sounds.length = 0; this.dead.cull(cam); this.troops.cull(cam);
   }
-  shadows(cam) { this.keys.update(cam); }
+  shadows(cam, every) { this.keys.update(cam, every); }
 }
