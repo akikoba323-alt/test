@@ -123,7 +123,7 @@ const _a = V(), _b = V();
 async function boot() {
   const qs = new URLSearchParams(location.search), canvas = $('view');
   if (__DEV__) { for (const n of ['preview', 'gait', 'drift']) if (qs.has(n)) { document.querySelector('#menu').hidden = true; const m = await (n === 'preview' ? import('./dev/preview.js') : n === 'gait' ? import('./dev/gait.js') : import('./dev/drift.js')); return m[n](canvas, qs); } }
-  const bank = new Bank(), g = new Game(canvas), go = $('go'), O = { oq: 'auto', ov: '0.7', os: '1', ok: matchMedia('(prefers-reduced-motion: reduce)').matches ? '0.3' : '1', oi: '', oh: '' };
+  const bank = new Bank(), g = new Game(canvas), go = $('go'), O = { oq: 'auto', ov: matchMedia('(pointer: coarse)').matches ? '0.85' : '0.7', os: '1', ok: matchMedia('(prefers-reduced-motion: reduce)').matches ? '0.3' : '1', oi: '', oh: '' };
   const read = () => { g.opt.sens = +$('os').value; g.opt.shake = +$('ok').value; g.opt.invert = $('oi').checked; g.opt.hold = $('oh').checked; g.opt.volume = +$('ov').value; g.sfx?.volume(g.opt.volume); for (const k in O) store.set(k, $(k).type === 'checkbox' ? ($(k).checked ? '1' : '') : $(k).value); };
   for (const k in O) { const v = store.get(k) ?? O[k]; if ($(k).type === 'checkbox') $(k).checked = !!v; else $(k).value = v; $(k).addEventListener('input', read); } read(); g.input.bindTouch($('hud')); if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); g.input.device = 'touch'; }
   const tick = async (m, f) => { go.textContent = `${m}　${Math.round(f * 100)}%`; await new Promise((r) => setTimeout(r, 0)); };

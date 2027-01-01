@@ -34,8 +34,9 @@ export class Around {
     const { g, S, T } = this, { hero, mate, attack: K, story: st, stage, people: Q, camera: cam } = g, m = cam.matrixWorld.elements, c = cam.position, L = { x: c.x, y: c.y, z: c.z, rx: m[0], ry: m[1], rz: m[2], ux: m[4], uy: m[5], uz: m[6], bx: m[8], by: m[9], bz: m[10] }, z = hero.pos.z, below = z > 0, sp = Math.hypot(hero.b.vel.x, hero.b.vel.z), mask = hero.fit === 1, C = st.clinch; S.L = L; this.sub = Math.max(0, this.sub - dt);
     if (this.run !== st.run && (this.was.cp !== st.cp || st.tries !== this.was.tries)) this.again(); this.run = st.run;
     const next = st.next, listening = !!next && !next.open && hero.locked && !!hero.pose && !st.shot?.cut; if (listening && !this.was.lis) { S.put('lid', -38, null, { rate: 1.1, to: 'inner', wet: -14 }); S.put('suit', -42, null, { wet: -14 }); this.held = 0; } this.was.lis = listening; this.ear += ((listening ? 1 : 0) - this.ear) * (1 - Math.exp(-dt / (listening ? 0.45 : 0.10))); if (this.ear < 0.004) this.ear = 0;
-    const hush = below ? st.hushK : 1, still = below && (stage.quiet || st.hushK < 0.5), zone = z > 0 || z < UP + 30 ? sm(-48.5, -50.5, z) || (below ? 1 : 0) : sm(-48.5, -50.5, z);
-    S.tripod = K.burst > 0; S.update(dt, { L, zone, ear: this.ear });
+    const hush = below ? st.hushK : 1, still = this.still = below && (stage.quiet > 0 || st.hushK < 0.5), zone = z > 0 || z < UP + 30 ? sm(-48.5, -50.5, z) || (below ? 1 : 0) : sm(-48.5, -50.5, z);
+    // how much is at stake: the company on a working day, the count, and the minutes when it all comes down
+    const tense = g.ductUp.want > 0.1 && !below ? 1 : z < 0 ? (st.rev ? 0.35 : 0) : st.cp === 'lower' ? (next?.n === 18 || stage.quiet ? 1 : 0.6) : st.cp === 'walk' ? 0.5 : 1; S.tripod = K.burst > 0; S.update(dt, { L, zone, ear: this.ear, tense });
     this.gap = Math.max(0, this.gap - dt, S.lulled || 0); S.lulled = 0; this.events(dt, { z, st, K, stage, C, L }); const quiet = still || this.gap > 0 || listening;
 
     this.walk(dt, { hero, mate, K, Q, stage, mask, sp, z }); this.breathe(dt, { hero, mate, mask, still, listening, C, L });
@@ -76,7 +77,7 @@ export class Around {
     const { S } = this, foot = (b, own, how, suit) => { for (const s of b.steps) { const q = b.pos.z; S.step(own ? null : s.pos, s.speed, (q > 0 && q < 2.6) || q < UP + 2.6, own, q < 0 && q > -31.5, how); if (s.speed > 0.5 && how !== 'dead') S.swish(own ? null : P(s.pos.x, 0.8, s.pos.z), s.speed, own, suit); } };
     foot(hero.b, true, null, mask); foot(mate.b, false, null, mate.fit === 1); for (const q of K.z) if (q.alive) foot(q.b, false, 'dead'); if (z < 0.5) for (const k in Q) if (Q[k].b.group.visible) foot(Q[k].b, false, 'shoe');
     // soldiers have no skeleton of their own here; they have a place, and it moves
-    const A = stage.troops.A; for (const i in stage.going || {}) { const g = stage.going[i], k = i * 4, x = A[k], zz = A[k + 2], o = this.feet.get(i) || { x, z: zz, d: 0 }; this.feet.set(i, o); const d = Math.hypot(x - o.x, zz - o.z); o.x = x; o.z = zz; if (d > 1) continue; o.d += d; const run = g.v > 2, L = run ? 1.15 : 0.70; if (o.d > L) { o.d -= L; S.step(P(x, A[k + 1] + 0.05, zz), g.v, false, false, zz < 0 && zz > -31.5, 'boot'); } }
+    const A = stage.troops.A; for (const i in stage.going || {}) { const g = stage.going[i], k = i * 4, x = A[k], zz = A[k + 2], o = this.feet.get(i) || { x, z: zz, d: 0 }; this.feet.set(i, o); const d = Math.hypot(x - o.x, zz - o.z); o.x = x; o.z = zz; if (d > 1) continue; o.d += d; const run = g.v > 2, L = run ? 1.15 : 0.70; if (o.d > L) { o.d -= L; S.step(P(x, A[k + 1] + 0.05, zz), this.still ? Math.min(g.v, 0.9) : g.v, false, false, zz < 0 && zz > -31.5, 'boot'); } }
     // shoulder to the armour
     if (hero.sq > 0.4 && sp > 0.15 && due(this.T, 'scrape', dt, () => U(0.28, 0.55))) { S.put('suit', -36, null, { to: 'foley', wet: -10, rate: 0.8 }); S.put(Math.random() < 0.5 ? 'gear' : 'scuff', -38, null, { to: 'foley', wet: -8 }); }
     if (mate.sq > 0.4 && Math.hypot(mate.b.vel.x, mate.b.vel.z) > 0.15 && due(this.T, 'scrape2', dt, () => U(0.35, 0.7))) S.put('suit', -36, P(mate.pos.x, 1.2, mate.pos.z), { wet: -5, rate: 0.85 });
@@ -98,7 +99,7 @@ export class Around {
     S.hum('pink', { to: 'bed', bp: 1250, q: 0.55, wet: -9 })?.set(a > 0.02 ? l : -99, P(cx(zz) + 0.75, y, zz), { f: 900 + 500 * a + 300 * (1 - a) * (full ? 1 : 0), tau: 0.1 });
     // where it is torn the whole mine blows out of it
     S.hum('pink', { to: 'bed', bp: 430, q: 0.5, rate: 0.8, wet: -2 })?.set(torn && hush > 0.5 ? -31 + 2.5 * Math.sin(g.time * 7.3) * Math.sin(g.time * 3.1) : -99, P(cx(45.5) + 0.75, 2.6, 45.5), { tau: 0.08 });
-    S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set(-56 + 6 * Math.log10(0.05 + a), null, { tau: 0.5 });
+    S.hum('brown', { to: 'bed', lp: 210, wet: -60 })?.set(-49 + 7 * Math.log10(0.05 + a), null, { tau: 0.5 });
   }
 
   // ---- the rooms. What a shut door lets through, what an open one does not hold back
@@ -117,7 +118,7 @@ export class Around {
     // far along, where nobody goes any more, they are still at the doors
     if (below && !gone && !listening && !C && due(T, 'far', dt, () => U(14, 38))) { const zf = L.z > 50 ? 20 : U(54, 70), n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) S.put('bangH', -13, P(cx(zf) + 2.4, 1.3, zf), { delay: i * U(0.35, 0.8), wet: -1, lp: 1500 }); }
     // the ones that are out
-    for (const [q2, a] of this.dead) { if (q2.st !== 'rush' && q2.st !== 'chase') continue; a.next = (a.next ?? 0.4) - dt; if (a.next <= 0) { const h = q2.b.boneWorld('head', this.v2 ||= q2.b.pos.clone()), d = q2.dist ?? 4; S.put(Math.random() < 0.24 ? 'snarl' : 'rasp', -19 + (d < 2 ? 3 : 0), P(h.x, h.y, h.z), { wet: -3, rate: U(0.9, 1.12), ear3d: true }); a.next = U(0.62, 1.05) * (d < 2 ? 0.8 : 1); } }
+    for (const [q2, a] of this.dead) { if (q2.st !== 'rush' && q2.st !== 'chase') continue; a.next = (a.next ?? 0.4) - dt; if (a.next <= 0) { const h = q2.b.boneWorld('head', this.v2 ||= q2.b.pos.clone()), d = q2.dist ?? 4; S.put(Math.random() < 0.24 ? 'snarl' : 'rasp', -21 + (d < 2 ? 3 : 0), P(h.x, h.y, h.z), { wet: -3, rate: U(0.9, 1.12), ear3d: true }); a.next = U(0.62, 1.05) * (d < 2 ? 0.8 : 1); } }
     void g;
   }
 
