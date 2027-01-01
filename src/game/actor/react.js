@@ -48,4 +48,4 @@ export class Shoved {
   step(b, dt) { if (!this.on) return false; this.t += dt; if (this.t > this.late) this.v = Math.max(0, this.v - this.brake * dt); b.vel.set(this.x * this.v, 0, this.z * this.v); const w = b.wish ||= { x: 0, z: 0 }; w.x = b.vel.x * 0.4; w.z = b.vel.z * 0.4; if (this.v < 0.05) this.on = false; return this.on; }
 }
 // everybody near enough takes fright at once, each in his own time
-export function startle(bodies, at, loud, reach = 14) { for (const b of bodies) { const d = at ? Math.hypot(at.x - b.pos.x, at.z - b.pos.z) : 3, k = loud * sat(1.25 - d / reach); if (k > 0.08) (b.nerves || new Nerves(b)).fright(k, at); } }
+export function startle(bodies, at, loud, reach = 14) { for (const b of bodies) { const d = at ? Math.hypot(at.x - b.pos.x, at.z - b.pos.z) : 3, k = loud * sat(1.25 - d / reach); if (k > 0.08) { (b.nerves || new Nerves(b)).fright(k, at); b.al?.start(); b.gl = null; } } }
