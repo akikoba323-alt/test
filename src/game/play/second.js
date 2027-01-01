@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { cx, yawAt, UP, LEVELS } from '../mine/line.js';
 import { stageAbove, shift } from './above.js';
+import { hold } from './people.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士';
-export const SECOND = ['up', 'undress'];
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士', H = 'ホルト';
+export const SECOND = ['up', 'undress', 'gate'];
 const K = Math.PI, at = (z, off, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 const STOP = LEVELS[1].y - 0.30;      // the cage never stops quite level
 const guard = (st, k) => st.g.stage.nLow + 7 + k;      // the four men on level 08
@@ -23,6 +24,8 @@ const inCage = (st, p) => { const c = st.g.stage.cage.root; c.updateMatrixWorld(
 export function stageSecond(st, from = 'up') {
   stageAbove(st, 'ride'); const g = st.g; g.stage.suits[3].visible = false; g.uCut.set(1.35, 1); g.hero.canLight = true; st.drone = 0.3;
   for (const p of Object.values(g.people)) p.b.group.visible = false; if (from === 'up') shift(st, LEVELS[1].y - 7.5); else g.uCut.set(2, 1); g.uCut0.copy(g.uCut);
+  const n = SECOND.indexOf(from), D = g.stage.up.doors, hs = g.stage.up.handset; st.rev = true; hs.position.copy(hs.userData.home); hs.rotation.set(0, yawAt(-36.25), 0);
+  if (n > 1) { const a = at(-42.9, 0.1), b = at(-43.6, -0.75); g.hero.wear(0); g.mate.wear(0); g.hero.light = g.hero.canLight = false; g.stage.suits[3].visible = true; g.hero.b.place(a.x, 0, a.z, 0); g.mate.b.place(b.x, 0, b.z, 0); g.mate.goal = null; g.cam.view(0, 0.05); D.suits.t = D.suits.k = 1; D.land.t = D.land.k = 0; st.calling = { p: at(-5, 0.49, 0.95), t: 1.5, k: 1 }; }
 }
 
 // coming up, the cage stops where it should not, and somebody on the telephone is being told to wait
@@ -70,17 +73,39 @@ function* undress(st) {
     for (let t = 0; t < 0.9; t += st.dt) { off = t / 0.9; yield 0; } off = 2; mate.b.effort = 0.9; yield 1.3; mate.pose = null; }
   // Jonah comes over, close enough to keep it between the two of them
   const hx = cx(-46.15) - 0.06, hz = -46.15, toH = Math.atan2(hx - mate.pos.x, hz - mate.pos.z), dx = Math.sin(toH), dz = Math.cos(toH); mate.goal = { z: -46.5, off: -1.02, yaw: toH - 0.12, stay: true };
-  { const e = head(mate.b); hero.auto = null; st.shot = { pos: V(hx + dx * 0.62 - dz * 0.40, 1.63, hz + dz * 0.62 + dx * 0.40), look: V(e.x + 0.06, e.y - 0.05, e.z), fov: 36, rate: 1.1 }; yield* st.goTo(hx, hz, toH + K); hero.lookAt = e; mate.lookAt = V(mate.pos.x + dx * 0.9, 0.9, mate.pos.z + dz * 0.9); }
+  { const e = head(mate.b); hero.auto = null; st.shot = { pos: V(hx + dx * 0.78 - dz * 0.30, 1.64, hz + dz * 0.78 + dx * 0.30), look: V(e.x + dx * 0.25, e.y - 0.07, e.z + dz * 0.25), fov: 38, rate: 1.1 }; yield* st.goTo(hx, hz, toH + K); hero.lookAt = e; mate.lookAt = V(mate.pos.x + dx * 0.9, 0.9, mate.pos.z + dz * 0.9); }
   yield* st.talk([0.6, [J, '脱がないのか。'], 1.0, [M, '寒いんだ。'], 0.6, [J, '上は、暖かいだろ。'], 1.3]); mate.lookAt = head(hero.b); yield* st.talk([0.5, [M, '……じゃあ、俺が寒いんだ。'], 1.2]);
   // the sleeve, for as long as he lets it be seen; then his face, near
   { mate.hurt = 0.5; const w = mate.b.boneWorld('ftwR', V()), look = w.clone(), eye = V(hx - dz * 0.18, 1.56, hz + dx * 0.18); hero.lookAt = w; yield 0.5; mate.b.boneWorld('ftwR', look); st.shot = { pos: eye, look, fov: 31, rate: 1.0 }; for (let t = 0; t < 2.4; t += st.dt) { mate.b.boneWorld('ftwR', w); look.lerp(w, 1 - Math.exp(-st.dt * 5)); yield 0; } yield* st.talk([[J, '手、見せろ。'], 0.8]);
     mate.hurt = 0.15; for (let t = 0; t < 1.3; t += st.dt) { const e = head(mate.b); look.lerp(e, 1 - Math.exp(-st.dt * 3.4 * Math.min(1, t * 2.5))); yield 0; } hero.lookAt = head(mate.b); yield* st.talk([[M, 'さっき巻いただろ。二重に。'], 1.4]); }
   // both of them, from the side, and the number between them
-  { const mx = (hx + mate.pos.x) / 2, mz = (hz + mate.pos.z) / 2; st.shot = { pos: V(mx - dz * 1.42, 1.50, mz + dx * 1.42), look: V(mx, 1.50, mz), fov: 35, rate: 0.9 }; yield* st.talk([0.7, [M, 'ジョナ。今日の数、いくつで書いた。'], 1.2, [J, '……二百九十一。'], 1.0, [M, 'それでいい。'], 0.5]); }
+  { const mx = (hero.pos.x + mate.pos.x) / 2, mz = (hero.pos.z + mate.pos.z) / 2; st.shot = { pos: V(mx - dz * 1.62, 1.50, mz + dx * 1.62), look: V(mx, 1.48, mz), fov: 38, rate: 0.9 }; yield* st.talk([0.7, [M, 'ジョナ。今日の数、いくつで書いた。'], 1.2, [J, '……二百九十一。'], 1.0, [M, 'それでいい。'], 0.5]); }
   // and above them
   { const d = V(cx(-45.2) + 0.75, 2.35, -45.2), m = V(d.x - 1.5, 1.35, d.z - 1.7); S()?.drag(d, 1.1); g.fx.grit(d.clone().setY(2.0), 20, 0.5); st.quake = Math.max(st.quake, 0.06); hero.lookAt = d; mate.lookAt = d; st.shot = { pos: m, look: d, fov: 50, rate: 1.7 }; yield 1.6; S()?.drag(V(d.x, d.y, d.z + 1.2), 0.9); g.fx.grit(V(d.x, 2.0, d.z + 0.9), 14, 0.4); yield* st.talk([0.8, [M, '……地鳴りだ。'], 1.3, [J, '……ああ。']]); }
   mate.lookAt = hero.lookAt = null; st.free(); cam.view(0, 0.05); st.calling = { p: at(-5, 0.49, 0.95), t: 0.4, k: 1 }; ui.goal('検問へ戻る'); D.suits.rate = 1.5; D.suits.t = 1; S()?.door(); ground.zMin = undefined; mate.hurt = 0.5; mate.goal = { z: -43.2, off: -0.35 }; while (hero.pos.z < -42.4) yield 0;
 }
 
-const SCENES = { up: stuck, undress };
+// the checkpoint again, from behind. Far away a telephone rings that nobody picks up, and then somebody does
+function* gate(st) {
+  const g = st.g, { hero, mate, stage, ground, cam, ui, people: Q } = g, S = () => g.sfx, D = stage.up.doors, hd = Q.holt, hs = stage.up.handset, door = at(-31.6, 0, 1.5), tap = (n, k = 1) => { for (let i = 0; i < n; i++) st.later(i * 0.44 + Math.random() * 0.03, () => S()?.nz(2300, 1500, 3.5, 0.045, 0.14 * k, { a: 0.001, wet: 0.02 })); };
+  st.fade = 0; st.noRun = true; hero.locked = false; hero.auto = null; ground.zMin = undefined; ground.zMax = -32.2; st.drone = 0.05; D.steel.t = D.steel.k = 0; hd.b.group.visible = true; hd.place(cx(-35.9) + 0.42, -35.85, 0.1); hd.act = null; hd.look = door; hd.face = null; mate.hurt = 0.35; mate.goal = { z: -38.35, off: -0.62, yaw: 0.25, stay: true }; mate.lookAt = null; ui.goal('検問へ戻る');
+  while (hero.pos.z < -38.9) yield 0; hd.walk({ x: cx(-35.9) + 0.30, z: -35.95, yaw: K - 0.1, v: 0.6 }); yield 0.5; hd.look = hero.b;
+  const p = at(-37.15, 0.16); yield* st.goTo(p.x, p.z, 0.05); hero.lookAt = hd.b; st.shot = { pos: at(-38.05, 0.62, 1.60), look: at(-36.0, 0.10, 1.50), fov: 38, rate: 1.1 };
+  yield* st.talk([[H, '遅かったな。'], 0.5, [M, '籠が止まった。'], 0.6, [H, 'こっちも止まってる。']]); hd.look = door; hero.lookAt = door; yield* st.talk([1.4, [H, '記録室の内線だ。十五分、誰も取らない。'], 0.7, [J, 'イレーナは。'], 0.9]); hd.look = hero.b; hero.lookAt = hd.b; yield* st.talk([[H, '席を外してるんだろう。……そう思うことにしてる。'], 0.9]);
+  // he has seen the suit that should have stayed behind
+  for (let t = 0; t < 3 && !mate.arrived; t += st.dt) yield 0; hd.look = mate.b; mate.lookAt = V(mate.pos.x + 0.5, 1.0, mate.pos.z + 1.2); { const e = head(mate.b); st.shot = { pos: V(e.x + 0.62, 1.54, e.z + 1.05), look: V(e.x + 0.10, e.y - 0.14, e.z), fov: 37, rate: 1.2 }; } hero.lookAt = mate.b.boneWorld('head', V());
+  yield* st.talk([0.6, [H, 'お前。それを着たまま通る気か。'], 1.1, [M, '寒いんだ。'], 1.2]); { const w = mate.b.boneWorld('ftwR', V()), e = head(hd.b), q = at(-36.55, 0.62); st.shot = { pos: V(q.x - 0.15, 1.58, q.z - 0.55), look: V(e.x, e.y - 0.03, e.z), fov: 31, rate: 1.2 }; hd.look = w; yield 1.6; }
+  // it stops
+  st.calling = null; st.drone = 0; st.hushK = 0; yield 1.7; hd.look = door; hero.lookAt = door; mate.lookAt = door; st.shot.look = st.shot.look.clone(); yield 1.5; yield* st.talk([[H, '……止んだ。'], 0.8]);
+  // the field telephone on his own table, to his ear, and then to Jonah's
+  const tb = at(-36.25, 1.38, 0.97), grip = { k: 0, to: 0, on: false }, q0 = hs.quaternion.clone(), pos = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(); hd.look = tb; hd.walk({ x: cx(-35.95) + 0.62, z: -35.98, yaw: K * 0.62, v: 0.7 }); yield 0.7;
+  hd.act = (b, t, dt, k) => { grip.k += (grip.to - grip.k) * (1 - Math.exp(-dt * 3.2)); const H1 = b.hand.R, u = Math.min(1, grip.k), o = Math.max(0, grip.k - 1); hold(b, 'R', -0.115, 1.60, 0.10 + o * 0.34, 1, [0.9, 0, 0.35], [0.15, -0.9, -0.25], 0.72); H1.p.lerp(tb, 1 - u); if (u < 0.05) H1.p.copy(tb); H1.w = k; if (grip.on) { b.boneWorld('handR', pos); q1.setFromEuler(e1.set(0, b.yaw + K / 2 - o * 0.5, 1.25 * u)); pos.y += 0.035 * u; hs.position.lerp(pos, Math.min(1, dt * 22)); hs.quaternion.slerp(q2.copy(q0).slerp(q1, u), Math.min(1, dt * 12)); } };
+  for (let t = 0; t < 1.1; t += st.dt) yield 0; grip.on = true; grip.to = 1; S()?.click(null, 0.5); yield 0.9; hd.look = door; { const e = head(hd.b); st.shot = { pos: V(e.x - 0.58, 1.60, e.z - 0.72), look: V(e.x + 0.02, e.y - 0.03, e.z), fov: 32, rate: 1.1 }; } yield 0.9; yield* st.talk([[H, '……誰だ。'], 1.0]); tap(5); yield 3.3; yield* st.talk([[H, 'イレーナか。'], 0.5]); tap(5); yield 2.6;
+  hd.look = hero.b; grip.to = 1.9; hero.lookAt = hs.position; yield 0.6; { const q = at(-36.72, 0.24); yield* st.goTo(q.x, q.z, 0.35); const e = head(hero.b); st.shot = { pos: V(e.x + 0.70, 1.60, e.z + 0.66), look: V(e.x + 0.03, e.y - 0.04, e.z), fov: 33, rate: 1.1 }; } hero.lookAt = V(hero.pos.x + 0.1, 1.15, hero.pos.z + 1.6); yield 0.8; tap(5, 1.25); yield 3.2; yield* st.talk([[J, '……五回。'], 0.6]); tap(5, 1.25); yield 3.0;
+  yield* st.talk([[H, '何の話だ。'], 0.9]); hero.lookAt = mate.b.boneWorld('head', V()); mate.lookAt = head(hero.b); yield* st.talk([[J, '足りなかったのは、五だ。'], 1.3]); { const e = head(mate.b); st.shot = { pos: V(e.x + 0.48, 1.56, e.z + 0.86), look: V(e.x, e.y - 0.05, e.z), fov: 34, rate: 1.3 }; } yield* st.talk([0.5, [M, '……落ちてきたのは、四。'], 1.4]);
+  grip.to = 1; hd.look = mate.b; yield 0.3; { const e = head(hd.b); st.shot = { pos: V(e.x - 0.62, 1.58, e.z - 0.80), look: V(e.x, e.y - 0.06, e.z), fov: 35, rate: 1.2 }; } hd.look = hero.b; hero.lookAt = hd.b; yield* st.talk([0.9, [H, '……食堂に、まだ人がいる。'], 0.5, [H, '走るな。騒ぐな。お前らで、連れ出せ。'], 1.0]); hd.look = mate.b; yield* st.talk([[H, '袖の話は、後だ。'], 0.6]);
+  st.free(); cam.view(0, 0.04); hero.lookAt = mate.lookAt = null; st.hushK = 1; D.steel.rate = 1.1; D.steel.t = 1; S()?.door(); ground.zMax = undefined; ui.goal('記録室へ行く。走らない'); mate.goal = { z: -32.6, off: -0.5 }; hd.look = door; while (hero.pos.z < -31.9) yield 0;
+}
+
+const SCENES = { up: stuck, undress, gate };
 export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }
