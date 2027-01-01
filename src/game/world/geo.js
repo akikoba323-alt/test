@@ -37,7 +37,7 @@ export class Geo {
     const quad = (p, q, s, t, f) => { if (f) b.i.push(p, s, q, p, t, s); else b.i.push(p, q, s, p, s, t); }, X = (a, c) => id[a * 8 + c];
     quad(X(0, 0), X(0, 4), X(0, 6), X(0, 2)); quad(X(0, 1), X(0, 3), X(0, 7), X(0, 5)); quad(X(1, 0), X(1, 1), X(1, 5), X(1, 4)); quad(X(1, 2), X(1, 6), X(1, 7), X(1, 3)); quad(X(2, 0), X(2, 2), X(2, 3), X(2, 1)); quad(X(2, 4), X(2, 5), X(2, 7), X(2, 6));
     for (const [a1, a2, bit, s1, s2] of [[1, 2, 1, 2, 4], [0, 2, 2, 1, 4], [0, 1, 4, 1, 2]]) for (const i of [0, 1]) for (const j of [0, 1]) { const e = i * s1 + j * s2; quad(X(a1, e), X(a1, e + bit), X(a2, e + bit), X(a2, e), ((i ^ j) === 0) !== (bit === 2)); }
-    for (let c = 0; c < 8; c++) { const f = ((c & 1) ^ ((c >> 1) & 1) ^ ((c >> 2) & 1)) === 0; if (f) b.i.push(X(0, c), X(1, c), X(2, c)); else b.i.push(X(0, c), X(2, c), X(1, c)); }
+    for (let c = 0; c < 8; c++) { const f = ((c & 1) ^ ((c >> 1) & 1) ^ ((c >> 2) & 1)) === 0; if (f) b.i.push(X(0, c), X(2, c), X(1, c)); else b.i.push(X(0, c), X(1, c), X(2, c)); }
   }
   // loft between two sections across z: [z, yBottom, yTop, halfBottom, halfTop], optional centre x
   loft(a, b, m, o = {}) { const x = o.x ?? 0, P = []; for (let c = 0; c < 8; c++) { const s = c & 4 ? b : a, sx = c & 1 ? 1 : -1, top = c & 2; P.push([x + sx * (top ? s[4] : s[3]), top ? s[2] : s[1], s[0]]); } return this.hex(P, m, o); }
@@ -64,7 +64,7 @@ export class Geo {
       const e = i * s1 + j * s2;
       quad(X(a1, e), X(a1, e + bit), X(a2, e + bit), X(a2, e), ((i ^ j) === 0) !== (bit === 2));
     }
-    for (let c = 0; c < 8; c++) { const f = ((c & 1) ^ ((c >> 1) & 1) ^ ((c >> 2) & 1)) === 0; if (f) b.i.push(X(0, c), X(1, c), X(2, c)); else b.i.push(X(0, c), X(2, c), X(1, c)); }
+    for (let c = 0; c < 8; c++) { const f = ((c & 1) ^ ((c >> 1) & 1) ^ ((c >> 2) & 1)) === 0; if (f) b.i.push(X(0, c), X(2, c), X(1, c)); else b.i.push(X(0, c), X(1, c), X(2, c)); }
     return this;
   }
   // cylinder / cone between two points
