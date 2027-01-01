@@ -17,7 +17,7 @@ export class Ground {
       for (const o of this.extra) this.box(p, r, ...o, put);
       const c = cx(p.z), a = yawAt(p.z), d = p.x - c; let lim = 2.33 - r, l2 = lim; for (const o of OPEN) { const k = 1 - smooth(1.75, 2.25, Math.abs(p.z - o.z)); if (k > 0) { if (o.s > 0) lim = Math.min(lim, 2.33 - r - k * 0.62); else l2 = Math.min(l2, 2.33 - r - k * 0.62); } }
       if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -l2) put(Math.cos(a), -Math.sin(a), -l2 - d);
-      if (this.shut && p.z > 2.5 - r) put(0, -1, p.z - 2.5 + r); if (p.z > this.zMax) put(0, -1, p.z - this.zMax);
+      if (this.shut && p.z > 2.5 - r) put(0, -1, p.z - 2.5 + r); if (p.z > this.zMax) put(0, -1, p.z - this.zMax); if (this.zLow !== undefined && p.z < this.zLow) put(0, 1, this.zLow - p.z);
     }
     return hit;
   }

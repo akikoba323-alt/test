@@ -2,7 +2,8 @@
 // in between, then the features laid on that surface a millimetre or two at a time. Nothing is stacked
 // up out of balls, so nothing swells where it should not. Offsets from the head joint, metres.
 import { V, off, SIDES, sphere, ellipsoid, roundCone, torus, basisEuler, custom, noise3 } from './forms.js';
-import { EYE, lids, chain, ears } from './deadhead.js';
+import { EYE as E0, lids, chain, ears } from './deadhead.js';
+export const EYE = [E0[0], E0[1], 0.0618, E0[3]];   // a living eye sits a little deeper in its socket
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, g1 = (x, s) => Math.exp(-(x * x) / (s * s)), smax = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.max(a, b) + h * h * k * 0.25; }, smin = (a, b, k) => -smax(-a, -b, k);
 const ZA = 0.000;   // the axis the contours are measured from
@@ -62,7 +63,7 @@ export function liveHead(p, rig, P, o) {
   for (const [, m] of SIDES) { add(ellipsoid(F(m * 0.0112 * nb, tip - 0.0022, tz - 0.0125), 0.0054 * nb, 0.0074, 0.0105, basisEuler(8, m * 18, 0), S(0.0075))); add(ellipsoid(F(m * 0.0064 * nb, tip - 0.0098, tz - 0.0105), 0.0029 * nb, 0.0032, 0.0060, basisEuler(-14, m * 18, 0), { op: 'sub', k: 0.0016 })); add(ellipsoid(F(m * 0.0186 * nb, tip - 0.0015, tz - 0.0160), 0.0014, 0.0065, 0.0040, basisEuler(0, m * 30, 0), { op: 'sub', k: 0.006 })); }
   // ---- eyes
   for (const [, m] of SIDES) {
-    const c = F(m * EYE[0], EYE[1], EYE[2]); add(lids(c, m, S(0.0040), o.open)); add(sphere(c, EYE[3], { k: 0.0004, mat: P.EYE, bones: hb, tag: 'eye' }));
+    const c = F(m * EYE[0], EYE[1], EYE[2]); add(lids(c, m, S(0.0046), o.open, 0.0020)); add(sphere(c, EYE[3], { k: 0.0004, mat: P.EYE, bones: hb, tag: 'eye' }));
     for (let i = 0; i < 6; i++) { const Q = (t) => { const u = -1 + t / 3, X = u * 0.0132 + 0.0008, Y = 0.0036 + 0.0058 * (1 - u * u) - a * 0.0008, R2 = 0.0162; return F(m * (EYE[0] + X), EYE[1] + Y, EYE[2] + Math.sqrt(Math.max(1e-6, R2 * R2 - X * X * 0.8 - Y * Y))); }; add(roundCone(Q(i), Q(i + 1), 0.0007, 0.0007, { op: 'sub', k: 0.0030 })); }   // crease above the lid
     if (a > 0.5) add(ellipsoid(F(m * 0.0385, 0.0945, 0.0715), 0.0115, 0.0036, 0.0045, basisEuler(0, m * 24, m * -18), S(0.006)));
   }

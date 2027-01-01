@@ -4,8 +4,8 @@ import { V, off, SIDES, sphere, ellipsoid, roundCone, basisEuler, custom, noise3
 
 export const EYE = [0.0312, 0.0835, 0.0650, 0.0122];   // x, y, z, radius
 // eyelids: a shell over the ball, parted by an almond slit that droops outward
-export function lids(c, m, o, op = 1) {
-  const R = EYE[3] + 0.0026, r1 = R + 0.002;
+export function lids(c, m, o, op = 1, th = 0.0026) {
+  const R = EYE[3] + th, r1 = R + 0.002;
   return custom([c.x - r1, c.y - r1, c.z - r1, c.x + r1, c.y + r1, c.z + r1], (x, y, z) => {
     const dx = (x - c.x) * m, dy = y - c.y, dz = z - c.z, r = Math.hypot(dx, dy, dz), u = (dx + 0.0006) / 0.0125, k = 1 - u * u, t = -dx * 0.10;
     const open = Math.min(0.0044 * op * k + t - dy, dy - t + 0.0042 * k);

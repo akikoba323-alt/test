@@ -20,6 +20,8 @@ export class ShoulderCam {
     this.y = new Spring(2.1, 0.9); this.kick = new Spring(4.2, 0.32); this.kickR = new Spring(3.6, 0.35); this.roll = new Spring(1.8, 0.8);
   }
   carry(dy, dz = 0) { for (const p of [this.pivot, this.sh, this.cam.position, this.shot?.pos, this.shot?.look]) if (p) { p.y += p === this.pivot ? 0 : dy; p.z += dz; } this.y.x += dy; }
+  // where the player will be looking when the staged view lets go
+  view(yaw, pitch = 0.05) { this.yaw = yaw; this.pitch = pitch; this.idle = 0; }
   shake(t) { this.trauma = Math.min(1, this.trauma + t); }
   // shortest free distance from o along d against the blockers grown by r
   ray(o, d, L, r) {
@@ -80,6 +82,7 @@ export class ShoulderCam {
     const free = this.ray(c, b, dist * (1 - upk * 0.28), 0.15);
     this.dist = Math.min(damp(this.dist, free, free < this.dist ? 26 : 3.2, dt), free + 0.02);
     c.addScaledVector(b, Math.max(0.28, this.dist));
+    if (this.box.solidAt?.(c.x, c.y, c.z, 0.06)) { a.set(body.pos.x, py + 0.08, body.pos.z); for (let i = 1; i <= 10 && this.box.solidAt(c.x, c.y, c.z, 0.06); i++) c.lerp(a, i / 10); }   // never inside anything
 
     const st = extra.shot; if (st) this.shot = st;
     this.stage = st?.cut ? st.w ?? 1 : damp(this.stage, st ? st.w ?? 1 : 0, st ? st.rate ?? 3 : extra.release ?? 2.2, dt);

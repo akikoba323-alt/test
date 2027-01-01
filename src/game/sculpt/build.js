@@ -24,7 +24,7 @@ export function buildMesh(def, rig, lod = 0) {
     for (const v of m.normals) nrm.push(v);
     for (const i of m.indices) idx.push(i + base);
     for (let i = 0; i < m.positions.length / 3; i++) { // where two parts overlap, one slips under the other
-      partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0016, t * 0.22); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
+      partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0016, Math.max(0, t - 0.0045) * 0.30); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
     }
   }
   const nV = pos.length / 3;
