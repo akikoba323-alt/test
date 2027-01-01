@@ -94,6 +94,9 @@ export class Input {
       on('act', 2); on('act', 3); on('crouch', 1); on('light', 5); on('swap', 11); on('pause', 9);
       r.run ||= B(4) || B(10) || B(7); r.focus ||= B(6);
     }
+    if (o.dash && !T.mv) {   // one press starts him running, the next or standing still ends it
+      if (r.run && !this.ran) this.dash = !this.dash; this.ran = r.run; this.stood = Math.hypot(r.x, r.y) < 0.3 ? (this.stood || 0) + dt : 0; if (this.stood > 0.25 && !r.run) this.dash = false; r.run = !!this.dash;
+    }
     r.hold = !!k.act || !!this.touchHold || !!g?.buttons[2]?.pressed; for (const n of ['crouch', 'light', 'act', 'swap', 'pause']) r[n] = !!this.edge[n];
     this.edge = {};
     return r;
