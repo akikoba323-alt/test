@@ -16,14 +16,16 @@ export function buildMesh(def, rig, lod = 0) {
   const { J, tip } = rig;
   const prims = def.sculpt(rig);
   const parts = def.parts(rig, lod);
-  const pos = [], nrm = [], idx = [], partOf = [];
+  const pos = [], nrm = [], idx = [], partOf = [], edge = [];
   for (const [pi, part] of parts.entries()) {
     const m = meshSDF(part.filter ? prims.filter(part.filter) : prims, { cell: part.cell, bounds: part.bounds, region: part.region, project: part.project ?? 2 });
     const base = pos.length / 3;
     for (const v of m.positions) pos.push(v);
     for (const v of m.normals) nrm.push(v);
     for (const i of m.indices) idx.push(i + base);
-    for (let i = 0; i < m.positions.length / 3; i++) partOf.push(pi);
+    for (let i = 0; i < m.positions.length / 3; i++) { // where two parts overlap, one slips under the other
+      partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0016, t * 0.22); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
+    }
   }
   const nV = pos.length / 3;
   const index = buildPrimIndex(prims, 0.08);
@@ -39,7 +41,7 @@ export function buildMesh(def, rig, lod = 0) {
     let dmin = 1e9;
     for (const p of queryPrims(index, x, y, z)) {
       if (p.op !== 'add') continue;
-      const d = p.d(x, y, z);
+      const d = Math.abs(p.d(x, y, z));   // what is cut away or buried is not what you see
       near.push(d, p);
       if (d < dmin) dmin = d;
     }
@@ -80,6 +82,9 @@ export function buildMesh(def, rig, lod = 0) {
     W.set(tmp);
   }
 
+  // a definition may say outright what follows one bone (the jaw)
+  if (def.follow) for (let v = 0; v < nV; v++) { const [bone, w] = def.follow(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], rig), i = BONE_INDEX[bone], o = v * NB; if (w === undefined) continue; const r = 1 - W[o + i]; for (let b = 0; b < NB; b++) W[o + b] = b === i ? w : r > 1e-4 ? W[o + b] / r * (1 - w) : b === BONE_INDEX.head ? 1 - w : 0; }
+
   // cloth folds and other surface displacement, then normals from the displaced triangles
   if (def.displace && !lod) {
     const d = new Float32Array(nV);
@@ -116,7 +121,7 @@ export function buildMesh(def, rig, lod = 0) {
   for (let v = 0; v < nV; v++) {
     let c = 0;
     for (const u of adj[v]) c += (pos[u * 3] - pos[v * 3]) * nrm[v * 3] + (pos[u * 3 + 1] - pos[v * 3 + 1]) * nrm[v * 3 + 1] + (pos[u * 3 + 2] - pos[v * 3 + 2]) * nrm[v * 3 + 2];
-    if (adj[v].length) ao[v] *= Math.min(1.05, Math.max(0.45, 1 - (c / adj[v].length) * (lod ? 8 : 190)));
+    if (adj[v].length && !edge[v]) ao[v] *= Math.min(1.05, Math.max(0.45, 1 - (c / adj[v].length) * (lod ? 8 : 190)));
   }
 
   const si = new Uint8Array(nV * 4), sw = new Uint8Array(nV * 4);

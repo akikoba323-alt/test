@@ -22,11 +22,11 @@ export async function preview(canvas, q) {
   const group = new THREE.Group(); sc.add(group);
   window.__shot = async (name, ang, cx, cy, zoom) => {
     group.clear();
-    const rig = makeRig(), g = await loadGeometry(name), base = name.replace(/\d$/, '');
+    const rig = makeRig(), g = await loadGeometry(name), base = TABLES[name] ? name : name.replace(/\d$/, '');
     const mesh = new THREE.SkinnedMesh(g, q.has("flat") ? new THREE.MeshNormalMaterial({ side: q.get("flat") === "2" ? THREE.BackSide : THREE.FrontSide }) : skinMaterial(TABLES[base], noise, { live: !!TABLES[base].who, blood: base === 'zombie' ? 1 : 0, emit: TABLES[base].who ? [4, 3.7, 3] : [0, 0, 0] }));
     mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     group.add(rig.bones[0], mesh); group.position.z = 5; group.updateMatrixWorld(true);
-    mesh.bind(new THREE.Skeleton(rig.bones));
+    mesh.bind(new THREE.Skeleton(rig.bones)); const jb = rig.bones.find((b) => b.name === 'jaw'); if (TABLES[base].who?.mouth && jb) { jb.rotation.x = (q.has('talk') ? 5 : -2.35) * Math.PI / 180; jb.updateMatrixWorld(true); }
     const cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 50), d = 4.6 / zoom, a = ang * Math.PI / 180;
     cam.position.set(Math.sin(a) * d + cx, cy + 0.12 * d, 5 + Math.cos(a) * d); cam.lookAt(cx, cy, 5);
     key.position.set(Math.sin(a + 0.7) * 4, 3.6, 5 + Math.cos(a + 0.7) * 4); key.target.position.set(0, 0.9, 5); sc.add(key.target);

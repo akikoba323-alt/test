@@ -26,6 +26,15 @@ TABLES.jonah = slot.map((t) => ({ ...t })); TABLES.marcus = slot.map((t) => ({ .
 // who he is: age, suit, helmet, skin, hair, iris, number
 TABLES.jonah.who = { old: 0.15, suit: [0.086, 0.118, 0.122], hat: [0.50, 0.49, 0.45], skin: [0.330, 0.190, 0.122], hair: [0.016, 0.012, 0.010], iris: [0.060, 0.030, 0.014], no: '31' };
 TABLES.marcus.who = { old: 1.0, suit: [0.118, 0.140, 0.132], hat: [0.42, 0.135, 0.030], skin: [0.400, 0.235, 0.172], hair: [0.155, 0.148, 0.138], iris: [0.070, 0.105, 0.115], no: '08' };
+{ // above ground. Same two faces, plus the people who stay up there
+  const W = (o) => slot.map((t) => ({ ...t })), mk = (n, who) => { TABLES[n] = W(); TABLES[n].who = { mouth: 1, ...who }; }; const J = TABLES.jonah.who, K = TABLES.marcus.who;
+  mk('jonah0', { ...J, civil: 1, suit: [0.235, 0.225, 0.195], trs: [0.060, 0.058, 0.055], hat: [0.1, 0.1, 0.1], cloth: 0, mouth: 1 }); mk('marcus0', { ...K, mouth: 1 });
+  mk('irena', { old: 0.45, fem: 1, civil: 1, skin: [0.420, 0.270, 0.200], hair: [0.052, 0.030, 0.018], iris: [0.075, 0.085, 0.050], suit: [0.20, 0.070, 0.055], trs: [0.045, 0.045, 0.050], hat: [0.185, 0.165, 0.125], cloth: 2 });
+  mk('holt', { old: 0.9, civil: 1, skin: [0.380, 0.235, 0.180], hair: [0.085, 0.080, 0.072], iris: [0.045, 0.055, 0.060], suit: [0.33, 0.325, 0.30], trs: [0.035, 0.036, 0.040], hat: [0.048, 0.052, 0.060], cloth: 0 });
+  mk('man1', { old: 0.2, civil: 1, skin: [0.135, 0.078, 0.052], hair: [0.010, 0.009, 0.009], iris: [0.035, 0.018, 0.010], suit: [0.095, 0.120, 0.150], trs: [0.090, 0.082, 0.068], hat: [0.180, 0.160, 0.120], cloth: 1 });
+  mk('man2', { old: 0.7, civil: 1, skin: [0.400, 0.250, 0.185], hair: [0.120, 0.075, 0.035], iris: [0.070, 0.105, 0.115], suit: [0.100, 0.120, 0.080], trs: [0.055, 0.060, 0.072], hat: [0.172, 0.155, 0.118], cloth: 2 });
+  mk('woman1', { old: 0.15, fem: 1, civil: 1, skin: [0.290, 0.165, 0.105], hair: [0.014, 0.011, 0.010], iris: [0.045, 0.024, 0.012], suit: [0.250, 0.235, 0.205], trs: [0.060, 0.050, 0.046], hat: [0.178, 0.158, 0.120], cloth: 1 });
+}
 export const COLOR_FN = /* glsl */ `
 float n3v(vec3 p) { return texture(tNoise, p).r; }
 vec4 n4v(vec3 p) { return texture(tNoise, p); }
@@ -50,10 +59,11 @@ export function skinMaterial(table, noise, opts = {}) {
     uBlood: { value: opts.blood ?? 0 }, uWet: { value: opts.wet ?? 0.0 }, uGrime: { value: opts.grime ?? 1 },
     uSplat: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) }, uCivil: { value: opts.civil ? 1 : 0 }, uArmy: { value: table === TABLES.soldier ? 1 : 0 }, tPrint: { value: print(table.who?.no || '0') }, uGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
-  const who = opts.live ? table.who : null; if (who) Object.assign(u, { ...scanU, uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) }, uCut: { value: new THREE.Vector2(0, 0) } });
+  const who = opts.live ? table.who : null; if (who) Object.assign(u, { ...scanU, uWho: { value: new THREE.Vector2(who.old, opts.seed || 1) }, uSuit: { value: new THREE.Color(...who.suit) }, uHat: { value: new THREE.Color(...who.hat) }, uSkin: { value: new THREE.Color(...who.skin) }, uHair: { value: new THREE.Color(...who.hair) }, uIris: { value: new THREE.Color(...who.iris) }, uCut: { value: new THREE.Vector2(0, 0) }, uTrs: { value: new THREE.Color(...(who.trs || [0, 0, 0])) }, uCloth: { value: new THREE.Vector2(who.cloth || 0, 0) }, uMouth: { value: who.mouth ? 1 : 0 }, uFem: { value: who.fem ? 1 : 0 } });
+  if (who?.civil) m.defines = { ...m.defines, CIVIL: 1 };
   const dead = opts.dead; if (dead) Object.assign(u, { ...scanU, uSeed: { value: dead } });
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'game-skin' + (who ? 'live' : dead ? 'dead' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...m.defines, EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
+  const key2 = opts.live && table.who?.civil ? 'civil' : ''; m.customProgramCacheKey = () => key2 + 'game-skin' + (who ? 'live' : dead ? 'dead' : opts.key || ''); { const H = makeRig().J.head; m.defines = { ...(m.defines || {}), EYEY: (H.y + 0.0835).toFixed(5), EYEZ: (H.z + 0.0662).toFixed(5) }; }
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -68,7 +78,7 @@ uniform vec4 uTabA[8]; uniform float uTabK[8]; uniform sampler3D tNoise; uniform
 float gRgh, gSSS, gAO; uniform float uArmy;
 ${CAMO}
 ${COLOR_FN}
-${who ? 'precision highp sampler2DArray; uniform vec2 uWho, uCut; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\n' + LIVE_GLSL : dead ? 'precision highp sampler2DArray; uniform float uSeed; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL : ''}
+${who ? 'precision highp sampler2DArray; uniform vec2 uWho, uCut; uniform vec3 uTrs; uniform vec2 uCloth; uniform float uMouth, uFem; uniform vec3 uSuit, uHat, uSkin, uHair, uIris; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + 'float bell(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }\n' + LIVE_GLSL : dead ? 'precision highp sampler2DArray; uniform float uSeed; varying vec3 vBN; float gEye;\n' + SCAN_GLSL + PERSON_GLSL + DEAD_GLSL : ''}
 vec3 bumpN(vec3 sp, vec3 n, float h, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);

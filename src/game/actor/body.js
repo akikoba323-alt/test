@@ -185,7 +185,7 @@ export class Body {
     const hyw = -(pyaw + cyaw) * 0.9;
     rot('neck', -carry * 0.5 + lp * 0.38 + breath * 0.5 * bA + jerk2 * 5, ly * 0.34 + hyw * 0.4, -leanS * 0.3 + this.headZ.x * 0.5 + jerk * 7);
     rot('head', -carry * 0.5 + lp * 0.5 + this.headX.x + S.hunch * 0.15 + noise2(t * 0.35 + sd, 2) * 1.3, ly * 0.46 + hyw * 0.6 + noise2(t * 0.27 + sd, 5) * 2 * idle, -leanS * 0.35 + this.headZ.x + jerk2 * 9);
-    rot('jaw', this.jaw * 16, 0, 0);
+    rot('jaw', this.jaw * 16 - (this.shut || 0), 0, 0);
 
     // ---- arms
     const swing = mixf(24, 38, run) * v01 * S.arms * A, lag = this.armLag.step(-af * 0.8, dt);

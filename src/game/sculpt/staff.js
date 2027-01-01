@@ -1,39 +1,12 @@
 // Jonah and Marcus, dressed for the lowest level: coated two-piece suit with the hood down, half mask that
 // leaves the eyes, helmet lamp wired to a belt battery, sleeves and trouser legs taped shut.
 import { V, off, mix, SIDES, limb, sphere, ellipsoid, roundCone, roundBox, basisEuler, cyl, strap, belt, dome, hands, boots, torso, arms, legs, limbFolds, foldAt, stdParts, lodPart, noise3, custom, torus } from './forms.js';
-import { EYE, lids, chain, ears } from './deadhead.js';
+import { chain } from './deadhead.js';
+import { liveHead, jawWeight, faceOf } from './face.js';
 
 export const P = { SKIN: 0, SUIT: 1, RUBBER: 2, TAPE: 3, HAIR: 4, HAT: 5, GEAR: 6, EYE: 7 };
 const ridge = (v) => { const a = 1 - Math.abs(v) * 1.7; return a > 0 ? a * a : 0; };
 
-function liveHead(p, rig, o) {
-  const { J } = rig, H = J.head, F = (x, y, z) => off(H, x, y, z), sk = P.SKIN, hb = ['head'], a = o.age, w = o.wide;
-  const add = (q) => p.push(q), S = (k, bones = hb, mat = sk) => ({ k, mat, bones });
-  add(roundCone(off(J.neck, 0, -0.04, -0.010), F(0, 0.035, -0.020), 0.056 * w, 0.050 * w, { k: 0.03, mat: sk, bones: ['neck', 'head', 'chest'] })); add(sphere(F(0, -0.050, 0.034), 0.011, S(0.014, ['neck'])));
-  for (const [, m] of SIDES) add(roundCone(F(m * 0.056, 0.036, -0.022), off(J.neck, m * 0.018, -0.035, 0.044), 0.0115, 0.0095, S(0.018, ['neck', 'head'])));
-  add(ellipsoid(F(0, 0.119, -0.022), 0.0745, 0.082, 0.094, null, S(0.02))); add(ellipsoid(F(0, 0.094, -0.050), 0.067, 0.060, 0.062, null, S(0.03))); add(ellipsoid(F(0, 0.136, 0.031), 0.0575, 0.046, 0.046, null, S(0.03)));
-  for (const [, m] of SIDES) add(sphere(F(m * 0.026, 0.139, 0.052), 0.0235, S(0.028)));
-  add(ellipsoid(F(0, 0.062, 0.038), 0.051 * w, 0.050, 0.043, null, S(0.026))); add(ellipsoid(F(0, 0.030, 0.056), 0.036, 0.030, 0.031, null, S(0.02)));
-  for (const [, m] of SIDES) {
-    add(roundCone(F(m * 0.011, 0.1010, 0.0765), F(m * 0.035, 0.1065, 0.0680), 0.0080 + a * 0.0012, 0.0078 + a * 0.0014, S(0.016))); add(roundCone(F(m * 0.035, 0.1065, 0.0680), F(m * 0.0535, 0.0980, 0.046), 0.0078 + a * 0.0014, 0.0068, S(0.015)));
-    add(ellipsoid(F(m * 0.0318, 0.0838, 0.0870), 0.0185, 0.0125, 0.0165, basisEuler(0, m * 14, m * -4), { op: 'sub', k: 0.012 }));
-    add(roundCone(F(m * 0.036, 0.0590, 0.0655), F(m * 0.0575, 0.0650, 0.040), 0.0120, 0.0100, S(0.020))); add(roundCone(F(m * 0.0575, 0.0650, 0.040), F(m * 0.0700, 0.0710, 0.004), 0.0100, 0.0080, S(0.020)));
-    add(ellipsoid(F(m * 0.0680, 0.1130, 0.032), 0.011, 0.020, 0.022, null, { op: 'sub', k: 0.030 }));
-    add(ellipsoid(F(m * 0.0360, 0.0360, 0.0480), 0.0230 * w, 0.0300, 0.0230, null, S(0.022))); add(ellipsoid(F(m * 0.0520, 0.0320, 0.0160), 0.0150 * w, 0.0360, 0.0240, null, S(0.022)));
-    add(roundCone(F(m * 0.013, -0.0150, 0.0700), F(m * 0.0510 * w, 0.0080, 0.0100), 0.0130, 0.0120, S(0.018, ['jaw', 'head']))); add(roundCone(F(m * 0.0510 * w, 0.0080, 0.0100), F(m * 0.0610, 0.0600, -0.0010), 0.0120, 0.0110, S(0.018)));
-  }
-  add(ellipsoid(F(0, -0.0160, 0.0720), 0.0200, 0.0140, 0.0130, null, S(0.014, ['jaw', 'head']))); add(ellipsoid(F(0, -0.0060, 0.0360), 0.0400 * w, 0.0150 + a * 0.004, 0.0380, basisEuler(8, 0, 0), S(0.02, ['jaw', 'head'])));
-  add(roundCone(F(0, 0.0965, 0.0735), F(0, 0.0640, 0.0965), 0.0072 + a * 0.0006, 0.0082, S(0.013))); add(sphere(F(0, 0.0565, 0.0970), 0.0095 + a * 0.001, S(0.009)));
-  for (const [, m] of SIDES) {
-    const c = F(m * EYE[0], EYE[1], EYE[2]); add(lids(c, m, S(0.0048), o.open)); add(sphere(c, EYE[3], { k: 0.0004, mat: P.EYE, bones: hb, tag: 'eye' }));
-    if (a > 0.5) { add(ellipsoid(F(m * 0.0310, 0.0672, 0.0735), 0.0120, 0.0042, 0.0050, basisEuler(0, m * 18, m * 6), S(0.007))); add(ellipsoid(F(m * 0.0395, 0.0945, 0.0690), 0.0120, 0.0042, 0.0060, basisEuler(0, m * 24, m * -16), S(0.006))); }   // bags, and lids that have started to hang
-  }
-  ears(p, F, S);
-  add(custom([H.x - 0.10, H.y + 0.02, H.z - 0.14, H.x + 0.10, H.y + 0.23, H.z + 0.10], (x, y, z) => {
-    const q = [(x - H.x) / 0.0770, (y - H.y - 0.120) / 0.0850, (z - H.z + 0.0235) / 0.0975], l = Math.hypot(...q) || 1e-6, d = (l - 1) * 0.080, ny = y - H.y, nz = z - H.z, side = Math.abs(x) / 0.07;
-    const line = nz > 0.02 ? 0.158 + (1 - side) * 0.008 - Math.max(0, side - 0.7) * 0.12 : nz > -0.012 ? 0.066 + (nz + 0.012) * 2.4 : Math.max(0.024, 0.052 + nz * 0.25); return Math.max(d - o.hair, (line + noise3(x * 55, y * 55, z * 55) * 0.005 - ny) * 0.5);
-  }, { k: 0.0015, mat: P.HAIR, bones: hb }));
-}
 
 export function makeStaff(name, o) {
   let folds = null;
@@ -52,7 +25,8 @@ export function makeStaff(name, o) {
       for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, b = (i + 1) / 14 * Math.PI * 2, R = (q) => [Math.sin(q) * 0.083, Math.cos(q) * 0.076 - 0.014, Math.max(0, Math.cos(q)) * -0.030], [x, z, y] = R(a), [x2, z2, y2] = R(b); if (Math.cos((a + b) / 2) > 0.93) continue; p.push(roundCone(off(J.neck, x, y - 0.006, z), off(J.neck, x2, y2 - 0.006, z2), 0.0155, 0.0155, { k: 0.016, mat: P.SUIT, bones: ['neck', 'chest'] })); }
       p.push(ellipsoid(off(J.neck, 0, -0.055, -0.100), 0.108, 0.070, 0.046, basisEuler(18, 0, 0), { k: 0.022, mat: P.SUIT, bones: ['chest', 'neck'] })); p.push(ellipsoid(off(J.neck, 0, -0.012, -0.096), 0.096, 0.030, 0.036, basisEuler(10, 0, 0), { k: 0.008, mat: P.SUIT, bones: ['neck', 'chest'] })); p.push(ellipsoid(off(J.neck, 0, 0.012, -0.072), 0.070, 0.020, 0.030, null, { op: 'sub', k: 0.014 }));
       for (const [, m] of SIDES) p.push(roundCone(off(J.neck, m * 0.085, -0.035, -0.045), off(J.neck, m * 0.070, -0.060, 0.050), 0.022, 0.012, { k: 0.016, mat: P.SUIT, bones: ['neck', 'chest'] }));
-      liveHead(p, rig, o);
+      liveHead(p, rig, P, o);
+      if (!o.mouth) {
       // ---- half mask: rubber cup over nose and chin, two filters, valve, two straps round the skull
       const hb = ['head'], F = (x, y, z) => off(H, x, y, z), R = (k = 0.003) => ({ k, mat: P.RUBBER, bones: hb }), Gk = (k = 0.0015) => ({ k, mat: P.GEAR, bones: hb });
       p.push(ellipsoid(F(0, 0.022, 0.0780), 0.0470, 0.0480, 0.0400, basisEuler(-6, 0, 0), R(0.004))); p.push(roundCone(F(0, 0.066, 0.0935), F(0, 0.030, 0.1080), 0.0170, 0.0250, R(0.010))); p.push(ellipsoid(F(0, -0.012, 0.0860), 0.0300, 0.0200, 0.0270, null, R(0.010)));
@@ -66,6 +40,7 @@ export function makeStaff(name, o) {
       p.push(roundBox(F(0, 0.170, 0.1060), 0.0200, 0.0150, 0.0100, 0.004, basisEuler(-16, 0, 0), Gk())); p.push(cyl(F(0, 0.1690, 0.1100), F(0, 0.1640, 0.1360), 0.0215, 0.004, Gk())); p.push(cyl(F(0, 0.1642, 0.1350), F(0, 0.1638, 0.1375), 0.0175, 0.001, { k: 0.0004, mat: P.GEAR, bones: hb, tag: 'lens' }));
       const ca = []; for (let i = 0; i <= 8; i++) { const a = 0.95 - i * 0.30; ca.push(F(0.016, 0.128 + Math.cos(a) * 0.1010, -0.014 + Math.sin(a) * 0.1300)); } ca.push(F(0.020, 0.085, -0.145), F(0.030, 0.010, -0.150)); chain(p, ca, 0.0040, { k: 0.0015, mat: P.RUBBER, bones: hb });
       chain(p, [F(0.030, 0.010, -0.150), off(J.neck, 0.045, -0.060, -0.160), off(J.chest, 0.050, 0.060, -0.168), off(J.sp2, 0.060, 0.0, -0.158), off(J.sp1, 0.075, 0.02, -0.160)], 0.0042, { k: 0.0015, mat: P.RUBBER, bones: ['head', 'neck', 'chest', 'sp2', 'sp1'] });
+      }
       // ---- harness, belt, battery, pouches, satchel for the forms
       const W = (bones, k = 0.0015) => ({ k, mat: P.RUBBER, bones }); belt(p, off(J.sp1, 0, -0.045, 0), 0.004, 0.0240, 0.005, W(['hips', 'sp1']), 44);
       for (const [, m] of SIDES) strap(p, [[off(J.sp1, m * 0.105, -0.02, 0.12), V(-m * 0.4, 0, -1)], [off(J.chest, m * 0.096, 0.0, 0.12), V(-m * 0.3, 0, -1)], [off(J.chest, m * 0.096, 0.12, 0.11), V(0, -0.15, -1), 0.1], [off(J.chest, m * 0.108, 0.205, 0.03), V(0, -1, -0.5), 0.07], [off(J.chest, m * 0.108, 0.215, -0.030), V(0, -1, 0.2), 0.07], [off(J.chest, m * 0.085, 0.11, -0.12), V(0, -0.2, 1), 0.1], [off(J.sp2, m * 0.020, 0.05, -0.14), V(0, 0, 1)], [off(J.sp1, m * 0.050, -0.03, -0.14), V(0, 0, 1)]], 0.0180, 0.0045, W(['chest', 'sp2', 'sp1', 'clavL', 'clavR']));
@@ -81,9 +56,10 @@ export function makeStaff(name, o) {
       return p;
     },
     // ex: 0 lamp glass, 1 dirt, 2 blood, 3 filters (the coloured band)
+    follow: o.mouth ? (x, y, z, rig) => y > rig.J.neck.y + 0.02 ? ['jaw', jawWeight(x - rig.J.head.x, y - rig.J.head.y, z - rig.J.head.z)] : ['jaw'] : undefined,
     paint(p, mw, ex, rig) {
       const { J } = rig, H = J.head; if (Math.hypot(p.x, p.y - H.y - 0.164) < 0.0168 && p.z > H.z + 0.1350) ex[0] = 1;
-      const low = Math.max(0, 1 - p.y / 0.95); ex[1] = Math.min(1, 0.18 + low * low * 0.9 + Math.max(0, noise3(p.x * 6, p.y * 4, p.z * 6)) * 0.35); if (p.y > H.y - 0.06 && mw[P.TAPE] > 0.4) ex[3] = 1;
+      const low = Math.max(0, 1 - p.y / 0.95); ex[1] = Math.min(1, 0.18 + low * low * 0.9 + Math.max(0, noise3(p.x * 6, p.y * 4, p.z * 6)) * 0.35); if (o.mouth) { ex[0] = 0; mouthPaint(p, mw, ex, H, o); } else if (p.y > H.y - 0.06 && mw[P.TAPE] > 0.4) ex[3] = 1;
     },
     displace(p, rig) {
       const suit = p.m[P.SUIT]; if (suit < 0.05) return p.m[P.SKIN] > 0.5 ? noise3(p.x * 40, p.y * 50, p.z * 40) * 0.0004 : 0;
@@ -91,9 +67,66 @@ export function makeStaff(name, o) {
       if (ax < 0.26 && p.y > 0.78) { const w = (c, r) => Math.exp(-(((p.y - c) / r) ** 2)), v = ridge(noise3(Math.sin(an) * 3.4, p.y * 2.2, Math.cos(an) * 3.4 + 7)), h = ridge(noise3(p.x * 5 + p.y * 4, p.y * 17, p.z * 5)), pull = ridge(noise3((ax - 0.15) * 8 - (1.42 - p.y) * 9, (ax - 0.15) * 9 + (1.42 - p.y) * 6, p.z * 6 + Math.sign(p.x) * 5)); d += v * 0.0130 * w(0.90, 0.09) + h * 0.0090 * w(1.09, 0.08) + pull * 0.0120 * w(1.30, 0.13) + v * 0.007 * w(1.2, 0.15) - 0.003; }
       return fade * suit * d;
     },
-    parts(rig, lod) { if (lod) return lodPart(lod); return stdParts(rig, { neckY: rig.J.neck.y + 0.032, body: 0.0062, head: 0.0021, hand: 0.0040, wrist: 0.90, headBox: [-0.15, rig.J.neck.y + 0.010, -0.19, 0.15, rig.J.head.y + 0.25, 0.17] }); },
+    parts(rig, lod) { if (lod) return lodPart(lod); const nk = rig.J.neck.y; return stdParts(rig, { neckY: o.mouth ? nk - 0.050 : nk + 0.032, neckR: o.mouth ? 0.100 : 0, body: 0.0062, head: o.mouth ? 0.0019 : 0.0021, hand: 0.0040, wrist: 0.90, headBox: [-0.15, nk + (o.mouth ? -0.070 : 0.010), -0.19, 0.15, rig.J.head.y + 0.25, 0.17] }); },
   };
 }
-export const JONAH = makeStaff('jonah', { bulk: 0.97, belly: 0.0, age: 0.2, wide: 0.97, hair: 0.0045, open: 1.0, bag: true });
-export const MARCUS = makeStaff('marcus', { bulk: 1.07, belly: 0.026, age: 1.0, wide: 1.06, hair: 0.0025, open: 0.84, patch: true });
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// collar: a band round the neck and a leaf folded down over it, open at the throat
+function collar(p, c, o, opt) {
+  const { rx, rz, top, pt, gap, th = 0.0022, fall = 0.42, back = 0.030 } = o; p.push(custom([c.x - rx - 0.06, c.y - 0.09, c.z - rz - 0.06, c.x + rx + 0.06, c.y + top + 0.01, c.z + rz + 0.07], (x, y, z) => {
+    const X = x - c.x, Z = z - c.z, h0 = y - c.y, f = Math.atan2(Math.abs(X), Z), fr = Math.max(0, Math.cos(f)), h = h0 + fr * fr * 0.018 - Math.max(0, -Math.cos(f)) * 0.010, r = Math.hypot(X, Z), R = 1 / Math.hypot(Math.sin(f) / rx, Math.cos(f) / rz);
+    const op = (q) => (gap + q - f) * R, stand = Math.max(Math.abs(r - R + h * 0.12) - th, h - top, -0.030 - h, op(ss(0, top, h) * 0.10)), low = -(back - top) - pt * Math.exp(-(((f - gap - 0.42) / 0.36) ** 2)), u = top - h, leaf = Math.max((o.solid ? r - R - 0.0045 - u * fall - th : Math.abs(r - R - 0.0045 - u * fall) - th) * 0.9, h - top, (low - h) * 0.8, op(0.10 + u * 5.2 * 0.6));
+    const fold = Math.hypot(r - R - 0.0022, h - top) - 0.0040; return Math.min(stand, leaf, Math.max(fold, op(0.12)));
+  }, opt));
+}
+// People of the company above: shirt and trousers, some with a storeman's long coat over them.
+// slots: 0 skin, 1 upper cloth, 2 shoes and belt, 3 trousers, 4 hair, 5 coat, 6 buttons, 7 eyes and teeth
+export function makeCivil(name, o) {
+  const lk = { ...o, mouth: true, neckK: 0.0012, dressed: true }; let folds = null; const B = o.bulk, f = o.female ? 1 : 0, bust = (x, y, z) => f * 0.021 * Math.exp(-(((Math.abs(x) - 0.066) / 0.050) ** 2) - ((y - 1.268) / 0.055) ** 2) * ss(0, 0.06, z);
+  const DROP = [[0.90, 0.164 + f * 0.006, 0.122, 0.0], [0.98, 0.156, 0.116, 0.002], [1.05, 0.150 - f * 0.014, 0.113 - f * 0.006, 0.005], [1.16, 0.155 - f * 0.014, 0.116 - f * 0.005, 0.006], [1.27, 0.163 - f * 0.010, 0.120 - f * 0.004, 0.003], [1.38, 0.152 - f * 0.010, 0.110, -0.006], [1.47, 0.090, 0.074, -0.014]].map(([y, a, b, c]) => [y, a * B, b * B, c]);
+  const COAT = [[0.50, 0.212, 0.190, 0.002], [0.70, 0.198, 0.170, 0.002], [0.90, 0.188, 0.150, 0.003], [1.02, 0.172 - f * 0.010, 0.136 - f * 0.003, 0.004], [1.16, 0.176 - f * 0.012, 0.137 - f * 0.003, 0.006], [1.30, 0.186 - f * 0.010, 0.140 - f * 0.002, 0.002], [1.40, 0.172 - f * 0.010, 0.126, -0.006], [1.475, 0.108, 0.086, -0.014]].map(([y, a, b, c]) => [y, a * B, b * B, c]);
+  const open = (y) => 0.010 + Math.max(0, 1.0 - y) * 0.11 + Math.max(0, y - 1.20) * 0.24;
+  const shell = (T, y0, top) => (x, y, z) => { let i = 0; while (i < T.length - 2 && y > T[i + 1][0]) i++; const A = T[i], C = T[i + 1], t = Math.max(0, Math.min(1, (y - A[0]) / (C[0] - A[0]))), s = t * t * (3 - 2 * t), rx = A[1] + (C[1] - A[1]) * s, rz = A[2] + (C[2] - A[2]) * s, cz = A[3] + (C[3] - A[3]) * s; return Math.max((Math.hypot(x / rx, (z - cz) / rz) - 1) * Math.min(rx, rz) - bust(x, y, z), (y0 - y) * 0.9, y - top); };
+  const sh = shell(DROP, 0.935, 1.480), co = shell(COAT, 0.52, 1.488), all = ['hips', 'sp1', 'sp2', 'chest'];
+  return {
+    name,
+    sculpt(rig) {
+      const { J } = rig, p = [], cu = o.coat ? P.HAT : P.SUIT; torso(p, rig, { bulk: 0.93 * B, ease: 0, top: cu, bottom: P.TAPE, waist: 0.95, belly: 0.92 }); arms(p, rig, { bulk: 0.96 * B, ease: o.coat ? 0.011 : 0.003, mat: cu, fmat: o.coat ? cu : P.SKIN }); legs(p, rig, { bulk: 0.98 * B, ease: 0.016, mat: P.TAPE, end: 0.99, endR: 0.047 });
+      for (const [s, m] of SIDES) { const A = limb(J['uarm' + s], J['farm' + s], m), Fa = limb(J['farm' + s], J['hand' + s], m); p.push(roundCone(A.at(0.02, -0.004), A.at(0.95, 0, -0.005), (o.coat ? 0.062 : 0.057) * B, (o.coat ? 0.052 : 0.048) * B, { k: 0.034, mat: cu, bones: ['uarm' + s, 'clav' + s] }));
+        if (o.coat) { p.push(roundCone(A.at(0.98), Fa.at(0.84), 0.051 * B, 0.0425 * B, { k: 0.02, mat: cu, bones: ['farm' + s] })); p.push(cyl(Fa.at(0.80), Fa.at(0.915), 0.0430 * B, 0.004, { k: 0.004, mat: cu, bones: ['farm' + s, 'ftw' + s] })); p.push(cyl(Fa.at(0.90), Fa.at(0.945), 0.0330 * B, 0.003, { k: 0.001, mat: P.SUIT, bones: ['farm' + s, 'ftw' + s] })); }
+        else { p.push(cyl(A.at(0.93), Fa.at(0.17), 0.0490 * B, 0.006, { k: 0.010, mat: cu, bones: ['farm' + s, 'uarm' + s] })); p.push(cyl(Fa.at(0.02), Fa.at(0.20), 0.0505 * B, 0.004, { k: 0.002, mat: cu, bones: ['farm' + s] })); p.push(cyl(Fa.at(0.07), Fa.at(0.175), 0.0535 * B, 0.004, { k: 0.002, mat: cu, bones: ['farm' + s] })); p.push(roundCone(Fa.at(0.20), Fa.at(0.245), 0.040 * B, 0.039 * B, { op: 'sub', k: 0.002 })); p.push(roundCone(Fa.at(0.05), Fa.at(0.92), 0.0400 * B, 0.0270 * B, { k: 0.001, mat: P.SKIN, bones: ['farm' + s, 'ftw' + s] })); } }
+      if (o.coat) { p.push(custom([-0.28, 0.46, -0.26, 0.28, 1.53, 0.28], co, { k: 0.012, mat: P.HAT, bones: [...all, 'thighL', 'thighR'] })); p.push(custom([-0.16, 0.44, -0.02, 0.16, 1.56, 0.30], (x, y, z) => Math.max(Math.abs(x) - open(y), 0.035 - z, 0.45 - y), { op: 'sub', k: 0.003 })); }
+      p.push(custom([-0.24, 0.84, -0.20, 0.24, 1.52, 0.24], sh, { k: o.coat ? 0.001 : 0.022, mat: P.SUIT, bones: all }));
+      if (o.coat) { // lapels, pockets, and the belt loop across the back: cloth laid on cloth
+        const on = (reg, th, e = {}) => p.push(custom([-0.28, 0.60, -0.26, 0.28, 1.53, 0.28], (x, y, z) => Math.max(co(x, y, z) - th, -co(x, y, z) - 0.006, reg(Math.abs(x), y, x, z)), { k: 0.0015, mat: P.HAT, bones: all, ...e })), rc = (u, v, a, b, r) => { const q = Math.abs(u) - a + r, w = Math.abs(v) - b + r; return Math.min(Math.max(q, w), 0) + Math.hypot(Math.max(q, 0), Math.max(w, 0)) - r; };
+        on((a, y, x, z) => { const t = (y - 1.16) / 0.24, wd = 0.006 + 0.062 * Math.max(0, t) ** 0.9 * (t > 0.86 ? 1 - (t - 0.86) * 2.4 : 1); return Math.max(open(y) - a, (a - open(y) - wd) * 0.8, 1.16 - y, y - 1.425, 0.02 - z); }, 0.0052);
+        on((a, y, x, z) => z < 0.01 ? 0.05 : rc((a - 0.112) - (y - 0.86) * 0.05, y - 0.855, 0.056, 0.074, 0.010), 0.0038, { bones: ['hips', 'thighL', 'thighR'] }); on((a, y, x, z) => z < 0.01 ? 0.05 : rc((a - 0.112) - 0.004, y - 0.932, 0.058, 0.009, 0.004), 0.0062, { bones: ['hips'] }); on((a, y, x, z) => z < 0.02 || x < 0 ? 0.05 : rc(a - 0.092, y - 1.252, 0.038, 0.046, 0.006), 0.0034); p.push(roundCone(off(J.chest, 0.082, 0.02, 0.1420 + f * 0.012), off(J.chest, 0.084, 0.055, 0.1400 + f * 0.010), 0.0034, 0.0034, { k: 0.0008, mat: P.GEAR, bones: ['chest'] }));
+        on((a, y, x, z) => z > -0.03 ? 0.05 : rc(x, y - 1.045, 0.105, 0.019, 0.006), 0.0050);
+      } else { belt(p, off(J.sp1, 0, -0.085, 0), 0.003, 0.0165, 0.004, { k: 0.0015, mat: P.RUBBER, bones: ['hips', 'sp1'] }, 40); strap(p, [[off(J.chest, 0.055, 0.045, 0.13), V(0, 0, -1)], [off(J.chest, 0.100, 0.045, 0.12), V(-0.2, 0, -1)]], 0.046, 0.0016, { mat: P.SUIT, bones: ['chest'], k: 0.0015 }); }
+      for (const [s, m] of SIDES) { const t = limb(J['thigh' + s], J['shin' + s], m); p.push(roundCone(t.at(0.94, 0, 0.018), limb(J['shin' + s], J['foot' + s], m).at(0.10, 0, 0.012), 0.050 * B, 0.050 * B, { k: 0.03, mat: P.TAPE, bones: ['thigh' + s, 'shin' + s] })); }
+      liveHead(p, rig, P, lk);
+      const nr = f ? 0.0520 : 0.0605 * (o.wide ?? 1), N = off(J.neck, 0, 0.002, -0.008); collar(p, N, { rx: nr, rz: nr * 1.02, top: 0.026, pt: 0.030, gap: 0.26 + (o.coat ? 0.10 : 0) }, { k: 0.0012, mat: P.SUIT, bones: ['neck', 'chest'] });
+      if (o.coat) collar(p, off(N, 0, -0.006, 0), { rx: nr + 0.0165, rz: nr + 0.0165, top: 0.022, pt: 0.026, gap: 0.78, th: 0.0030, fall: 0.55, back: 0.046, solid: true }, { k: 0.0020, mat: P.HAT, bones: ['neck', 'chest'] });
+      hands(p, rig, { mat: P.SKIN, size: f ? 0.90 : 1.0 }); boots(p, rig, { mat: P.RUBBER, sole: P.RUBBER, w: f ? 0.92 : 1.0 }); return p;
+    },
+    follow: (x, y, z, rig) => y > rig.J.neck.y - 0.02 ? ['jaw', jawWeight(x - rig.J.head.x, y - rig.J.head.y, z - rig.J.head.z)] : ['jaw'],
+    paint(p, mw, ex, rig) { const H = rig.J.head; ex[1] = Math.max(0, 0.4 - p.y * 0.4); mouthPaint(p, mw, ex, H, lk); },
+    displace(p, rig) {
+      if (f && p.m[P.HAIR] > 0.5 && p.z < rig.J.head.z - 0.106) { const a = Math.atan2(p.x, p.y - rig.J.head.y - 0.102), r = Math.hypot(p.x, p.y - rig.J.head.y - 0.102); return noise3(a * 1.2 + r * 160, r * 90, 2) * 0.0026; } const su = p.m[P.SUIT] + p.m[P.TAPE], co = p.m[P.HAT], c = su + co; if (c < 0.05) return p.m[P.SKIN] > 0.5 ? noise3(p.x * 40, p.y * 50, p.z * 40) * 0.0003 : 0; folds ||= limbFolds(rig, { k: 0.9, stack: 0.86 }); const { J } = rig, an = Math.atan2(p.x, p.z), ax = Math.abs(p.x), fade = ss(0.015, 0.075, Math.abs(p.y - J.neck.y) + Math.max(0, ax - 0.09) * 2) * (p.y > J.neck.y + 0.0 ? 0 : 1); let d = foldAt(folds, p) * (co > 0.5 ? 0.60 : 0.66) + noise3(p.x * 8, p.y * 4, p.z * 8) * 0.0026;
+      if (ax < 0.28 && p.y > 0.5) { const w = (q, r) => Math.exp(-(((p.y - q) / r) ** 2)), v = ridge(noise3(Math.sin(an) * 2.6, p.y * 1.2, Math.cos(an) * 2.6 + 7)), pull = ridge(noise3((ax - 0.15) * 8 - (1.42 - p.y) * 9, (ax - 0.15) * 9 + (1.42 - p.y) * 6, p.z * 6 + Math.sign(p.x) * 5)); d += co * (v * 0.0085 * ss(1.0, 0.72, p.y) + pull * 0.0045 * w(1.30, 0.12)) + p.m[P.SUIT] * (ridge(noise3(p.x * 4 + p.y * 3, p.y * 15, p.z * 4)) * 0.0050 * w(1.0, 0.06) + v * 0.0034 * w(1.12, 0.12) + pull * 0.0036 * w(1.30, 0.12)); }
+      if (p.m[P.TAPE] > 0.5) { const q = (y, r) => Math.exp(-(((p.y - y) / r) ** 2)); d += ridge(noise3(p.x * 6, p.y * 19 + Math.sin(an) * 1.5, p.z * 6)) * (0.0060 * q(0.50, 0.06) + 0.0085 * q(0.13, 0.06) + 0.0040 * q(0.84, 0.05)); }
+      return fade * c * d;
+    },
+    parts(rig, lod) { if (lod) return lodPart(lod); const n = rig.J.neck.y; return stdParts(rig, { neckY: n - 0.050, neckR: 0.098, body: 0.0052, head: 0.00185, hand: 0.0034, wrist: 0.72, headBox: [-0.125, n - 0.070, -0.19, 0.125, rig.J.head.y + 0.25, 0.135] }); },
+  };
+}
+// inside of the mouth, teeth, tongue
+function mouthPaint(p, mw, ex, H, o) { const x = p.x - H.x, y = p.y - H.y, z = p.z - H.z; if (Math.abs(x) < 0.027 && y > 0.002 && y < 0.034 && z > 0.035 && faceOf(o.face || o)(x, y, z) < -0.0034) ex[2] = 1; if (mw[P.EYE] > 0.4 && y < 0.05) { ex[3] = 1; ex[2] = 0; } }
+const JF = { age: 0.12, wide: 0.97, hair: 0.0110, open: 1.12, lips: 1.10, chin: 0.9, cheek: 1.0, nose: { len: 0.96, wide: 1.06 }, recede: 0.0, hairline: 0.160 }, MF = { age: 0.95, wide: 1.06, jaw: 1.06, hair: 0.0030, open: 0.84, lips: 0.72, chin: 1.3, cheek: 1.1, brow: 1.4, nose: { len: 1.10, wide: 1.10, hump: 1 }, recede: 1.0, hairline: 0.170 };
+export const JONAH0 = makeCivil('jonah0', { bulk: 0.97, ...JF });
+export const MARCUS0 = makeStaff('marcus0', { bulk: 1.07, belly: 0.026, patch: true, ...MF, mouth: true });
+export const MAN = makeCivil('man', { bulk: 1.02, age: 0.55, wide: 1.02, jaw: 1.03, hair: 0.0085, open: 0.9, lips: 0.9, brow: 1.15, nose: { len: 1.04, wide: 1.0 }, recede: 0.55, hairline: 0.163, coat: true });
+export const WOMAN = makeCivil('woman', { bulk: 0.90, age: 0.22, wide: 0.99, hair: 0.0120, open: 1.22, lips: 0.95, cheek: 1.0, chin: 0.8, nose: { len: 0.96, up: 0.4 }, hairline: 0.158, coat: true, female: true });
+export const JONAH = makeStaff('jonah', { bulk: 0.97, belly: 0.0, ...JF, hair: 0.0045, face: JF, bag: true });
+export const MARCUS = makeStaff('marcus', { bulk: 1.07, belly: 0.026, ...MF, face: MF, patch: true });
 void mix;
