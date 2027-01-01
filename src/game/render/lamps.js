@@ -18,9 +18,18 @@ export const lampU = {
   tKey: { value: noKey }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) },
   // baked light volumes: A = the hall, B = everything indoors (offices are stored behind the lower level)
   tGA0: { value: null }, tGA1: { value: null }, tGB0: { value: null }, tGB1: { value: null },
-  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uKN: { value: 6 }, uFr: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
+  uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uKN: { value: 6 }, uQuad: { value: 0 }, uFr: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },
 };
 export const PIT = -9.5;
+// Shaders are worked out for two by two points at a time, and a point may ask how a value differs from its neighbours'. Some
+// machines answer each point for itself (1), some give all four the differences of one row and one column (2, 3). Found out
+// once, at the start: it decides how the four may share their shadow samples (uQuad; 0: they do not)
+export function quadTest(r) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const u = { k: { value: 0 } }, m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform float k; void main() { vec2 p = floor(gl_FragCoord.xy); if (k > 2.5) p.y = 1.0 - p.y; float a = (1.0 - p.x) * (1.0 - p.y), b = p.x * (1.0 - p.y), c = (1.0 - p.x) * p.y, v = p.x * p.y, dv = abs(dFdx(v)), ev = abs(dFdy(v)), da = abs(dFdx(a)), db = abs(dFdx(b)), dc = abs(dFdy(c)); gl_FragColor = k < 1.5 ? vec4(abs(dv - p.y) < 0.1 ? 1.0 : 0.0, abs(ev - p.x) < 0.1 ? 1.0 : 0.0, 1.0, 1.0) : vec4(da, db, dc, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
+  const q = new THREE.Mesh(g, m), s = new THREE.Scene(), c = new THREE.Camera(), t = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false }), o = r.getRenderTarget(), b = new Uint8Array(16); q.frustumCulled = false; s.add(q); lampU.uQuad.value = 0;
+  for (let k = 1; k < 4 && !lampU.uQuad.value; k++) { u.k.value = k; r.setRenderTarget(t); r.render(s, c); r.readRenderTargetPixels(t, 0, 0, 2, 2, b); if (b.every((v) => v > 200)) lampU.uQuad.value = k; }
+  r.setRenderTarget(o); t.dispose(); m.dispose(); g.dispose(); return lampU.uQuad.value;
+}
 
 export const LAMP_GLSL = /* glsl */ `
 uniform float uTime, uFloodI, uDeckI, uRoadI, uAlarm, uFill;
@@ -28,25 +37,43 @@ uniform vec3 uDark;
 uniform vec4 uSpotP[5]; uniform vec4 uSpotD[5]; uniform vec3 uSpotC[5]; uniform vec4 uFireP[8]; uniform vec3 uFireC[8];
 precision highp sampler3D;
 uniform sampler3D tGA0, tGA1, tGB0, tGB1; uniform vec3 uGA0, uGA1, uGB0, uGB1; uniform float uGBz, uOffice, uCorr;
-precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex, uFr; uniform int uKN; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8];
+precision highp sampler2DShadow; uniform sampler2DShadow tKey; uniform float uKTex, uFr; uniform int uKN; uniform float uQuad; uniform vec4 uKP[8], uKD[8], uKC[8]; uniform mat4 uKM[8];
 #ifdef SSS
 vec3 gSoftN; float gSoft = 0.0;
 #endif
+float keyAt(vec2 u, vec2 tile, float z) { return textureLod(tKey, vec3((clamp(u, vec2(uKTex), vec2(1.0 - uKTex)) + tile) * vec2(0.25, 0.5), z), 0.0); }
+#ifdef KEYROT
+vec3 gFace; float gWide;   // which way the surface really faces, without its relief; 1: the last shadow asked for was a soft one, made of scattered samples
+#endif
 float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
+#ifdef KEYROT
+  N = gFace;   // relief must not fray the edge of a shadow
+#endif
   vec3 Pk = P + N * (0.010 + 0.010 * r * (1.0 - nl));
 #ifdef SSS
   // the body that casts is coarse and its face does not move: on skin it must not draw blobs of itself. What is left are
   // the shadows of things a hand's breadth away, hat, chin, other people; the small ones come from the picture (post.js)
   Pk += (gSoftN * 0.016 + normalize(uKP[i].xyz - P) * 0.030) * gSoft;
 #endif
-  vec4 q = uKM[i] * vec4(Pk, 1.0); if (q.w <= 0.0) return 1.0; q.xyz = q.xyz / q.w * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return 1.0;
+  vec4 q = uKM[i] * vec4(Pk, 1.0); if (q.w <= 0.0) return 1.0; vec3 nd = q.xyz / q.w; q.xyz = nd * 0.5 + 0.5; float e = max(abs(q.x - 0.5), abs(q.y - 0.5)); if (e > 0.492) return 1.0;
   vec2 tile = vec2(float(i % 4), float(i / 4)); float s = 0.0;
 #ifdef KEYROT
-  // what casts the shadow close by draws a hard edge, what hangs far away a soft one: ask again as if this point stood a good part nearer the lamp
-  float zv = 1.0 - q.z, rad; { float n1 = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 17.0, vec2(0.06711056, 0.00583715))) + uFr * 1.7) * 6.2832; vec2 o = vec2(cos(n1), sin(n1)) * 4.5 * uKTex; float z1 = 1.0 - zv * 1.30, z2 = 1.0 - zv * 1.06; vec2 ua = clamp(q.xy + o, vec2(uKTex), vec2(1.0 - uKTex)), ub = clamp(q.xy - o, vec2(uKTex), vec2(1.0 - uKTex)); float f1 = texture(tKey, vec3((ua + tile) * vec2(0.25, 0.5), z1)) + texture(tKey, vec3((ub + tile) * vec2(0.25, 0.5), z1)), f2 = texture(tKey, vec3((ua + tile) * vec2(0.25, 0.5), z2)) + texture(tKey, vec3((ub + tile) * vec2(0.25, 0.5), z2)); rad = 1.5 + 1.6 * (2.0 - f2) * 0.5 + 5.0 * (2.0 - f1) * 0.5; }
-  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr); for (int k = 0; k < 9; k++) { if (k >= uKN) break; float t = a + float(k) * 2.39996, d = sqrt((float(k) + 0.5) / float(uKN)) * rad * uKTex; vec2 u = clamp(q.xy + vec2(cos(t), sin(t)) * d, vec2(uKTex), vec2(1.0 - uKTex)); s += texture(tKey, vec3((u + tile) * vec2(0.25, 0.5), q.z)); } s /= float(uKN);
+  // how the depth of this very surface changes across the map: every sample is compared with where the surface would be
+  // there, so a wide filter does not darken a wall that the light only grazes
+  vec2 g = vec2(0.0); { vec3 t1 = normalize(cross(N, abs(N.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(N, t1); vec4 a4 = uKM[i] * vec4(t1, 0.0), b4 = uKM[i] * vec4(t2, 0.0); vec3 da = a4.xyz - nd * a4.w, db = b4.xyz - nd * b4.w; float dt = da.x * db.y - da.y * db.x; if (abs(dt) > 1e-6) g = vec2(db.y * da.z - da.y * db.z, da.x * db.z - db.x * da.z) / dt; }
+  float zv = 1.0 - q.z, lim = zv * 0.35;
+  // the edge itself: a small smooth tent that lies still on the map, so there is nothing in it to flicker or to show a pattern
+  { vec2 m = q.xy / uKTex, b = floor(m + 0.5), f = m + 0.5 - b, w0 = 3.0 - 2.0 * f, w1 = 1.0 + 2.0 * f, o0 = (b - 0.5 + (2.0 - f) / w0 - 1.0) * uKTex, o1 = (b - 0.5 + f / w1 + 1.0) * uKTex, d0 = o0 - q.xy, d1 = o1 - q.xy;
+    s = (w0.x * w0.y * keyAt(o0, tile, q.z + clamp(dot(g, d0), -lim, lim)) + w1.x * w0.y * keyAt(vec2(o1.x, o0.y), tile, q.z + clamp(dot(g, vec2(d1.x, d0.y)), -lim, lim)) + w0.x * w1.y * keyAt(vec2(o0.x, o1.y), tile, q.z + clamp(dot(g, vec2(d0.x, d1.y)), -lim, lim)) + w1.x * w1.y * keyAt(o1, tile, q.z + clamp(dot(g, d1), -lim, lim))) / 16.0; }
+  // what hangs well above the surface throws a soft edge. Four feelers say whether there is such a thing close by; only there is it worth asking more
+  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr), f2 = 0.0, f1 = 0.0; vec2 c = vec2(cos(a), sin(a));
+  for (int k = 0; k < 4; k++) { vec2 o = c * ((k & 1) == 0 ? 7.0 : 3.5) * uKTex; f2 += keyAt(q.xy + o, tile, 1.0 - (zv - clamp(dot(g, o), -lim, lim)) * 1.07); c = vec2(-c.y, c.x); }
+  if (f2 < 3.99 && f2 + s > 0.01) {
+    for (int k = 0; k < 4; k++) { vec2 o = c * ((k & 1) == 0 ? 7.0 : 3.5) * uKTex; f1 += keyAt(q.xy + o, tile, 1.0 - (zv - clamp(dot(g, o), -lim, lim)) * 1.32); c = vec2(-c.y, c.x); }
+    float rad = (2.6 + 5.4 * clamp((4.0 - f1) / (4.0 - f2), 0.0, 1.0)) * uKTex, nt = float(uKN + 3), jr = fract(a * 1.618); s = 0.0; gWide = 1.0;
+    for (int k = 0; k < 12; k++) { if (k >= uKN + 3) break; float t = a + float(k) * 2.39996; vec2 o = vec2(cos(t), sin(t)) * sqrt((float(k) + jr) / nt) * rad; s += keyAt(q.xy + o, tile, q.z + clamp(dot(g, o), -lim, lim)); } s /= nt; }
 #else
-  s = textureLod(tKey, vec3((clamp(q.xy, vec2(uKTex), vec2(1.0 - uKTex)) + tile) * vec2(0.25, 0.5), q.z), 0.0);
+  s = keyAt(q.xy, tile, q.z);
 #endif
   return mix(s, 1.0, smoothstep(0.455, 0.492, e));
 }
@@ -86,6 +113,9 @@ void giAt(vec3 P, vec3 N, out vec3 R0, out vec3 D) {
 }
 void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spec) {
   diff = vec3(0.022, 0.023, 0.024); spec = vec3(0.0); vec3 R0, D; giAt(P, N, R0, D);
+#ifdef KEYROT
+  { vec3 f = cross(dFdx(P), dFdy(P)); float l = dot(f, f); gFace = l > 1e-26 ? f * inversesqrt(l) : N; if (dot(gFace, Vd) < 0.0) gFace = -gFace; }
+#endif
   float r = clamp(length(D), 0.0, 0.96); vec3 L = D / max(r, 1e-3); float q = max(0.5 + 0.5 * dot(L, N), 1e-4), p = 1.0 + 2.0 * r, a0 = (1.0 - r) / (1.0 + r);
   diff += R0 * (a0 + (1.0 - a0) * (p + 1.0) * pow(q, p));
 #ifdef HAIRKK
@@ -93,19 +123,37 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
 #else
   { vec3 H = normalize(L + Vd); float a = max(rough * rough, 0.03), nh = max(dot(N, H), 0.0), a2 = a * a, den = nh * nh * (a2 - 1.0) + 1.0; spec += R0 * 4.0 * r * max(dot(N, L), 0.0) * min(a2 / (3.1416 * den * den), 14.0) * 0.045 * (1.0 + 4.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); spec += R0 * (1.0 - rough) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); }
 #endif
+#if defined(SSS)
+#define NLMIN -0.20 * gSoft
+#elif defined(HAIRKK)
+#define NLMIN -0.30
+#else
+#define NLMIN 0.0
+#endif
   {
+#ifdef KEYROT
+    // all shadows first. Four neighbouring points have each scattered their samples differently: where the edge is soft they
+    // share what they found, which is as good as four times the samples and leaves no dots
+    float ks8[8], kw8[8];
+    for (int i = 0; i < 8; i++) { ks8[i] = 1.0; kw8[i] = 0.0; if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk); if (nl <= NLMIN) continue; float cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0), wn = 1.0 - rr / uKP[i].w; if (cn * cn * (3.0 - 2.0 * cn) * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w * uKC[i].y < 0.002) continue; gWide = 0.0; ks8[i] = keyShadow(i, P, N, rr, max(nl, 0.0)); kw8[i] = gWide; }
+    if (uQuad > 0.5) { vec2 o = mod(floor(gl_FragCoord.xy), 2.0), h = o - 0.5; vec4 a = vec4(ks8[0], ks8[1], ks8[2], ks8[3]), b = vec4(ks8[4], ks8[5], ks8[6], ks8[7]);
+      if (uQuad < 1.5) { a -= h.x * dFdx(a); b -= h.x * dFdx(b); a -= h.y * dFdy(a); b -= h.y * dFdy(b); }
+      else { if (uQuad > 2.5) o.y = 1.0 - o.y; float m0 = (1.0 - o.x) * (1.0 - o.y), m1 = o.x * (1.0 - o.y), m2 = (1.0 - o.x) * o.y, own = o.x * o.y * 0.25; a = mix((abs(dFdx(a * m0)) + abs(dFdx(a * m1)) + abs(dFdy(a * m2))) / 3.0, a, own); b = mix((abs(dFdx(b * m0)) + abs(dFdx(b * m1)) + abs(dFdy(b * m2))) / 3.0, b, own); }
+      for (int i = 0; i < 8; i++) ks8[i] = mix(ks8[i], i < 4 ? a[i & 3] : b[i & 3], kw8[i]); }
+#endif
     for (int i = 0; i < 8; i++) { // the fixtures themselves, each with its shadow
       if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk), cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w;
 #ifdef SSS
       // what the lamp throws on chest, table and floor comes back to a face from the other side
-      diff += uKC[i].rgb * vec3(1.0, 0.94, 0.86) * I * gSoft * 0.065 * (0.55 - 0.45 * dot(gSoftN, Lk)); if (nl <= -0.20 * gSoft) continue;
-#elif defined(HAIRKK)
-      if (nl <= -0.30) continue;
-#else
-      if (nl <= 0.0) continue;
+      diff += uKC[i].rgb * vec3(1.0, 0.94, 0.86) * I * gSoft * 0.065 * (0.55 - 0.45 * dot(gSoftN, Lk));
 #endif
-
-      if (I * uKC[i].y < 0.002) continue; float ks = keyShadow(i, P, N, rr, max(nl, 0.0)); vec3 E = uKC[i].rgb * I * ks * max(nl, 0.0);
+      if (nl <= NLMIN) continue; if (I * uKC[i].y < 0.002) continue;
+#ifdef KEYROT
+      float ks = ks8[i];
+#else
+      float ks = keyShadow(i, P, N, rr, max(nl, 0.0));
+#endif
+      vec3 E = uKC[i].rgb * I * ks * max(nl, 0.0);
 #ifdef SSS
       diff += uKC[i].rgb * I * skinN(nl, Lk) * mix(vec3(ks), pow(vec3(ks), vec3(0.95, 1.0, 1.02)), gSoft); if (nl <= 0.0) continue;
 #elif defined(HAIRKK)
