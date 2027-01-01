@@ -79,7 +79,7 @@ ${frag ? LAMP_GLSL + CAMO : ''}
 void main() { ${frag ? `vec3 n = normalize(vN), d, s, c = vC; float px = length(fwidth(vB.xyz)), cl = clamp(vK.x, 0.0, 1.0), hd = clamp(vK.y, 0.0, 1.0), near = 1.0 - smoothstep(0.002, 0.012, px);
   if (cl > 0.02) c = mix(c, camo(c, vB.xyz, vB.w), cl);
   float h = (vn3(vB.xyz * vec3(26.0, 17.0, 26.0) + vB.w) * 0.010 + vn3(vB.xyz * 95.0) * 0.0022) * (1.0 - hd * 0.85) * near; vec3 px1 = dFdx(vP), py1 = dFdy(vP), r1 = cross(py1, n), r2 = cross(n, px1); float det = dot(px1, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2), nn = abs(det) * n - g; float l2 = dot(nn, nn); if (l2 > 1e-20 && l2 < 1e20) n = nn * inversesqrt(l2);
-  vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55), wear = smoothstep(0.90, 1.02, vA) * hd; c = mix(c, c * 2.2 + 0.012, wear * 0.5); c *= 0.86 + 0.28 * vn3(vB.xyz * 7.0 + vB.w); c = mix(c, vec3(0.30, 0.285, 0.26), smoothstep(0.55, 0.0, vB.y) * (0.25 + 0.5 * vn3(vB.xyz * 19.0)) * step(0.01, vK.x + vK.y) * 0.7);
+  vec3 V = normalize(cameraPosition - vP); float ao = mix(vA, vA * vA, 0.55), wear = smoothstep(0.90, 1.02, vA) * hd; c = mix(c, c * 2.2 + 0.012, wear * 0.5); c *= 0.86 + 0.28 * vn3(vB.xyz * 7.0 + vB.w); c = mix(c, vec3(0.30, 0.285, 0.26), smoothstep(0.34, 0.0, vB.y) * (0.15 + 0.6 * vn3(vB.xyz * 19.0)) * step(0.01, vK.x + vK.y) * 0.45);
   hallLight(vP, n, V, mix(0.72, 0.32, hd), d, s); gl_FragColor = vec4(c * d * ao + s * ao * mix(0.5, 1.9, hd), 1.0);` : 'gl_FragColor = vec4(vC, 1.0);'} }`,
   });
 }
