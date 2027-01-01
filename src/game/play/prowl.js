@@ -22,6 +22,8 @@ export class Prowl {
   start(x, z, yaw, leg = 0) {
     const b = this.z.b; this.z.hide(); this.z.st = 'prowl'; b.group.visible = true; b.place(cx(z) + x, 0, z, yaw); this.leg = leg; this.set('drag'); this.span = 3.2; this.heard = 0; this.box.visible = true; this.held = 1; this.T.set(b.pos.x - Math.sin(yaw) * 0.75, 0, b.pos.z - Math.cos(yaw) * 0.75); this.v = 0; this.face = 0; this.calm = 0; this.mark = null; this.at = false; this.want = null; this.reach = false; this.paw = 0; this.pawZ = undefined;
     if (!this.ring) { const G = new Geo(1e5), P = Array.from({ length: 25 }, (_, i) => [Math.cos(i / 24 * K * 2) * 0.0132, 0, Math.sin(i / 24 * K * 2) * 0.0125]); G.path(P, 0.0021, { ...MAT.steel, c: [0.62, 0.42, 0.14], m: 1, r: 0.22 }, 8); this.ring = G.build(this.g.stage.up.mat, { dynamic: true }); this.ring.traverse((o) => { o.userData.noBake = true; o.frustumCulled = false; }); this.g.scene.add(this.ring); } this.ring.visible = true;
+    // it has been at this for a while when it is first seen: bent over the handle, not on the way down to it
+    this.warm = true; for (let i = 0; i < 40; i++) this.update(1 / 60); this.warm = false; this.t = 0; this.heard = 0;
   }
   stop() { this.st = 'off'; this.z.hide(); if (this.ring) this.ring.visible = false; }
   set(st, span) { this.st = st; this.t = 0; if (span) this.span = span; }
@@ -65,6 +67,6 @@ export class Prowl {
   }
   // cardboard and tin over old boards: short, uneven, loudest when it breaks loose
   scrape(v, dt) {
-    this.g.sfx?.haul(this.T, v); void dt;
+    if (!this.warm) this.g.sfx?.haul(this.T, v); void dt;
   }
 }

@@ -13,6 +13,7 @@ import { loadGeometry } from '../assets.js';
 import { hangSuits } from './suits.js';
 import { makeRig, BONE_INDEX } from '../sculpt/rig.js';
 import { TABLES } from '../render/skin.js';
+import { Poise } from './posts.js';
 import { lampU } from '../render/lamps.js';
 import { clamp, smooth, wrap } from '../actor/ik.js';
 
@@ -62,6 +63,8 @@ export class Stage {
   // put a man somewhere doing something
   man(i, o) { const T = this.troops, q = i * 4; if (o.x !== undefined) T.A[q] = o.x; if (o.z !== undefined) T.A[q + 2] = o.z; if (o.x !== undefined || o.z !== undefined) { const s = this.ps[i][1]; s[0] = T.A[q]; s[1] = T.A[q + 2]; } if (o.yaw !== undefined) T.A[q + 3] = o.yaw; if (o.clip !== undefined) { T.mind.do(i, o.clip); if (o.x !== undefined || o.z !== undefined) T.mind.M[i].k = 1; } if (this.going) delete this.going[i]; }
   hush(k) { this.quiet = k; }
+  // what the guards do while they only stand there (posts.js)
+  get poise() { return this._poise ||= new Poise(this.troops.mind); }
   // where the cage is: z of its middle, height of its floor
   home(z, y) { const c = this.cage.root; c.position.set(cx(z), y, z); c.rotation.y = yawAt(z); c.updateMatrixWorld(true); }
   update(dt, cam) {

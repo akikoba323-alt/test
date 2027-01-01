@@ -32,6 +32,7 @@ const count = (st) => (b, k, dt) => { // a pencil that taps once for every head.
 };
 
 const REST = { irena: 'focus', holt: 'stern', woman1: 'tired', man1: 'tired', man2: 'worry' }, HEAR = { worry: 'worry', fear: 'worry', sad: 'sad', angry: 'doubt', stern: 'focus', wry: 'warm', warm: 'warm', doubt: 'doubt' };
+const creep = new THREE.Vector3();
 export class Story {
   constructor(g) { this.g = g; this.reset(); }
   reset(from = 'start') {
@@ -244,7 +245,7 @@ export class Story {
 
   update(dt) {
     const g = this.g, { hero, cam, ui, mate } = g; this.dt = dt; { const on = mate.writeT > -0.3 && !mate.noBoard; if (on && !g.pen2) mate.b.b.handR.add(g.pen2 = g.pen.clone()); if (g.pen2) g.pen2.visible = on; } this.react(dt); for (const t of this.timers) t[0] -= dt; for (const t of this.timers.filter((q) => q[0] <= 0)) t[1](); this.timers = this.timers.filter((q) => q[0] > 0); hero.talk = Math.max(0, (hero.talk || 0) - dt); if (this.dead) { this.dead = false; this.tries = (this.tries || 0) + 1; this.reset(this.cp === 'walk' ? 'run' : this.cp); return; } this.black = damp(this.black, this.fade, this.blackRate ?? 1.5, dt); this.quake = Math.max(0, this.quake - dt * 0.8);
-    if (this.prowl) this.prowl.update(dt); this.each?.(dt);
+    if (this.prowl) this.prowl.update(dt); this.each?.(dt); { const P = g.stage.poise; if (!P.folk.length) P.folk = [hero.b, mate.b]; } { const s = this.shot; if (s?.push) s.pos.addScaledVector(creep.subVectors(s.look, s.pos).normalize(), s.push * dt); }
     // the telephone nobody answers
     if (this.calling && (this.calling.t -= dt) <= 0) { this.calling.t = 4.6; g.sfx?.ring(this.calling.p, this.calling.k ?? 1); }
     if (this.ride) cam.trauma = Math.max(cam.trauma, 0.16 + noise2(g.time * 3, 2) * 0.05);
