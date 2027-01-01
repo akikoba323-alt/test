@@ -23,28 +23,6 @@ export function holdRifle(body, p, aimYaw = 0, aimPitch = 0) {
 const n = (t, s) => noise2(t, s), smooth01 = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
 // pelvis at height h above the floor, each boot [sideways, forward] of it
 const sit = (b1, h, L, R) => { b1.hipOff.set(0, h - (b1.P.hipY - 0.014), 0); b1.stand.L = L; b1.stand.R = R; b1.look.w = 0; };
-export function reach(body, t, k, up, seed) {
-  // arms thrown up / out toward whatever made the noise, fingers clawing
-  const A = body.add, w = k;
-  for (const [s, i] of [['L', 1], ['R', -1]]) {
-    const f = n(t * 1.9 + seed, i * 3) * 26, g = Math.sin(t * (3.1 + i * 0.4) + seed + i) * 14;
-    A['clav' + s] = [0, 0, i * 16 * w * up]; A['uarm' + s] = [-(up * 142 + (1 - up) * 78 + f) * w, i * 8 * w, i * (6 + g * 0.4) * w]; A['farm' + s] = [(-18 + g) * w + 6 * w, 0, 0]; A['hand' + s] = [-24 * w + f * 0.5, 0, 0];
-    body.hand[s].grip = 0.32 + 0.3 * Math.sin(t * 4.3 + i + seed);
-  }
-  body.look.pitch = -0.75 * up * w; A.chest = [-13 * up * w, n(t, seed) * 10, n(t * 1.3, seed + 4) * 6]; A.sp2 = [-7 * up * w, 0, 0]; body.jaw = 0.4 + 0.6 * Math.max(0, n(t * 2.2, seed + 9)) * w;
-}
-export const DEAD_CLIPS = [
-  { style: DEAD_STYLE, seed: 1, pose: (b1, t) => { b1.jaw = 0.4; b1.look.pitch = 0.35; b1.add.head = [10, 0, n(t * 0.5, 1) * 14]; } },
-  { style: { ...DEAD_STYLE, sway: 3.4 }, seed: 4, pose: (b1, t) => { b1.look.yaw = n(t * 0.7, 3) * 0.9; b1.jaw = 0.7; b1.add.uarmL = [-24 + n(t, 2) * 18, 0, 6]; } },
-  { style: DEAD_STYLE, seed: 7, pose: (b1) => { b1.vel.set(0, 0, 0.55); b1.jaw = 0.5; } },
-  { style: DEAD_STYLE, seed: 9, pose: (b1, t) => reach(b1, t, 1, 1, 2) },
-  { style: { ...DEAD_STYLE, sway: 4 }, seed: 12, pose: (b1, t) => { reach(b1, t * 1.25, 1, 0.82, 11); b1.look.yaw = n(t, 5) * 0.4; } },
-  { style: { ...DEAD_STYLE, sway: 4 }, seed: 15, pose: (b1, t) => { reach(b1, t * 1.3, 1, 0.35, 23); b1.vel.set(0, 0, 0.35); b1.crouchT = 0.25; } },
-  // hauling itself up over the others
-  { style: { ...DEAD_STYLE, sway: 3 }, seed: 18, pose: (b1, t) => { const s = Math.sin(t * 3.14159); reach(b1, t, 1, 0.75, 31); b1.crouchT = 0.75 + 0.2 * s; b1.add.uarmL[0] -= 26 * s; b1.add.uarmR[0] += 26 * s; b1.add.hips = [26, 0, s * 9]; } },
-  // falling
-  { style: { ...DEAD_STYLE, sway: 3 }, seed: 21, pose: (b1, t) => { reach(b1, t * 2.4, 1, 0.7, 41); b1.add.thighL = [-30, 0, 0]; } },
-];
 // Behind bars. The bars stand BAR ahead of the front row; whoever is there is being pushed from behind.
 export const BAR = 0.36;
 const put = (b1, s, x, y, z, grip, px, py) => { const h = b1.hand[s]; h.q = null; h.w = 1; h.grip = grip; h.p.set(x, y, z).add(b1.pos); h.pole = (h.pole || V()).set(px, py, -0.35); };
