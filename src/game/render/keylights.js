@@ -8,7 +8,7 @@ export class KeyLights {
   constructor(renderer, lamps, size = 1024) {
     quadTest(renderer); this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
     this.rt = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rt.scissorTest = true; { const e = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); this.rs = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: e, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rs.scissorTest = true; } lampU.tKey.value = d; lampU.uKTex.value = 1 / size;
-    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.actors = []; this.extra = []; this.skin = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
+    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.actors = []; this.skin = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
     this.lamps = lamps.map((l) => this.make(l));
     this.slots = new Array(N).fill(null);
   }
@@ -28,7 +28,9 @@ export class KeyLights {
   // root: set pieces drawn with the set material; crowds: Horde instances
   cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat && !o.userData.noCast) this.solid.push(o); }); this.crowd = crowds; this.still = this.solid.map((o) => ({ o, s: this.sign(o) })); this.moving = []; }
   // where a piece stands and whether it is there at all; a piece that ever changes stops being part of the still set
-  sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14]]; }
+  sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14], o.userData.ver || 0]; }   /* ver: counted up by whoever changes the shape of a piece */
+  // whether a piece that moves can throw a shadow in the light of this lamp at all
+  near(o, k) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return _p.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(k.p) < k.l.range + g.boundingSphere.radius * 1.5 + 0.5; }
   // whole floors and rooms are shown and hidden now and then, all through the story: that is not moving. Only what blinks
   // (again and again within a second) is. And what has been put down and left alone for three seconds belongs to the still set
   // again, or after an hour every box somebody has touched would be drawn into every lamp, every time
@@ -51,11 +53,12 @@ export class KeyLights {
   }
   draw(k) {
     const { r, rt, rs, size } = this, x = (k.slot % COLS) * size, y = Math.floor(k.slot / COLS) * size, S = this.scene, gl = r.getContext();
-    if (k.root) { this.put(rt, x, y); r.clear(false, true, false); S.children.length = 0; for (const o of k.own) if (this.sign(o)[0]) S.children.push(o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; this.people(k); return; }
+    // a lamp that hangs in the cage travels with the cage: seen from it the cage stands still, until a gate is moved
+    if (k.root) { const R = k.root.matrixWorld.elements; let h = 0; for (let i = 0; i < k.own.length; i++) { const q = this.sign(k.own[i]); h = (h * 31 + q[0] * 7 + Math.round((q[4] - R[12]) * 400) * 3 + Math.round((q[5] - R[13]) * 400) * 5 + Math.round((q[6] - R[14]) * 400) * 11 + Math.round(q[1] * 400) * 13 + Math.round(q[2] * 400) * 17) | 0; } if (h !== k.seal) { k.seal = h; k.kept = -1; } }
     // the set does not move, so its depth is drawn once per lamp and copied
-    if (k.kept !== k.slot) { this.put(rs, x, y); r.clear(true, true, false); S.children.length = 0; for (const q of this.still) if (q.s[0]) S.children.push(q.o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; for (const q of this.lamps) if (q !== k && q.kept === k.slot) q.kept = -1; k.kept = k.slot; }
+    if (k.kept !== k.slot) { this.put(rs, x, y); r.clear(true, true, false); S.children.length = 0; if (k.root) { for (const o of k.own) if (this.sign(o)[0]) S.children.push(o); } else for (const q of this.still) if (q.s[0]) S.children.push(q.o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; for (const q of this.lamps) if (q !== k && q.kept === k.slot) q.kept = -1; k.kept = k.slot; }
     this.put(rt, x, y); const F = (t) => r.properties.get(t).__webglFramebuffer; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F(rs)); gl.blitFramebuffer(x, y, x + size, y + size, x, y, x + size, y + size, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F(rt));
-    S.children.length = 0; for (const o of this.moving) if (this.sign(o)[0]) S.children.push(o); for (const o of this.extra) if (o.visible) S.children.push(o); if (S.children.length) { S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; }
+    if (k.root) { this.people(k); return; } S.children.length = 0; for (const o of this.moving) if (this.sign(o)[0] && this.near(o, k)) S.children.push(o); if (S.children.length) { S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; }
     this.people(k);
     for (const h of this.crowd) { h.depth(true); S.children.push(h.group); } if (this.crowd.length) r.render(S, k.c); for (const h of this.crowd) h.depth(false); S.children.length = 0;
   }
