@@ -294,7 +294,7 @@ export class Body {
     }
     const P = v3.setFromMatrixPosition(B.sp2.matrixWorld), add = sv.set(0, 0, 0);
     for (const s of ['L', 'R']) { const h = E[s]; if (h.w < 0.05) continue; v1.copy(h.p); if (h.qw > 0.002) v1.addScaledVector(sw.set(0, 0.075, 0).applyQuaternion(h.q), h.qw); const S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld); v1.sub(S0); const l = v1.length(), e = clamp(l - full, 0, 0.3) * h.w; if (e <= 0) continue; S0.sub(P); const r2 = Math.max(0.05, S0.lengthSq()); add.add(S0.cross(v1.multiplyScalar(e / l)).divideScalar(r2)); }
-    add.applyAxisAngle(UP, -this.yaw); W.addScaledVector(add, Math.min(0.5, dt * 9)).multiplyScalar(Math.exp(-dt * 0.7)); const m = W.length(); if (m > 0.62) W.multiplyScalar(0.62 / m);
+    add.applyAxisAngle(UP, -this.yaw); W.addScaledVector(add, Math.min(0.5, dt * 15)).multiplyScalar(Math.exp(-dt * 0.7)); const m = W.length(); if (m > 0.62) W.multiplyScalar(0.62 / m);
   }
   // hand.p is the palm contact point in world space, hand.q the world rotation of the hand
   solveHand(s) {
