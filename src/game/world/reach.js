@@ -64,7 +64,7 @@ class Arm {
     // he is in the way: they give, and go by on the side that is nearer to the one they want
     let soft = 0; if (body) for (let pass = 0; pass < 2; pass++) man.limbs.forEach(([A0, A1, rr], j) => { for (const [k, lim] of [[0.085, 0.052], [0.165, 0.030], [-0.02, 0.036], [-0.13, 0.044]]) {
       if (k < -0.1 && !(this.near > 0.3)) continue; const mine = held > 0 && j === man.hand; u.copy(T).sub(G); const l = u.length() || 1; u.divideScalar(l); d.copy(T).addScaledVector(k > 0 && this.near > 0.3 ? this.H : k < -0.1 ? this.Fd : u, k); const t = clamp(n.copy(d).sub(A0).dot(w.copy(A1).sub(A0)) / Math.max(1e-6, w.lengthSq()), 0, 1); n.copy(d).sub(w.multiplyScalar(t).add(A0)); const e = n.length(), gap = e - (mine ? 0.012 : rr) - (mine ? 0.022 : lim); if (!mine) soft = Math.max(soft, smooth(0.10, 0.015, gap)); if (gap > (mine ? 0 : 0.012)) continue;
-      n.divideScalar(e || 1); const back = n.dot(u); n.addScaledVector(u, -back); if (this.near > 0.3) { w.copy(p.over ? UP : man.side).multiplyScalar(p.over ? 1 : p.by).addScaledVector(u, -u.dot(p.over ? UP : man.side) * (p.by || 1)); n.lerp(w, j > 2 ? this.near : 0.5 * this.near); } if (n.lengthSq() < 0.02) n.set(0, 1, -0.35).addScaledVector(u, -u.y); n.normalize(); const s = Math.min(0.10, 0.012 - gap); T.addScaledVector(n, s * 0.8).addScaledVector(u, -s * (this.near > 0.3 ? 0.1 : 0.45));
+      n.divideScalar(e || 1); const back = n.dot(u); n.addScaledVector(u, -back); if (this.near > 0.3) { w.copy(p.over ? UP : man.side).multiplyScalar(p.over ? 1 : p.by).addScaledVector(u, -u.dot(p.over ? UP : man.side) * (p.by || 1)); n.lerp(w, j > 2 && j < 7 ? this.near : 0.5 * this.near); } if (n.lengthSq() < 0.02) n.set(0, 1, -0.35).addScaledVector(u, -u.y); n.normalize(); const s = Math.min(0.10, 0.012 - gap); T.addScaledVector(n, s * 0.8).addScaledVector(u, -s * (this.near > 0.3 ? 0.1 : 0.45));
     } });
     // they lie over and under each other, not through
     for (const o of others) if (o !== this && o.out > 0.02) { const up = this.y0 > o.y0 ? 1 : -1; u.copy(T).sub(G); const l = u.length() || 1; u.divideScalar(l); for (const k of [-0.10, 0.02, 0.10]) { d.copy(T).addScaledVector(u, k); const g0 = o.G; w.copy(o.W).sub(g0); const ll = w.lengthSq(), t = clamp(n.copy(d).sub(g0).dot(w) / Math.max(1e-5, ll), 0, 1 + 0.12 / Math.sqrt(Math.max(1e-4, ll))); n.copy(g0).addScaledVector(w, t); if (Math.hypot(d.x - n.x, d.z - n.z) < 0.07) T.y += up * 0.5 * clamp(0.072 - (d.y - n.y) * up, 0, 0.06); } }
@@ -100,7 +100,7 @@ class Arm {
 }
 // the one they do not want, as sticks with a thickness
 const pool = Array.from({ length: 8 }, () => [V(), V(), 0]);
-function limbs(b0) { const g = (o, bone) => o.setFromMatrixPosition(b0.b[bone].matrixWorld); let i = 0; const put = (p, e, r) => { const o = pool[i++]; g(o[0], p); g(o[1], e); o[2] = r; return o; }; put('hips', 'chest', 0.155); put('chest', 'neck', 0.15); { const o = put('neck', 'head', 0.105); o[1].y += 0.10; } for (const s of ['L', 'R']) { put('uarm' + s, 'farm' + s, 0.058); const o = put('farm' + s, 'hand' + s, 0.046); d.copy(o[1]).sub(o[0]).normalize(); o[1].addScaledVector(d, 0.13); } pool.length = 8; return pool.slice(0, i); }
+function limbs(b0) { const g = (o, bone) => o.setFromMatrixPosition(b0.b[bone].matrixWorld); let i = 0; const put = (p, e, r) => { const o = pool[i++]; g(o[0], p); g(o[1], e); o[2] = r; return o; }; put('hips', 'chest', 0.155); put('chest', 'neck', 0.15); { const o = put('neck', 'head', 0.105); o[1].y += 0.10; } for (const s of ['L', 'R']) { put('uarm' + s, 'farm' + s, 0.058); const o = put('farm' + s, 'hand' + s, 0.046); d.copy(o[1]).sub(o[0]).normalize(); o[1].addScaledVector(d, 0.13); } { const o = put('head', 'head', 0.055); o[0].y += 0.045; d.set(0, 0, 1).transformDirection(b0.b.head.matrixWorld); o[1].copy(o[0]).addScaledVector(d, 0.10); } pool.length = 8; return pool.slice(0, i); }
 // and how there is a way past him: where his shoulders and sides are, seen from the door
 const STAND = 0.36;                                    // his feet, this far before the door
 class Guard {
@@ -117,7 +117,7 @@ class Guard {
   // the place beside him where an arm finds room
   gate(p, o) { o = this.way(p, o); o.x = Math.min(o.x, this.door - (p.off || 0.28)); return o; }
   way(p, o) {
-    const s = p.over || p.by, S = this.sh[s > 0 ? 0 : 1]; if (p.over) return o.copy(this.neck).lerp(S, 0.98).setY(Math.max(this.neck.y - 0.02, S.y) + 0.118);
+    const s = p.over || p.by, S = this.sh[s > 0 ? 0 : 1]; if (p.over) return o.copy(this.neck).lerp(S, 1.12).setY(Math.max(this.neck.y - 0.02, S.y) + 0.118);
     o.copy(this.mid).setY(p.y); let l = 0.30; for (let j = 3; j < 7; j++) { const [A0, A1, rr] = this.limbs[j]; if (j === this.hand && s * this.back > 0 && A1.y > 0.98) continue; for (let k = 0; k <= 4; k++) { n.copy(A0).lerp(A1, k / 4); if (Math.abs(n.y - p.y) > 0.13) continue; const q0 = n.sub(this.mid).dot(this.side) * s; if (q0 > 0) l = Math.max(l, q0 + rr + 0.010); } } l = Math.min(l, 0.36) + 0.052 + (p.wide || 0); this['l' + s] = mixf(this['l' + s] ?? l, l, 1 - Math.exp(-3 * this.dt)); return o.addScaledVector(this.side, s * this['l' + s]).addScaledVector(this.to, -(p.back || 0));
   }
 }
