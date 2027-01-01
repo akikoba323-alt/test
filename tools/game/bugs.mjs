@@ -6,7 +6,7 @@ import { BOT } from './bot.js';
 import { poseFaults } from './pose.js';
 const [list = 'start', secs = '60', fps = '60'] = process.argv.slice(2), parts = list.split(','), from = parts[0], srv = await serve(0), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 200, height: 120 } }), t0 = Date.now();
 p.on('pageerror', (e) => console.log('pageerror', (e.stack || e.message).slice(0, 400))); p.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
-await p.goto(`http://127.0.0.1:${srv.address().port}/game-dev.html?auto=1&q=low&from=${from === 'start' ? '' : from}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 70000 }); await p.evaluate(BOT); await p.evaluate('window.POSE = ' + poseFaults);
+await p.goto(`http://127.0.0.1:${srv.address().port}/game-dev.html?auto=1&q=low&from=${from === 'start' ? '' : from}`, { timeout: 200000 }); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 200000 }); await p.evaluate(BOT); await p.evaluate('window.POSE = ' + poseFaults);
 await p.evaluate(() => {
   const g = window.G, F = window.F = { t: 0, hits: new Map(), prev: new Map(), log: '' }, say = g.ui.say.bind(g.ui); g.ui.say = (w, t, s) => { F.log = t; say(w, t, s); }; g.ui.end = () => { F.end = true; };
   const put = (kind, who, v, lim) => { if (!(v > lim)) return; const k = kind + ' ' + who, h = F.hits.get(k) || { n: 0, max: 0, at: 0, log: '', first: F.t }; h.n++; if (v > h.max) { h.max = v; h.at = F.t; h.log = F.log; h.z = g.hero.pos.z; } F.hits.set(k, h); };

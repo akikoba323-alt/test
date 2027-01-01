@@ -6,15 +6,19 @@ export function poseFaults(b, dt, full, put) {
   const B = b.b, D = 57.29578, S = b.poseS ||= { off: { L: 0, R: 0 }, tip: { L: 0, R: 0 }, still: 0 }, asin = (v) => Math.asin(Math.max(-1, Math.min(1, v))) * D;
   // where a bone that hangs down at rest points to, in its parent's frame, and how far it is turned about itself
   const hang = (q) => [2 * (q.w * q.z - q.x * q.y), 2 * (q.x * q.x + q.z * q.z) - 1, -2 * (q.y * q.z + q.w * q.x)], turn = (q) => { let a = 2 * Math.atan2(q.y, q.w) * D; return a > 180 ? a - 360 : a < -180 ? a + 360 : a; };
+  // a wrist: how far to the palm (+) or the back, to the thumb (+) or the little finger, and how far the forearm is turned to bring the hand there. The
+  // axes of the wrist go round with the forearm, so it is asked where the forearm is as the hand sees it
+  const wrist = (q, m) => { const d = [-2 * (q.x * q.y + q.w * q.z), 2 * (q.x * q.x + q.z * q.z) - 1, -2 * (q.y * q.z - q.w * q.x)], k = Math.sqrt(Math.max(1e-6, (1 - d[1]) / 2)), sx = d[2] / (2 * k), sz = -d[0] / (2 * k), y = q.y * k + q.x * sz - q.z * sx, w = q.w * k + q.x * sx + q.z * sz; let t = 2 * Math.atan2(y, w) * D; if (t > 180) t -= 360; else if (t < -180) t += 360; return [Math.atan2(d[0] * m, -d[1]) * D, asin(-d[2]), t * m]; };
   const out = (kind, s, v, lo, hi) => { if (v < lo) put(kind, s, lo - v); else if (v > hi) put(kind, s, v - hi); };
   for (const s of ['L', 'R']) {
     const k = hang(B['shin' + s].quaternion), e = hang(B['farm' + s].quaternion); out('knee', s, Math.atan2(-k[2], -k[1]) * D, -3, 155); out('elbow', s, Math.atan2(e[2], -e[1]) * D, -6, 152);
     if (!full) continue;
-    const m = s === 'L' ? 1 : -1, h = hang(B['thigh' + s].quaternion), f = B['foot' + s].quaternion, w = hang(B['hand' + s].quaternion), u = hang(B['uarm' + s].quaternion);
+    const m = s === 'L' ? 1 : -1, h = hang(B['thigh' + s].quaternion), f = B['foot' + s].quaternion, w = wrist(B['hand' + s].quaternion, m), U = B['uarm' + s].quaternion, u = hang(U), r = -turn(U) * m;
     out('knee sideways', s, asin(k[0]), -12, 12); out('elbow sideways', s, asin(e[0]), -18, 18);
     out('hip back/forward', s, Math.atan2(h[2], -h[1]) * D, -38, 132); out('hip in/out', s, asin(h[0]) * m, -36, 55); if (h[1] < -0.3) out('thigh turned', s, turn(B['thigh' + s].quaternion) * m, -48, 55);
     { const z = [2 * (f.x * f.z + f.w * f.y), 2 * (f.y * f.z - f.w * f.x), 1 - 2 * (f.x * f.x + f.y * f.y)], x = 2 * (f.x * f.y + f.w * f.z); out('ankle', s, Math.atan2(-z[1], Math.hypot(z[0], z[2])) * D, -46, 68); out('foot turned', s, Math.atan2(z[0], z[2]) * D * m, -45, 55); out('foot on edge', s, asin(x), -38, 38); }   // toes up .. toes down; the knee's own turning is in the second
-    out('wrist to palm/back', s, asin(-w[0] * m), -78, 82); out('wrist to thumb/little finger', s, Math.atan2(w[2], -w[1]) * D, -46, 32); out('forearm turned', s, turn(B['hand' + s].quaternion) * m, -112, 100);
+    out('wrist to palm/back', s, w[0], -80, 84); out('wrist to thumb/little finger', s, w[1], -44, 30); out('forearm turned', s, w[2], -106, 102);
+    out('upper arm turned', s, r, u[2] > 0.8 ? -50 : -86, 116);
     out('shoulder back', s, u[1] < 0.5 ? Math.atan2(u[2], Math.hypot(u[0], u[1])) * D : 0, -66, 999);
     for (let i = 1; i <= 4; i++) for (const [p, hi] of [['a', 98], ['b', 122]]) { const q = hang(B[`f${i}${p}${s}`].quaternion); out('finger', s, Math.atan2(-q[0] * m, -q[1]) * D, -24, hi); if (p === 'a') out('finger sideways', s, asin(q[2]), -26, 26); }
   }

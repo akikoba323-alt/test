@@ -94,11 +94,11 @@ export class Body {
   // the rise and fall of the hips (cm), a little earlier than measured at the sacrum: where legs of this length need it
   rise(p) { return this.gt.at('pelvisY', p + 0.035 - 0.015 * clamp(this.runS.x, 0, 1)); }
   // how far the hips ride below standing height on the average, and how much of the measured rise and fall (cm) fits legs of this length
-  rideLow(v, run) { return mixf(-0.006 - 0.0115 * Math.min(v, 2), -0.0010 - 0.017 * clamp(v, 2, 4.5), run); }
-  rideK(v, run) { return 0.01 * mixf(0.85 + 0.10 * Math.min(v, 2), 0.63, run); }
+  rideLow(v, run) { return mixf(-0.006 - 0.0115 * Math.min(v, 2), -0.0030 - 0.017 * clamp(v, 2, 4.5), run); }
+  rideK(v, run) { return 0.01 * mixf(0.85 + 0.10 * Math.min(v, 2), 0.86, run); }
   // how much less than half of a standing foot's way the foot comes down ahead of the hips
   short(v, run) { return mixf(clamp(0.106 * v - 0.027, 0, 0.17), 0.172 - 0.025 * clamp(v, 2, 4.5), run); }
-  strideLen(v) { const k = this.fk ?? 1, n = this.runS ? clamp(this.runS.x, 0, 1) : 0; return (0.50 + mixf(0.68, 0.55, n) * v) * (this.hab?.pace ?? 1) * this.style.stride * (1 - 0.16 * this.crouch) * (k > 0 ? mixf(0.66, 1, k) : mixf(0.66, 0.82, -k)); }
+  strideLen(v) { const k = this.fk ?? 1, n = this.runS ? clamp(this.runS.x, 0, 1) : 0; return (0.50 + mixf(0.68, 0.55, n) * v) * (this.hab?.pace ?? 1) * this.style.stride * (1 - 0.16 * this.crouch) * mixf(k > 0 ? mixf(0.66, 1, k) : mixf(0.66, 0.82, -k), 0.47, this.sid || 0); }
 
   update(dt) {
     if (dt <= 0) return;
@@ -112,6 +112,7 @@ export class Body {
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const vf = this.vel.x * sy + this.vel.z * cy, vl = this.vel.x * cy - this.vel.z * sy; // forward / left speed
     const run0 = smooth(1.9, 2.5, speed), v00 = sat(speed / 1.4), run = clamp(this.runS.step(run0, dt), 0, 1), v01 = clamp(this.v01S.step(v00, dt), 0, 1), fk = this.fk = damp(this.fk ?? 1, speed > 0.15 ? clamp(vf / speed, -1, 1) : this.fk ?? 1, 9, dt);
+    { const q = speed > 0.15 ? smooth(0.35, 0.9, 1 - Math.abs(fk)) : 0; this.sid = damp(this.sid || 0, q, q > (this.sid || 0) ? 4 : 9, dt); }   // really going sideways, not just turning round
     this.gv = this.first ? speed : damp(this.gv, speed, 9, dt); this.gt.set(this.gv, run);
     // inertia
     const ax = (this.vel.x - this.prevVel.x) / dt, az = (this.vel.z - this.prevVel.z) / dt;
@@ -167,8 +168,8 @@ export class Body {
           if ((!f.air || broken || f.late) && (1 - u) * (1 - duty) * T < 0.17) { this.liftoff(f); f.late = false; f.free = true; f.t = 0; f.T = 0.21; f.g.y = this.floor; keep(); continue; }   // too late in the beat for a whole step: a quick one of its own
           if (!f.air || broken || f.late) { this.liftoff(f); f.late = false; f.u0 = u; f.T = Math.max(0.12, (1 - u) * (1 - duty) * T); }
           const k = f.u0 < 0.98 ? sat((u - f.u0) / (1 - f.u0)) : 1; f.u = k;
-          { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * v01 - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.361 + 0.361 * Math.cos((6 + 9 * run) * DEG) - hl * hl)) + back - 0.005 - 0.015 * run; if (d1 > lim) v2.multiplyScalar(lim / d1); }   // where the body will be, speeding up or slowing down as it is
-          const sidle = 1 - Math.abs(fk), w = mixf(S.gap * (S.jerk ? 0.86 : 0.62), S.gap * 0.4, run) + this.crouch * 0.05 + sidle * 0.10 + (f.rw || 0); f.pass = f.m * vl < 0 ? sidle * clamp(L * 0.5 - 2 * w + 0.10, 0, 0.16) : 0; if (f.rl) v2.multiplyScalar(1 + f.rl);   // going sideways the feet are wider, and the one that has to get past goes round the front
+          { const rem = (1 - u) * (1 - duty) * T, back = 0.06 + 0.085 * Math.sin(-Math.min(0, strike) * DEG) - 0.06 * Math.cos(strike * DEG) + (this.lead || 0) * ahead, d0 = this.coast(rem, 0, v2).length(), d1 = this.coast(rem + duty * T * 0.5, this.short(speed, run) * v01 - back, v2).length(), hl = this.hipY + (this.rise(0) - this.rise(p)) * this.rideK(speed, run) * A * sat(v01 * 2.2) - 0.035 - this.P.ankle - 0.016 * v01, lim = d0 + Math.sqrt(Math.max(0.04, 0.361 + 0.361 * Math.cos((6 + 9 * run) * DEG) - hl * hl)) + back - 0.005 - 0.015 * run; if (d1 > lim) v2.multiplyScalar(lim / d1); }   // where the body will be, speeding up or slowing down as it is
+          const sidle = this.sid, w0 = mixf(S.gap * (S.jerk ? 0.86 : 0.62), S.gap * 0.4, run) + this.crouch * 0.05, w = w0 + sidle * Math.max(0.10, L * 0.25 + 0.062 - w0) + (f.rw || 0); if (f.rl) v2.multiplyScalar(1 + f.rl);   // going sideways the one foot steps out and the other closes up to it
           v3.set(this.pos.x + v2.x + cy * w * f.m, this.floor, this.pos.z + v2.z - sy * w * f.m); if (k < 0.12) f.to.copy(v3); else f.to.lerp(v3, 1 - Math.exp(-dt * 11));
           this.swing(f, k, pf, wrap(this.yaw + f.m * (S.toeOut + lame * 16) * DEG), strike, S.lift * (1 - lame * 0.75) * (1 + sidle * 1.2), f.big = k < 0.02 ? some * Math.max(0.2, ahead) : damp(f.big ?? 1, some * Math.max(0.2, ahead), 4, dt), dt);
         } else {
@@ -231,7 +232,7 @@ export class Body {
       const f = this.feet[s], pf = (p + (s === 'R' ? 0.5 : 0)) % 1; if (f.air) continue; const wl = go || f.st ? smooth(-0.03, 0.07, pf) * (1 - smooth(duty - 0.17, duty - 0.05, pf)) : 1;
       num += wl * topOf(f, legAt(mixf(3, Math.max(2, G.at('knee', pf)), A * v01))); den += wl;
     }
-    const mid = this.P.hipY + this.rideLow(speed, run) - 0.014 * (1 - Math.abs(fk)), line = mixf(top0, mid + pvU * this.rideK(speed, run) * S.bounce, A * v01), off = den > 0.3 ? clamp(num / den - line, -0.03, 0.015) * idle : 0; this.hErr = this.first ? off : damp(this.hErr || 0, off, mixf(8, mixf(4, 2, run), A), dt);
+    const mid = this.P.hipY + this.rideLow(speed, run) - 0.014 * (1 - Math.abs(fk)), line = mixf(top0, mid, A * v01) + pvU * this.rideK(speed, run) * S.bounce * A * sat(v01 * 2.2), off = den > 0.3 ? clamp(num / den - line, -0.03, 0.015) * idle : 0; this.hErr = this.first ? off : damp(this.hErr || 0, off, mixf(8, mixf(4, 2, run), A), dt);
     const base = line + this.hErr + low + H.y * A; let hy = base;
     // a leg that stands on something decides how high the pelvis can be; one in the air only as it comes down; one that trails goes up on its toes instead
     const reach = R0 * 0.997, K = 0.010, way = this.way ||= { x: sy, z: cy }; if (speed > 0.25) { way.x = this.vel.x / speed; way.z = this.vel.z / speed; }   // the way he goes, or went last
@@ -248,6 +249,8 @@ export class Body {
       const f = this.feet[s]; if (f.air || f.free) continue; const pf = (p + (s === 'R' ? 0.5 : 0)) % 1, q = f.pitch, hj = this.hipY + f.o.y + this.floor, D = () => { this.solveAnkle(f); return Math.hypot(f.ankle.x - f.jx, f.ankle.y - hj, f.ankle.z - f.jz); };
       const w = f.hw = clamp((go ? 1 : 0) * smooth(0.45, 0.9, f.st) * ahead * some * A * f.trail * (1 - S.drag * 0.5), 0, (f.hw || 0) + dt * 7), d0 = D(), M = legAt(3 + 8 * run), m = 0.006; let L1 = mixf(d0, legAt(Math.max(3, G.at('knee', pf) + H['knee' + s])) + Math.min(0, low), w); { const e = L1 - M; if (e > -m) L1 = M - (e > m ? 0 : (m - e) * (m - e) / (4 * m)); }
       if (Math.abs(L1 - d0) > 1e-4 && f.trail > 0) { let a = L1 < d0 ? q : q * 0.6, b = L1 < d0 ? Math.max(q, 80 * f.trail) : q; for (let i = 0; i < 12; i++) { f.pitch = (a + b) * 0.5; if (D() > L1) a = f.pitch; else b = f.pitch; } f.pitch = (a + b) * 0.5; this.solveAnkle(f); }
+      // low down the shin leans further than an ankle bends: the heel comes up
+      if (cr > 0.05 || this.hipE[1] < -0.05) { const bent = (x) => { f.pitch = x; const l = clamp(D(), Math.abs(l1 - l2) + 0.01, R0 - 1e-4), h = ((f.jx - f.ankle.x) * Math.sin(f.yaw) + (f.jz - f.ankle.z) * Math.cos(f.yaw)); return (Math.asin(clamp(h / l, -1, 1)) + Math.acos(clamp((l2 * l2 + l * l - l1 * l1) / (2 * l2 * l), -1, 1))) / DEG - x - 40; }; const x0 = f.pitch, e0 = bent(x0); if (e0 > 0) { let a = x0, b = x0 + 45; for (let i = 0; i < 9; i++) { const c = (a + b) * 0.5; if (bent(c) > 0) a = c; else b = c; } f.pitch = (a + b) * 0.5; } else f.pitch = x0; this.solveAnkle(f); }
       f.pv = (f.pitch - (f.lastP ?? f.pitch)) / dt;
     }
     for (const s of ['L', 'R']) this.feet[s].lastP = this.feet[s].pitch;
@@ -270,20 +273,21 @@ export class Body {
     rot('jaw', this.jaw * 16 - (this.shut || 0), 0, 0);
 
     // ---- arms
-    const arm = S.arms * A, ra = clamp((this.armR ||= new Spring(1.25, 1)).step(run0, dt), 0, 1), lag = this.armLag.step(-af * 0.8, dt);
+    const arm = S.arms * A * (1 - 0.7 * sat(cr)), ra = clamp((this.armR ||= new Spring(1.25, 1)).step(run0, dt), 0, 1), lag = this.armLag.step(-af * 0.8, dt);
     for (const s of ['L', 'R']) {
       const m = s === 'L' ? 1 : -1, j = m > 0 ? 12 : RIGHT_ARM, big = 1 + H['swing' + s], cc = -(W.v[j] * fk * arm * big - 24 * ra * S.arms), ce = W.v[j + 1] * arm * big + H['elbow' + s] * A, ab = W.v[j + 2] * arm, up = W.v[j + 3] * arm;
-      const el = mixf(S.elbow + 2, Math.max(4, mixf(S.elbow + 12, 102, ra * S.arms) + ce), A * mixf(1, Math.max(0, fk), run)) + cr * 26;
+      const el = mixf(S.elbow + 2, Math.max(4, mixf(S.elbow + 12, 102, ra * S.arms) + ce), A * mixf(1, Math.max(0, fk), run)) + cr * 66;
       const c0 = add('clav' + s), u0 = add('uarm' + s), f0 = add('farm' + s), h0 = add('hand' + s);
       qdeg(c0[0], c0[1] - m * cc * 0.05, c0[2] + m * (up * 3.6 + breath * 0.7 * bA + (o ? o.clav : 0) + 1.5 * run - (S.skull ? 7 : 0)), B['clav' + s].quaternion);
       const nx = S.jerk ? noise2(t * 1.1 + sd, m * 4) * 9 * S.jerk : noise2(t * 0.3 + sd, m * 4) * 1.4;
-      qdeg(5.0 * A * (1 - run) - 1 + cc - chP * A - leanF * 0.84 * ra + lag - cr * 22 + H['arm' + s] * A + nx - S.hunch * 0.7 + u0[0] + (o ? AL.rest[s][0] * idle : 0), m * (4 + run * 10) + u0[1], m * (S.armOut + 2.2 * v01 + ab * 0.8 + cr * 7) - leanS * 0.35 + u0[2], B['uarm' + s].quaternion);
+      qdeg(5.0 * A * (1 - run) - 1 + cc - chP * A - leanF * 0.84 * ra + lag - cr * 22 + H['arm' + s] * A + nx - S.hunch * 0.7 + u0[0] + (o ? AL.rest[s][0] * idle : 0), m * (4 + run * 10) + u0[1], m * (S.armOut + 2.2 * v01 + ab * 0.55 + cr * 7 + (this.clear ||= { L: 0, R: 0 })[s]) - leanS * 0.35 + u0[2], B['uarm' + s].quaternion);
       qdeg(-el + f0[0] + nx * 0.7 - (o ? AL.rest[s][1] * idle : 0), m * 6 + f0[1], f0[2], B['farm' + s].quaternion);
       qdeg(0, m * -19 * (1 - this.handE[s].w), 0, B['ftw' + s].quaternion);
       qdeg(-4 - ce * 0.2 * fk + h0[0], m * -19 + h0[1], m * -4 + h0[2], B['hand' + s].quaternion);
       this.fingers(s, m, this.handE[s].grip + (1 - this.handE[s].w) * ra * 0.22 * S.arms + noise2(t * 0.5 + sd, m * 8) * 0.05, this.handE[s].pinch);
     }
     B.root.updateMatrixWorld(true); this.stretch(dt);
+    if (this.al) for (const s of ['L', 'R']) this.pass(s, dt);
 
     // ---- legs
     for (const s of ['L', 'R']) {
@@ -299,7 +303,7 @@ export class Body {
       qdeg(f.toe, 0, 0, B['toe' + s].quaternion);
     }
     // ---- hands on things
-    for (const s of ['L', 'R']) this.solveHand(s);
+    for (const s of ['L', 'R']) this.solveHand(s, dt);
     B.root.updateMatrixWorld(true);
   }
   // look at a thing (a place or an object) for a while, whatever else the head was told
@@ -347,7 +351,6 @@ export class Body {
     this.carry(f, k);
     const G = this.gt, T = f.T, S = G.tab(G.along, k), k2 = k * k, k3 = k2 * k, b = (k3 - 2 * k2 + k) * T, a = 1 - S; f.g.set(f.from.x * a + f.v0x * b + f.to.x * S, f.to.y, f.from.z * a + f.v0z * b + f.to.z * S);
     if (f.circ) { const e = Math.sin(Math.PI * smooth(0, 1, k)) * f.circ * f.m; f.g.x += Math.cos(this.yaw) * e; f.g.z -= Math.sin(this.yaw) * e; }   // a stiff leg swings out in an arc, the toes hanging
-    if (f.pass) { const e = Math.sin(Math.PI * smooth(0, 1, k)) * f.pass; f.g.x += Math.sin(this.yaw) * e; f.g.z += Math.cos(this.yaw) * e; }
     f.yaw = f.fromYaw + wrap(yaw - f.fromYaw) * smooth(0, 1, k);
     const hang = sat((f.circ || 0) / 0.05), wish = (q, u) => mixf(mixf(G.at('foot', q) * amp, 24, hang), mixf(strike, 9, hang), smooth(0.7, 1, u)), want = wish(pf, k), t = f.at = (f.at || 0) + dt, w = 16; if (t <= dt * 1.001) { const dk = Math.min(dt / T, 0.2), q = pf - dk * (1 - pf) / Math.max(0.05, 1 - k), was = wish(q, Math.max(0, k - dk)); f.ox = f.fromPitch - was; f.ov = clamp(f.pv0 - (want - was) / dt, -700, 700) + w * f.ox; }
     const e = Math.exp(-w * t) * (1 - smooth(0.6, 1, k)); f.pitch = want + (f.ox + f.ov * t) * e;
@@ -400,14 +403,73 @@ export class Body {
     for (const s of ['L', 'R']) { const h = E[s]; if (h.w < 0.05) continue; v1.copy(h.p); if (h.qw > 0.002) v1.addScaledVector(sw.set(0, 0.075, 0).applyQuaternion(h.q), h.qw); const S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld); v1.sub(S0); const l = v1.length(), e = clamp(l - full, 0, 0.3) * h.w; if (e <= 0) continue; S0.sub(P); const r2 = Math.max(0.05, S0.lengthSq()); add.add(S0.cross(v1.multiplyScalar(e / l)).divideScalar(r2)); }
     add.applyAxisAngle(UP, -this.yaw); W.addScaledVector(add, Math.min(0.5, dt * 15)).multiplyScalar(Math.exp(-dt * 0.7)); const m = W.length(); if (m > 0.80) W.multiplyScalar(0.80 / m);
   }
-  // hand.p is the palm contact point in world space, hand.q the world rotation of the hand
-  solveHand(s) {
-    const h = this.handE[s], B = this.b; if (h.w <= 0.002) return;
-    v1.copy(h.p); if (h.qw > 0.002) { v3.set(0, 0.075, 0).applyQuaternion(h.q); v1.addScaledVector(v3, h.qw); }
-    h.miss = Math.max(0, v3.setFromMatrixPosition(B['uarm' + s].matrixWorld).distanceTo(v1) - (B['farm' + s].position.length() + B['hand' + s].position.length()));   // metres the arm is short of it
-    if (h.d && h.w < 0.999) { const m = s === 'L' ? 1 : -1, c = Math.cos(this.yaw), n = Math.sin(this.yaw), k = 0.50 * h.d * (1 - h.w), x = m * 0.52 * k, z = 0.80 * k; v1.x += x * c + z * n; v1.y -= 0.30 * k; v1.z += -x * n + z * c; }   // not a straight line: out, and round
-    twoBone(B['uarm' + s], B['farm' + s], B['hand' + s], v1, h.pole, false, h.w, this.al ? 0.05 : 0.3);
-    if (h.qw > 0.002) { worldQuat(B['hand' + s], q2); turnTo(q2, h.q, h.late * h.qw, h); setWorldQuat(B['hand' + s], q2); }
+  // metres a point is under the skin of the trunk (below 0: outside); the trunk is the shape the clothes are made on, see sculpt/forms.js
+  inside(p) {
+    let d = -1; for (const [n, c, r] of TORSO) { const e = this.b[n].matrixWorld.elements, x = p.x - e[12], y = p.y - e[13], z = p.z - e[14], a = (e[0] * x + e[1] * y + e[2] * z - c[0]) / r[0], g = (e[4] * x + e[5] * y + e[6] * z - c[1]) / r[1], h = (e[8] * x + e[9] * y + e[10] * z - c[2]) / r[2], k = Math.hypot(a, g, h); if (k > 2.2) continue; d = Math.max(d, k * (1 - k) / (Math.hypot(a / r[0], g / r[1], h / r[2]) || 1)); }
+    return d;
+  }
+  // an arm that hangs or swings goes past the hip and the thigh, not through them: it is held a little further out for as long as it takes
+  pass(s, dt) {
+    const B = this.b, w = this.handE[s].w, S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld), el = v1.setFromMatrixPosition(B['farm' + s].matrixWorld), wr = v2.setFromMatrixPosition(B['hand' + s].matrixWorld), ti = v3.set(0, -0.13, 0).applyMatrix4(B['hand' + s].matrixWorld); let e = -9;
+    for (const [a, b, k, m] of [[el, wr, 0, 0.026], [el, wr, 0.4, 0.022], [el, wr, 0.8, 0.020], [wr, ti, 0.4, 0.016], [wr, ti, 1, 0.012]]) {
+      sv.copy(a).lerp(b, k); const far = Math.max(0.2, S0.distanceTo(sv)); e = Math.max(e, (this.inside(sv) + m) / far);
+      if (b === ti || k > 0.7) for (const q of ['L', 'R']) { sw.copy(sv).applyMatrix4(mb.copy(B['thigh' + q].matrixWorld).invert()); if (sw.y > 0.02 || sw.y < -0.42) continue; e = Math.max(e, (0.072 + 0.022 * (1 + sw.y / 0.43) + m - Math.hypot(sw.x, sw.z)) / far); }
+    }
+    const c = this.clear; e = clamp(e / DEG, -4, 14) * (1 - w); c[s] = clamp(c[s] + e * (1 - Math.exp(-dt * (e > 0 ? 36 : 1))), 0, 28) * (1 - w * (1 - Math.exp(-dt * 8)));
+  }
+  // out of the body again: a place the scene put under the skin comes to lie on it. m: metres it stays clear
+  clearOf(p, m) {
+    for (const [n, c, r] of BULK) {
+      const e = this.b[n].matrixWorld.elements, sc = e[0] * e[0] + e[1] * e[1] + e[2] * e[2], x = p.x - e[12], y = p.y - e[13], z = p.z - e[14], a = (e[0] * x + e[1] * y + e[2] * z) / sc - c[0], g = (e[4] * x + e[5] * y + e[6] * z) / sc - c[1], h = (e[8] * x + e[9] * y + e[10] * z) / sc - c[2], k = Math.hypot(a / r[0], g / r[1], h / r[2]); if (k > 1.5 || k < 0.05) continue;
+      const nx = a / (r[0] * r[0]), ny = g / (r[1] * r[1]), nz = h / (r[2] * r[2]), l = Math.hypot(nx, ny, nz), d = k * (1 - k) / l + m; if (d <= 0) continue; const q = d / l;
+      p.x += (e[0] * nx + e[4] * ny + e[8] * nz) * q; p.y += (e[1] * nx + e[5] * ny + e[9] * nz) * q; p.z += (e[2] * nx + e[6] * ny + e[10] * nz) * q;
+    }
+    return p;
+  }
+  // hand.p is the palm contact point in world space, hand.q the world rotation of the hand. Between the shoulder and the hand the elbow is free to go
+  // round; it goes where the wrist, the forearm and the trunk can live with what the hand is asked to do. What is still too much for a wrist it does not do
+  solveHand(s, dt) {
+    const h = this.handE[s], B = this.b, m = s === 'L' ? 1 : -1, l1 = B['farm' + s].position.length(), l2 = B['hand' + s].position.length(); if (h.w <= 0.002) { h.phi = undefined; return; }
+    const P0 = hp.copy(h.p), Q = hq.copy(h.q), aim = h.qw > 0.002; if (this.al) { this.clearOf(P0, 0.004); if (aim) for (const y of [0.075, -0.055]) { hx1.set(0, y, 0).applyQuaternion(Q).add(P0); hx2.copy(hx1); this.clearOf(hx1, y > 0 ? 0.014 : 0); P0.add(hx1.sub(hx2)); } } const S0 = su.setFromMatrixPosition(B['uarm' + s].matrixWorld);
+    const c = Math.cos(this.yaw), n = Math.sin(this.yaw);
+    for (let pass = 0; pass < (aim && this.al ? 2 : 1); pass++) {
+      v1.copy(P0); if (aim) { v3.set(0, 0.075, 0).applyQuaternion(Q); v1.addScaledVector(v3, h.qw); }
+      if (!pass) h.miss = Math.max(0, S0.distanceTo(v1) - (l1 + l2));   // metres the arm is short of it
+      if (h.d && h.w < 0.999) { const k = 0.50 * h.d * (1 - h.w), x = m * 0.52 * k, z = 0.80 * k; v1.x += x * c + z * n; v1.y -= 0.30 * k; v1.z += -x * n + z * c; }   // not a straight line: out, and round
+      if (this.al && !pass) {
+        // u: shoulder to wrist; a: where the elbow was asked to point; b: across
+        const u = ha.copy(v1).sub(S0), L = clamp(u.length(), Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.998); u.normalize(); const ca = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), a = hb.copy(h.pole).addScaledVector(u, -h.pole.dot(u)); if (a.lengthSq() < 1e-6) a.set(-u.y * 0.5, -1, 0).addScaledVector(u, u.y); a.normalize(); const b = hc.crossVectors(u, a);
+        worldQuat(B.chest, q1).invert();
+        const cost = (f) => {
+          const cf = Math.cos(f), sf = Math.sin(f); hv.copy(a).multiplyScalar(cf).addScaledVector(b, sf); he.copy(S0).addScaledVector(u, l1 * ca).addScaledVector(hv, l1 * sa);
+          let e = (f / 1.1) ** 2 * 0.5 + (1 + (he.y - S0.y) / l1) ** 2 * 0.3; if (h.phi !== undefined) e += ((f - h.phi) / 0.7) ** 2 * 0.35;
+          if (aim) { const w = this.wristOf(he, v1, hv, u, Q, m), F = w[0], D = w[1], T = w[2], o = (x, lo, hi) => (x < lo ? lo - x : x > hi ? x - hi : 0); e += ((F - 5) / 55) ** 2 * 0.5 + ((D + 6) / 24) ** 2 * 0.5 + ((T + 15) / 70) ** 2 * 0.35 + (o(F, -62, 64) / 14) ** 2 + (o(D, -32, 20) / 9) ** 2 + (o(T, -86, 80) / 14) ** 2; }
+          const in1 = this.inside(he) + 0.034; if (in1 > 0) e += (in1 / 0.014) ** 2; hx2.copy(S0).lerp(he, 0.68); const in2 = this.inside(hx2) + 0.020; if (in2 > 0) e += (in2 / 0.011) ** 2; hx2.copy(he).lerp(v1, 0.5); const in3 = this.inside(hx2) + 0.022; if (in3 > 0) e += (in3 / 0.018) ** 2;
+          // the elbow is not carried above the shoulder, nor far behind the back
+          hx2.copy(he).sub(S0).applyQuaternion(q1); if (hx2.y > -0.02) e += ((hx2.y + 0.02) / 0.10) ** 2 * 0.6; if (hx2.z < -0.16) e += ((hx2.z + 0.16) / 0.06) ** 2; if (hx2.x * m < -0.05) e += ((hx2.x * m + 0.05) / 0.06) ** 2;
+          // and the upper arm turns about itself only so far: in until the forearm lies across the belly, out until it points to the side
+          hx2.divideScalar(l1); hz.crossVectors(u, hv).applyQuaternion(q1); const k = hx2.x / Math.max(0.05, 1 - hx2.y), x0 = 1 - k * hx2.x, y0 = k * (1 - hx2.y), z0 = -k * hx2.z, R = Math.atan2(-((y0 * hz.z - z0 * hz.y) * hx2.x + (z0 * hz.x - x0 * hz.z) * hx2.y + (x0 * hz.y - y0 * hz.x) * hx2.z), x0 * hz.x + y0 * hz.y + z0 * hz.z) / DEG * -m, lo = hx2.z > 0.5 ? mixf(-62, -34, smooth(0.5, 0.9, hx2.z)) : -62; if (R > 84) e += ((R - 84) / 12) ** 2; else if (R < lo) e += ((R - lo) / 12) ** 2;
+          return e;
+        };
+        let best = 1e9, f0 = 0; for (let i = -7; i <= 7; i++) { const f = i * 0.24, e = cost(f); if (e < best) { best = e; f0 = f; } } for (let w = 0.12; w > 0.01; w *= 0.5) { const e1 = cost(f0 - w), e2 = cost(f0 + w); if (e1 < best && e1 <= e2) { best = e1; f0 -= w; } else if (e2 < best) { best = e2; f0 += w; } }
+        if (h.phi === undefined) { h.phi = f0; h.phiV = 0; } else { const w = 9, x = h.phi - f0; h.phiV += (-w * w * x - 2 * w * h.phiV) * Math.min(dt, 0.04); h.phi += h.phiV * Math.min(dt, 0.04); }
+        h.pv ||= new THREE.Vector3(); h.pv.copy(a).multiplyScalar(Math.cos(h.phi)).addScaledVector(b, Math.sin(h.phi));
+      }
+      if (aim && this.al && !pass) {   // the hand as far round as the wrist lets it
+        const u = ha.copy(v1).sub(S0), L = clamp(u.length(), Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.998); u.normalize(); const ca = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); hv.copy(h.pv); he.copy(S0).addScaledVector(u, l1 * ca).addScaledVector(hv, l1 * sa);
+        const w = this.wristOf(he, v1, hv, u, Q, m), F = lim(w[0], -74, 78), D = lim(w[1], -40, 26), T = lim(w[2], -100, 96); if (Math.abs(F - w[0]) + Math.abs(D - w[1]) + Math.abs(T - w[2]) < 0.05) break;
+        const sf = Math.sin(F * DEG), cf = Math.cos(F * DEG), sd = Math.sin(D * DEG), cd = Math.cos(D * DEG); hx2.set(sf * cd * m, -cf * cd, -sd); q3.setFromUnitVectors(hx2, DOWN); Q.copy(hf).multiply(q4.setFromAxisAngle(UP, T * m * DEG)).multiply(q3);
+      }
+    }
+    twoBone(B['uarm' + s], B['farm' + s], B['hand' + s], v1, this.al ? h.pv : h.pole, false, h.w, this.al ? 0.05 : 0.3);
+    if (aim) { worldQuat(B['hand' + s], q2); turnTo(q2, Q, h.late * h.qw, h); setWorldQuat(B['hand' + s], q2); }
+    if (this.al) { const q = B['hand' + s].quaternion, k = Math.sqrt(Math.max(1e-6, (1 + 1 - 2 * (q.x * q.x + q.z * q.z)) / 2)), t = wrap(2 * Math.atan2(q.y, q.w)); if (k > 0.05) B['ftw' + s].quaternion.setFromAxisAngle(UP, mixf(m * -19 * DEG, clamp(t, -1.9, 1.9) * 0.62, h.w)); }   // the skin of the forearm turns along with the hand
+  }
+  // palm/back, thumb/little finger and turn of the forearm (degrees) for a hand turned Q, with the elbow at E and the wrist at W. Leaves the frame of the forearm in hf
+  wristOf(E, W, v, u, Q, m) {
+    const y = hy.copy(E).sub(W).normalize(), x = hx1.crossVectors(u, v).normalize(); x.addScaledVector(y, -x.dot(y)).normalize(); hz.crossVectors(x, y); hf.setFromRotationMatrix(mb.makeBasis(x, y, hz));
+    const q = hr.copy(hf).invert().multiply(Q), dx = -2 * (q.x * q.y + q.w * q.z), dy = 2 * (q.x * q.x + q.z * q.z) - 1, dz = -2 * (q.y * q.z - q.w * q.x), k = Math.sqrt(Math.max(1e-6, (1 - dy) / 2)), sx = dz / (2 * k), sz = -dx / (2 * k), o = this.wo ||= [0, 0, 0];
+    o[0] = Math.atan2(dx * m, -dy) / DEG; o[1] = Math.asin(clamp(-dz, -1, 1)) / DEG; o[2] = wrap(2 * Math.atan2(q.y * k + q.x * sz - q.z * sx, q.w * k + q.x * sx + q.z * sz)) / DEG * m; return o;
   }
   boneWorld(n, out) { return out.setFromMatrixPosition(this.b[n].matrixWorld); }
 }
@@ -416,6 +478,11 @@ const same = (q, l) => { if (q.x * l.x + q.y * l.y + q.z * l.z + q.w * l.w < 0) 
 function turnTo(a, b0, k, m) { const b = tq.copy(b0); m.la ||= a.clone(); m.lb ||= b.clone(); same(a, m.la); same(b, m.lb); let d = a.dot(b); if (m.sg === undefined || k < 0.03) m.sg = d < 0 ? -1 : 1; d = clamp(d * m.sg, -0.9999, 1); if (d > 0.9995) { a.slerp(b, k); return; } const w = Math.acos(d), i = Math.sin((1 - k) * w) / Math.sin(w), j = Math.sin(k * w) / Math.sin(w) * m.sg; a.set(a.x * i + b.x * j, a.y * i + b.y * j, a.z * i + b.z * j, a.w * i + b.w * j).normalize(); }
 const TRUNK = ['hips', 'sp1', 'sp2', 'chest', 'neck', 'head'], eu = new THREE.Euler(), soft = (a, m) => { const b = Math.abs(a) / m; return b < 0.8 ? a : Math.sign(a) * m * (0.8 + 0.2 * Math.tanh((b - 0.8) / 0.2)); };   // near its limit a joint gives less and less
 const tq = new THREE.Quaternion(), mb = new THREE.Matrix4(), LATE = { hips: 0, sp1: 0.03, sp2: 0.06, chest: 0.09, neck: 0.12, head: 0.15, clav: 0, uarm: 0, farm: 0.05, hand: 0.11 };   // seconds each part starts after the hips
+const TORSO = [['hips', [0, -0.005, 0], [0.150, 0.100, 0.105]], ['sp1', [0, 0.03, 0.012], [0.135, 0.120, 0.100]], ['sp2', [0, 0.05, 0.008], [0.142, 0.120, 0.104]], ['chest', [0, 0.035, 0], [0.152, 0.170, 0.113]]];
+const BULK = [...TORSO, ['head', [0, 0.085, 0.015], [0.072, 0.108, 0.092]]], DOWN = new THREE.Vector3(0, -1, 0);
+const q3 = new THREE.Quaternion(), q4 = new THREE.Quaternion(), hp = new THREE.Vector3(), ha = new THREE.Vector3(), hb = new THREE.Vector3(), hc = new THREE.Vector3(), hv = new THREE.Vector3(), he = new THREE.Vector3(), hx1 = new THREE.Vector3(), hx2 = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hq = new THREE.Quaternion(), hf = new THREE.Quaternion(), hr = new THREE.Quaternion();
+// as it is up to a tenth before the end of what a joint does, and then softly against it
+const lim = (x, lo, hi) => { const c = (lo + hi) / 2, r = (hi - lo) / 2, a = Math.abs(x - c) / r; return a < 0.88 ? x : c + Math.sign(x - c) * r * (0.88 + 0.12 * Math.tanh((a - 0.88) / 0.12)); };
 const TOES = 46;   // degrees the toes bend back; past that the foot goes on over their tips
 const Z3 = [0, 0, 0], PINCH = [[79.7, 54.6], [70, 62], [58, 66], [50, 62]];
 // where thumb and forefinger meet, from the palm point, in the hand's own axes

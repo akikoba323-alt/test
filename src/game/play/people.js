@@ -93,7 +93,7 @@ export const tally = (boxes) => { const st = { t: 1.5, i: 0, k: new Ramp(0), a: 
   if (st.lag > 0 && (st.lag -= dt) <= 0) st.k.go(st.write ? 1 : 0, st.write ? 0.5 : 0.65);
   const q = clamp(st.k.step(dt), 0, 1); st.w = (st.w ?? 0.4) - dt; if (st.w < 0) { st.down = !st.down; st.w = st.down ? 0.3 + 0.5 * al.rnd() : 0.12 + 0.15 * al.rnd(); } const ink = st.ink = damp(st.ink || 0, q > 0.985 && st.down ? 1 : 0, 26, dt); st.a += dt * ink; if (st.write && q > 0.9) st.x = ((st.x || 0) + dt * (st.down ? 0.016 : 0.03)) % 0.08;
   // the board lies on the left hand, and the pen goes where the board is
-  hold(b, 'L', 0.13, 1.045 + 0.02 * q, 0.235, k, [0.16, -0.84, 0.50], [0.72, -0.16, -0.66], 0.42); const R = b.hand.R, s = Math.sin(b.yaw), c = Math.cos(b.yaw); hold(b, 'R', 0, 0, 0, k, [0.68, -0.72, 0], [0.10, 0.34, -0.85], 0.62); R.pinch = 1; st.px = damp(st.px ?? 0, st.x || 0, 11, dt);
+  hold(b, 'L', 0.13, 1.035 + 0.02 * q, 0.28, k, [0.16, -0.84, 0.50], [0.72, -0.16, -0.66], 0.42); const R = b.hand.R, s = Math.sin(b.yaw), c = Math.cos(b.yaw); hold(b, 'R', 0, 0, 0, k, [0.68, -0.72, 0], [-0.70, 0.26, -0.56], 0.62); R.pinch = 1; st.px = damp(st.px ?? 0, st.x || 0, 11, dt);
   const tip = b.b.handL.localToWorld(w.set(-0.043 - (1 - ink) * 0.004 - (1 - q) * 0.060, -0.060 - ink * (Math.sin(st.a * 27) * 0.0024 + st.px) - 0.030 * (1 - q), 0.03 + ink * Math.sin(st.a * 22) * 0.0024 - 0.012 * (st.i % 4))); tip.x -= (c * 0.03 + s * 0.02) * (1 - q); tip.z -= (c * 0.02 - s * 0.03) * (1 - q); R.p.copy(tip).sub(w2.set(0.078, -0.0426, 0.0232).applyQuaternion(R.q)); R.free = 0;
   if (!on) { const p = st.write ? b.boneWorld('handR', w) : w.copy(boxes[st.i]); b.glance(st.eye ||= V(), 0.1); st.eye.copy(p); }
 }; };
