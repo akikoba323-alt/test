@@ -13,12 +13,13 @@ const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4();
 // The player has to feel an answer at once. His numbers give what was measured on The Last of Us Part II: walking in under 0.3 s, a stop
 // within 0.2 m, 63 % of the run after 0.2 s and 90 % after 0.37 s, out of the run in 0.45 s and 0.8 m. The weight is in what the body does.
 export const PLAYER = { accel: 8, decel: 7.5, fastAccel: 13, fastDecel: 7.5, jerk: 170, ease: 11, fastEase: 8, turn: 6.2, spin: 36 };
-export const PEOPLE = { accel: 1.7, decel: 2.3, fastAccel: 3.0, fastDecel: 3.3, jerk: 16, ease: 5.5, fastEase: 5.5, turn: 3.0, spin: 13 };
+export const PEOPLE = { accel: 1.7, decel: 2.3, fastAccel: 3.0, fastDecel: 3.3, jerk: 16, ease: 5.5, fastEase: 5.5, turn: 3.0, spin: 13, first: true };
 // the speed at which somebody comes up to a place d metres away and stops on it
 export const arrive = (d, top) => Math.min(top, d * 2.2, Math.sqrt(2.6 * d));
 // steer a body toward a wished velocity and heading with human limits
 export function drive(b, wx, wz, face, dt, o = PLAYER) {
-  const sp = Math.hypot(b.vel.x, b.vel.z), ws = Math.hypot(wx, wz);
+  const sp = Math.hypot(b.vel.x, b.vel.z); if (o.first && face !== null && sp < 1.3) { const e = Math.cos(face - b.yaw), k = 1 - (1 - smooth(-0.3, 0.8, e)) * 0.85 * (1 - smooth(0.7, 1.3, sp)); wx *= k; wz *= k; }   // from standing he turns first and then goes: who sets off backwards while he is still turning trips over his own feet
+  const ws = Math.hypot(wx, wz);
   const dot = sp > 0.3 && ws > 0.1 ? (b.vel.x * wx + b.vel.z * wz) / (sp * ws) : 1, W = b.wish ||= { x: 0, z: 0 }, slow = dot < -0.3 || ws < sp - 0.05;
   W.x = wx; W.z = wz;
   if (o.jerk) {
@@ -54,7 +55,7 @@ export function wallTouch(b, side, dt, want) {
   h.w = damp(h.w, k, k > h.w ? 4 : 7, dt); h.plan = k > 0.5 || (b.touch?.[side] && k > 0.12) ? 1 : 0; (b.touch ||= {})[side] = h.plan; if (k === 0) h.grip = damp(h.grip, 0.3, 5, dt);
 }
 
-const Z0 = [0, 0, 0], AUTO = { ...PLAYER, accel: 2.6, decel: 3.0, turn: 4.0, spin: 20 };   // when the story walks him
+const Z0 = [0, 0, 0], AUTO = { ...PLAYER, accel: 2.6, decel: 3.0, turn: 4.0, spin: 20, first: true };   // when the story walks him
 export class Hero {
   constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, skull: 1.05 }, 3); this.b.mine = true; this.g = ground; this.light = false; this.crouch = false; this.locked = false; this.lookAt = null; this.radius = 0.24; this.auto = null; this.pose = null; this.pk = 0; this.sq = 0; }
   // walk by yourself to a mark and face something; done() when there
