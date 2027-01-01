@@ -13,5 +13,5 @@ export class Ui {
   pressed() { this.pressT = 0.07; }
   card(text, sec) { $('card').textContent = text; $('card').classList.add('on'); this.cardT = sec; }
   end() { this.g.finish(); }
-  update(dt) { const t = (k, id) => { if (this[k] > 0) { this[k] -= dt; if (this[k] <= 0) $(id).classList.remove('on'); } }; t('subT', 'sub'); t('goalT', 'goal'); t('cardT', 'card'); this.pressT -= dt; $('fight').firstElementChild.classList.toggle('hit', this.pressT > 0); }
+  update(dt) { const g = this.g, dot = !!g.opt.dot && !(g.story.shot && g.cam.stage > 0.2); if (dot !== this.dot) { this.dot = dot; $('dot').classList.toggle('on', dot); } const t = (k, id) => { if (this[k] > 0) { this[k] -= dt; if (this[k] <= 0) $(id).classList.remove('on'); } }; t('subT', 'sub'); t('goalT', 'goal'); t('cardT', 'card'); this.pressT -= dt; $('fight').firstElementChild.classList.toggle('hit', this.pressT > 0); }
 }

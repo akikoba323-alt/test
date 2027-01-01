@@ -10,7 +10,7 @@ import { BOT } from './bot.js';
 const [out, from, t0, step, count, who = 'irena', view = 'face'] = process.argv.slice(2), E = process.env, srv = await serve(0);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(E.W || 360), height: +(E.H || 360) }, deviceScaleFactor: +(E.DPR || 1) });
 p.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 900)); }); p.on('pageerror', (e) => console.log('pageerror', (e.stack || e.message).slice(0, 600)));
-await p.goto(`http://127.0.0.1:${srv.address().port}/game-dev.html?auto=1&q=${E.Q || 'medium'}&from=${from === 'start' ? '' : from}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 80000 });
+await p.goto(`http://127.0.0.1:${srv.address().port}/game-dev.html?auto=1&q=${E.Q || 'medium'}&from=${from === 'start' ? '' : from}`); await p.waitForFunction(() => window.__ready || window.__failed, null, { timeout: 200000 });
 await p.evaluate(BOT); await p.evaluate(({ who, view, still, az, zoom, js }) => {
   const g = window.G; g.post.sync = true; window.B = { t: 0, log: [] }; const say = g.ui.say.bind(g.ui); g.ui.say = (w, t, s) => { B.log.push(`${B.t.toFixed(1)}s ${w}「${t}」`); say(w, t, s); }; if (js) (0, eval)(js);
   window.BODY = () => who === 'jonah' ? g.hero.b : who === 'marcus' ? g.mate.b : who[0] === 'z' && who.length === 2 ? g.attack.z[+who[1]]?.b : g.people[who]?.b;
