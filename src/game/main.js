@@ -85,6 +85,8 @@ class Game {
     for (const b of all) { let m = L.get(b); if (!m) L.set(b, m = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, d: 0 }); const q = b.pos, dx = q.x - m.x, dy = b.floor - m.y, dz = q.z - m.z, far = Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 0.8; m.dx = far ? 0 : dx; m.dy = far ? 0 : dy; m.dz = far ? 0 : dz; m.x = q.x; m.y = b.floor; m.z = q.z; m.d = Math.hypot(q.x - P.x, q.z - P.z); if (b.group.visible) out.push(m); }
     return out.sort((a, b) => a.d - b.d).slice(0, 6);
   }
+  // the coarse doubles of everybody in the picture
+  doubles() { const K = this.stage.keys, L = this.dbl ||= []; L.length = 0; for (const a of K.actors) { let v = a.visible; for (let o = a.parent; o && v; o = o.parent) v = o.visible; if (v) { const p = K.proxy(a); if (p !== a) L.push(p); } } return L; }
 
   step(dt, inp) {
     const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }
@@ -112,7 +114,7 @@ class Game {
     lampU.uFr.value = (lampU.uFr.value + 0.61803399) % 1;
     const { story, hero } = this; this.r.info.reset(); this.comb(); this.stage.shadows(this.camera);
     const lens = this.cam?.stage > 0.3 && story.shot ? { focus: this.camera.position.distanceTo(story.shot.look), ap: 5.5 * this.cam.stage } : null;
-    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
+    this.post.render(this.scene, this.camera, { ...frameLights(this.camera, lampU), dust: this.noise, first: this.stage.keys.still.map((q) => q.o), time: lampU.uTime.value, exposure: 1.25, haze: 0.10, movers: this.movers(), people: this.doubles(), cage: this.cageStep(), hero: _b.copy(hero.pos), blur: 0.42 * this.opt.shake, lens, cut: this.cut || this.cam.cutNow, fade: story?.black ?? 0, hurt: story?.hurt ?? 0, vig: 0.44 + (story?.hurt ?? 0) * 0.3, sat: 0.98 }); this.cut = false;
   }
   finish() { this.state = 'end'; document.body.classList.remove('playing'); this.input.on = false; this.input.unlock(); $('ttl').textContent = '収容率97%'; $('lead').textContent = 'プロローグ　終わり'; $('go').textContent = 'もう一度'; $('cont').hidden = true; $('go').disabled = false; $('menu').classList.remove('off'); }
 }

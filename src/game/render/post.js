@@ -3,6 +3,7 @@
 // bloom -> film response, grade, grain -> edge AA when multisampling is off.
 import * as THREE from 'three';
 import { lampU } from './lamps.js';
+import { Motion } from './motion.js';
 
 const VERT = 'varying vec2 uvv; void main() { uvv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -125,7 +126,7 @@ void main() {
 // Builds the full-size picture out of smaller ones. Every frame looks through a slightly different hole in
 // the same pixel; frames are laid over each other where they belong, so detail and smooth edges come from
 // time instead of from drawing four times as many pixels.
-const TAA = LIN + `uniform sampler2D tC, tD, tH; uniform mat4 ip, pv; uniform vec2 inS, outS, jit; uniform float fresh, still; uniform vec4 mp[6]; uniform vec3 md[6], cp, cd;
+const TAA = LIN + `uniform sampler2D tC, tD, tH, tV; uniform vec2 nf; uniform mat4 ip, pv; uniform vec2 inS, outS, jit; uniform float fresh, still; uniform vec4 mp[6]; uniform vec3 md[6], cp, cd;
 vec3 fw(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); } vec3 bw(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.002); }
 vec3 yc(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); } vec3 cy(vec3 c) { float t = c.x - c.z; return vec3(t + c.y, c.x + c.z, t - c.y); }
 vec3 hist(vec2 uv) { // sharp filter: nine samples folded into five
@@ -133,15 +134,16 @@ vec3 hist(vec2 uv) { // sharp filter: nine samples folded into five
   vec3 r = texture2D(tH, vec2(t12.x, t0.y)).rgb * w12.x * w0.y + texture2D(tH, vec2(t0.x, t12.y)).rgb * w0.x * w12.y + texture2D(tH, t12).rgb * w12.x * w12.y + texture2D(tH, vec2(t3.x, t12.y)).rgb * w3.x * w12.y + texture2D(tH, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
   float W = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y; return max(r / W, 0.0); }
 void main() {
-  vec2 p = uvv * inS; ivec2 k0 = ivec2(floor(p + jit)), hi = ivec2(inS) - 1; float up = clamp(outS.x / inS.x, 1.0, 2.2), W = 0.0, W2 = 0.0, best = 0.0, dz = 1.0, mark = 0.0; vec3 sum = vec3(0.0), sof = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hh = vec3(-9.0);
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = clamp(k0 + ivec2(i, j), ivec2(0), hi); vec4 s4 = texelFetch(tC, q, 0); vec3 c = yc(fw(s4.rgb)); vec2 d = vec2(k0 + ivec2(i, j)) + 0.5 - jit - p; float w = exp(-dot(d, d) * 2.0 * up * up); sum += c * w; W += w; float w2 = exp(-dot(d, d) * 1.5); sof += c * w2; W2 += w2; best = max(best, w); m1 += c; m2 += c * c; lo = min(lo, c); hh = max(hh, c); float z = texelFetch(tD, q, 0).r; if (z < dz) { dz = z; mark = s4.a; } }
+  vec2 p = uvv * inS; ivec2 kb = ivec2(0), k0 = ivec2(floor(p + jit)), hi = ivec2(inS) - 1; float up = clamp(outS.x / inS.x, 1.0, 2.2), W = 0.0, W2 = 0.0, best = 0.0, dz = 1.0, mark = 0.0; vec3 sum = vec3(0.0), sof = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hh = vec3(-9.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = clamp(k0 + ivec2(i, j), ivec2(0), hi); vec4 s4 = texelFetch(tC, q, 0); vec3 c = yc(fw(s4.rgb)); vec2 d = vec2(k0 + ivec2(i, j)) + 0.5 - jit - p; float w = exp(-dot(d, d) * 2.0 * up * up); sum += c * w; W += w; float w2 = exp(-dot(d, d) * 1.5); sof += c * w2; W2 += w2; best = max(best, w); m1 += c; m2 += c * c; lo = min(lo, c); hh = max(hh, c); float z = texelFetch(tD, q, 0).r; if (z < dz) { dz = z; mark = s4.a; kb = q; } }
   vec3 cur = sum / max(W, 1e-5); sof /= W2; m1 /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
-  vec4 wp = ip * vec4(uvv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); wp /= wp.w; bool own = mark < 0.9; if (own) { float bd = 0.8; vec3 mvv = vec3(0.0); for (int i = 0; i < 6; i++) { if (mp[i].w <= 0.0) continue; vec3 e = wp.xyz - mp[i].xyz; float l = length(e.xz); if (l < bd && e.y > -0.2 && e.y < 2.2) { bd = l; mvv = md[i]; } } wp.xyz -= mvv; } else { vec3 e = wp.xyz - cp; if (abs(e.x) < 1.25 && abs(e.z) < 1.45 && e.y > -0.2 && e.y < 2.75) wp.xyz -= cd; }
+  vec4 wp = ip * vec4(uvv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); wp /= wp.w; bool own = mark < 0.9, known = false; if (own) { vec4 mv = texelFetch(tV, min(kb / 2, textureSize(tV, 0) - 1), 0); known = mv.w > 0.0 && abs(mv.w - lz(dz, nf)) < 0.22;
+    if (known) wp.xyz -= mv.xyz; else { float bd = 0.8; vec3 mvv = vec3(0.0); for (int i = 0; i < 6; i++) { if (mp[i].w <= 0.0) continue; vec3 e = wp.xyz - mp[i].xyz; float l = length(e.xz); if (l < bd && e.y > -0.2 && e.y < 2.2) { bd = l; mvv = md[i]; } } wp.xyz -= mvv; } } else { vec3 e = wp.xyz - cp; if (abs(e.x) < 1.25 && abs(e.z) < 1.45 && e.y > -0.2 && e.y < 2.75) wp.xyz -= cd; }
   vec4 q = pv * vec4(wp.xyz, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5; float mot = length((uv - uvv) * outS); bool off = fresh > 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
   if (off) { gl_FragColor = vec4(bw(max(cy(sof), 0.0)), 1.0); return; }
   vec3 h = yc(fw(hist(uv))); if (still > 0.0) { gl_FragColor = vec4(bw(max(cy(mix(h, cur, clamp(W * still, 0.0, 1.0))), 0.0)), 1.0); return; }
-  float g = own ? 1.0 : mix(1.7, 1.05, smoothstep(0.0, 6.0, mot)); vec3 a = max(m1 - sg * g, lo), b = min(m1 + sg * g, hh); vec3 mid = (a + b) * 0.5, ex = (b - a) * 0.5 + 1e-4, v = h - mid, t = abs(v) / ex; float k = max(t.x, max(t.y, t.z)); if (k > 1.0) { h = mid + v / k; h = mix(h, clamp(sof, a, b), clamp((k - 1.0) * 0.5, 0.0, 0.85)); }
-  float al = mix(0.015, own ? 0.16 : 0.085, best); al = mix(al, max(al, 0.10 + 0.10 * best), smoothstep(1.0, 12.0, mot)); float wa = al / (1.0 + cur.x * 2.0), wb = (1.0 - al) / (1.0 + h.x * 2.0);
+  float g = own && !known ? 1.0 : mix(known ? 1.45 : 1.7, known ? 1.2 : 1.05, smoothstep(0.0, 6.0, mot)); vec3 a = max(m1 - sg * g, lo), b = min(m1 + sg * g, hh); vec3 mid = (a + b) * 0.5, ex = (b - a) * 0.5 + 1e-4, v = h - mid, t = abs(v) / ex; float k = max(t.x, max(t.y, t.z)); if (k > 1.0) { h = mid + v / k; h = mix(h, clamp(sof, a, b), clamp((k - 1.0) * 0.5, 0.0, 0.85)); }
+  float al = mix(0.015, known ? 0.10 : own ? 0.16 : 0.085, best); al = mix(al, max(al, known ? 0.07 + 0.07 * best : 0.10 + 0.10 * best), smoothstep(1.0, 12.0, mot)); float wa = al / (1.0 + cur.x * 2.0), wb = (1.0 - al) / (1.0 + h.x * 2.0);
   gl_FragColor = vec4(bw(max(cy((cur * wa + h * wb) / (wa + wb)), 0.0)), 1.0);
 }`;
 // contrast-aware sharpening at full size, then the grain on top of it
@@ -170,13 +172,13 @@ export class Post {
     this.pPre = new Pass(PRE, { t: null, px: V2(), th: 1.1 }); this.pDown = new Pass(DOWN, { t: null, px: V2() }); this.pUp = new Pass(UP, { t: null, b: null, px: V2(), k: 1 });
     this.pFin = new Pass(FIN, { t: null, b: null, time: 0, ev: 1, bl: 0.1, fade: 0, vig: 0.4, hurt: 0, sat: 1, ar: 1.7, grain: 0.05, fadeC: V3(), wb: V3() }); this.pSh = new Pass(SHARP, { t: null, px: V2(), k: 0.14, grain: 0.026, time: 0 }); this.pT = new Pass(TAA, { tC: null, tD: null, tH: null, tV: null, nf: V2(), ip: M4(), pv: M4(), inS: V2(), outS: V2(), jit: V2(), fresh: 1, still: 0, cp: V3(), cd: V3(), mp: Array.from({ length: 6 }, () => new THREE.Vector4()), md: v3(6) }); this.still = 0;
     this.pLum = new Pass(LUM, { t: null, px: V2() }); this.lum = new THREE.WebGLRenderTarget(24, 14, { depthBuffer: false }); this.ev = 1; this.evT = 1; this.evN = 0; this.evBusy = false; this.evTime = 0; this.wb = [1, 1, 1]; this.wbT = [1, 1, 1];
-    this.pv = M4(); this.vp = M4(); this.ip = M4(); this.n = 0;
+    this.motion = new Motion(r); this.pv = M4(); this.vp = M4(); this.ip = M4(); this.n = 0;
   }
   setQuality(q) { this.q = q; if (this.w) this.size(this.ow, this.oh, this.w, this.h); }
   // ow x oh is what reaches the screen, w x h is what gets drawn each frame
   size(ow, oh, w, h) {
     const grown = ow !== this.ow || oh !== this.oh; this.w = w; this.h = h; this.ow = ow; this.oh = oh; const hw = w >> 1, hh = h >> 1, big = this.q.lens || this.q.blur;
-    this.scene.setSize(w, h); this.a.setSize(w, h); this.z.setSize(hw, hh); this.f.setSize(hw, hh); this.ao.setSize(hw, hh); if (grown) { this.h0.setSize(ow, oh); this.h1.setSize(ow, oh); this.ldr.setSize(ow, oh); this.n = 0; } this.p1.setSize(big ? ow : 2, big ? oh : 2); this.p2.setSize(big ? ow : 2, big ? oh : 2);
+    this.scene.setSize(w, h); this.a.setSize(w, h); this.z.setSize(hw, hh); this.f.setSize(hw, hh); this.ao.setSize(hw, hh); this.motion.size(hw, hh); if (grown) { this.h0.setSize(ow, oh); this.h1.setSize(ow, oh); this.ldr.setSize(ow, oh); this.n = 0; } this.p1.setSize(big ? ow : 2, big ? oh : 2); this.p2.setSize(big ? ow : 2, big ? oh : 2);
     let a = ow >> 1, b = oh >> 1; for (let i = 0; i < 6; i++) { this.mips[i].setSize(Math.max(2, a), Math.max(2, b)); this.ups[i].setSize(Math.max(2, a), Math.max(2, b)); a >>= 1; b >>= 1; }
   }
   // the eye opens in the dark and narrows in the light, slowly and only so far; and after a while it takes most of the
@@ -199,7 +201,7 @@ export class Post {
     const r = this.r, q = this.q, nf = V2().set(cam.near, cam.far), tan = Math.tan(cam.fov * Math.PI / 360), tanF = V2().set(tan * cam.aspect, tan), hp = V2().set(1 / (this.w >> 1), 1 / (this.h >> 1));
     cam.updateMatrixWorld(); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.ip.copy(this.vp).invert(); const fresh = f.cut || !this.n; if (fresh) this.pv.copy(this.vp);
     const J = HAL[this.n % 32], jx = J[0], jy = J[1], P = cam.projectionMatrix.elements, p8 = P[8], p9 = P[9]; P[8] -= 2 * jx / this.w; P[9] -= 2 * jy / this.h;
-    r.setRenderTarget(this.scene); if (f.first?.length) { const ac = r.autoClear; r.autoClear = false; r.clear(); this.first(f.first, cam); r.render(scene, cam); r.autoClear = ac; } else r.render(scene, cam); P[8] = p8; P[9] = p9; const D = this.scene.depthTexture;
+    r.setRenderTarget(this.scene); if (f.first?.length) { const ac = r.autoClear; r.autoClear = false; r.clear(); this.first(f.first, cam); r.render(scene, cam); r.autoClear = ac; } else r.render(scene, cam); const tV = this.motion.draw(f.people || [], cam, this.n, fresh); P[8] = p8; P[9] = p9; const D = this.scene.depthTexture;
     this.pHalf.go(r, this.z, { tD: D, nf });
     if (q.ao) this.pAO.go(r, this.ao, { tZ: this.z.texture, px: hp, tanF, fr: this.n % 8 });
     const F = this.pFog.u; for (let i = 0; i < NL; i++) { const l = f.lamps[i]; if (l) { F.lp.value[i].set(l.x, l.y, l.z, l.s); F.lc.value[i].set(l.c[0], l.c[1], l.c[2]); } else F.lc.value[i].set(0, 0, 0); }
@@ -208,7 +210,7 @@ export class Post {
     this.pComb.go(r, this.a, { tC: this.scene.texture, tD: D, tZ: this.z.texture, tF: this.f.texture, tA: this.ao.texture, nf, aoK: q.ao ? 1 : 0 });
     const T = this.pT.u; for (let i = 0; i < 6; i++) { const m = f.movers?.[i]; T.mp.value[i].set(m ? m.x : 0, m ? m.y : 0, m ? m.z : 0, m ? 1 : 0); if (m) T.md.value[i].set(m.dx, m.dy, m.dz); }
     { const m = f.cage; if (m) { T.cp.value.set(m.x, m.y, m.z); T.cd.value.set(m.dx, m.dy, m.dz); } else T.cp.value.set(0, -999, 0); }
-    this.stillN = this.still && !fresh ? (this.stillN || 1) + 1 : 1; this.pT.go(r, this.h1, { tC: this.a.texture, tD: D, tH: this.h0.texture, ip: this.ip, pv: this.pv, inS: V2().set(this.w, this.h), outS: V2().set(this.ow, this.oh), jit: V2().set(jx, jy), fresh: fresh ? 1 : 0, still: this.still ? 1 / this.stillN : 0 }); [this.h0, this.h1] = [this.h1, this.h0];
+    this.stillN = this.still && !fresh ? (this.stillN || 1) + 1 : 1; this.pT.go(r, this.h1, { tC: this.a.texture, tD: D, tH: this.h0.texture, tV, nf, ip: this.ip, pv: this.pv, inS: V2().set(this.w, this.h), outS: V2().set(this.ow, this.oh), jit: V2().set(jx, jy), fresh: fresh ? 1 : 0, still: this.still ? 1 / this.stillN : 0 }); [this.h0, this.h1] = [this.h1, this.h0];
     let c = this.h0, o = this.p1; const px = V2().set(1 / this.ow, 1 / this.oh), swap = () => { const t = c === this.h0 ? this.p2 : c; c = o; o = t; };
     if (q.lens && f.lens && f.lens.ap > 0.05) { const s = this.oh / 1080; this.pLens.go(r, o, { tC: c.texture, tD: D, nf, focus: f.lens.focus, ap: f.lens.ap * s, maxR: 13 * s, px }); swap(); }
     if (q.blur && f.blur > 0.02 && !this.still) { this.pMB.go(r, o, { tC: c.texture, tD: D, ip: this.ip, pv: this.pv, hero: f.hero, k: f.blur, ar: cam.aspect }); swap(); }
