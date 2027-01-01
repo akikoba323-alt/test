@@ -11,6 +11,7 @@ vec3 person(vec3 p, vec3 n, float s) {
     float trunk = (1.0 - smoothstep(0.17, 0.25, ax)) * smoothstep(0.70, 0.86, p.y);
     p.xz += n.xz * trunk * (bell(p.y, 1.06, 0.17) * (max(0.0, f) * 0.050 + min(0.0, f) * 0.016) + f * 0.008) * (n.z > 0.0 ? 1.0 : 0.55);
     p += n * (1.0 - trunk) * f * 0.0065 * step(0.14, p.y);
+    if (pr(floor(s * 64.0 + 0.5) / 64.0, 20.0) < 0.42) { float ta = dot(vec3(ax, p.yz) - vec3(0.3682, 1.2457, -0.0051), vec3(0.6363, -0.7064, 0.3090)) / 0.2551; p -= n * step(0.25, ax) * smoothstep(-0.36, -0.28, ta) * (1.0 - smoothstep(0.80, 0.92, ta)) * 0.0105; }  // bare arm under the short sleeve
   } else {
     float w = pr(s, 3.0) - 0.5, jw = pr(s, 4.0) - 0.5, nz = pr(s, 5.0) - 0.5, bz = pr(s, 6.0) - 0.5, ch = pr(s, 7.0) - 0.5, lg = pr(s, 8.0) - 0.5, hm = smoothstep(-0.075, -0.02, q.y);
     q.x *= 1.0 + hm * (w * 0.11 + jw * 0.26 * smoothstep(0.065, -0.02, q.y) + f * 0.05 * bell(q.y, 0.02, 0.05)); q.y *= 1.0 + hm * lg * 0.085;
@@ -28,14 +29,20 @@ const vec3 FAX = vec3(0.6363, -0.7064, 0.3090);
 vec3 cloth(float k, float v) { vec3 c = k < 0.16 ? vec3(0.44, 0.43, 0.39) : k < 0.30 ? vec3(0.050, 0.068, 0.115) : k < 0.42 ? vec3(0.17, 0.172, 0.17) : k < 0.52 ? vec3(0.072, 0.088, 0.060) : k < 0.61 ? vec3(0.155, 0.040, 0.036) : k < 0.72 ? vec3(0.024, 0.024, 0.027) : k < 0.81 ? vec3(0.17, 0.24, 0.31) : k < 0.91 ? vec3(0.19, 0.125, 0.065) : vec3(0.36, 0.27, 0.15); return c * (0.72 + 0.5 * v); }
 // w0 skin, shirt, trousers, shoes | w1 hair, flesh, teeth, eye ; ex: eye, grime, blood, wound
 Dead dead(vec3 bp, float s, vec4 w0, vec4 w1, vec4 ex, vec3 bn, float px, vec3 dx, vec3 dy) {
-  Dead o; vec3 q = bp - vec3(0.0, 1.605, 0.0); float sg = s * 3.17, near = 1.0 - smoothstep(0.0012, 0.0060, px), fine = 1.0 - smoothstep(0.0004, 0.0016, px);
+  s = floor(s * 64.0 + 0.5) / 64.0; Dead o; vec3 q = bp - vec3(0.0, 1.605, 0.0); float sg = s * 3.17, near = 1.0 - smoothstep(0.0012, 0.0060, px), fine = 1.0 - smoothstep(0.0004, 0.0016, px);
   float skn = w0.x, shirt = w0.y, pants = w0.z, shoe = w0.w, hair = w1.x, flesh = w1.y, teeth = w1.z, eye = w1.w, face = smoothstep(-0.075, -0.045, q.y);
   float n5 = vn3(bp * 5.0 + sg), n13 = vn3(bp * 13.0 + sg), n34 = vn3(bp * 34.0 + sg), n90 = vn3(bp * 90.0 + sg);
   o.h = 0.0; o.wet = 0.0;
   // ---- clothes: what each of them happened to be wearing
   float kind = pr(s, 20.0), ta = dot(vec3(abs(bp.x), bp.yz) - vec3(0.3682, 1.2457, -0.0051), FAX) / 0.2551, fore = step(0.30, abs(bp.x)) * skn;
-  if (kind > 0.42) { float sl = fore * (1.0 - smoothstep(0.84, 0.88, ta + (n34 - 0.5) * 0.16 + (kind > 0.8 ? pr(s, 21.0) * 0.5 : 0.0))); skn -= sl; shirt += sl; }
+  if (kind < 0.42) { float sl = step(0.22, abs(bp.x)) * shirt * smoothstep(-0.012, 0.0, ta + 0.34 + (n34 - 0.5) * 0.05); shirt -= sl; skn += sl; }   // short sleeves
+  // the neck bite is not everybody's wound, and nobody's clothes tore in the same place
+  float bite = step(0.52, pr(s, 41.0)); { float fx = flesh * (1.0 - face) * (1.0 - bite) * step(abs(bp.x), 0.26); flesh -= fx; skn += fx * step(1.470, bp.y + (n34 - 0.5) * 0.02); shirt += fx * (1.0 - step(1.470, bp.y + (n34 - 0.5) * 0.02)); ex.z *= 1.0 - (1.0 - bite) * 0.75 * smoothstep(0.15, 0.05, length(bp - vec3(0.075, 1.505, 0.02))) * step(0.03, bp.x); }
+  float torn = 0.0; for (int i = 0; i < 2; i++) { float fi = float(i); if (pr(s, 50.0 + fi) < 0.45) continue; vec3 hc = vec3((pr(s, 52.0 + fi) - 0.5) * 0.44, 0.94 + pr(s, 54.0 + fi) * 0.52, pr(s, 56.0 + fi) < 0.65 ? 0.10 : -0.10); vec3 hd = (bp - hc) / (0.05 + 0.08 * pr(s, 58.0 + fi)); hd.y *= 0.55; torn = max(torn, 1.0 - length(hd)); }
+  float rip = torn + (n13 - 0.5) * 0.55 + (n34 - 0.5) * 0.35 + (vn3(bp * vec3(150.0, 20.0, 20.0) + sg) - 0.5) * 0.18, hole = smoothstep(0.20, 0.20 + max(0.02, px * 9.0), rip) * step(0.01, torn) * shirt, lipc = smoothstep(0.02, 0.20, rip) * step(0.01, torn) * (1.0 - hole) * shirt;
+  shirt -= hole; skn += hole; o.h -= hole * 0.0030; ex.z = max(ex.z, hole * (0.25 + 0.55 * pr(s, 60.0)));
   vec3 cs = cloth(pr(s, 22.0), pr(s, 23.0)), c2 = cloth(pr(s, 24.0), pr(s, 25.0)), cp = mix(vec3(0.030, 0.042, 0.072), vec3(0.16, 0.135, 0.095), step(0.55, pr(s, 26.0))); cp = mix(cp, vec3(0.026, 0.026, 0.029), step(0.78, pr(s, 27.0))) * (0.7 + 0.7 * pr(s, 28.0)); cp *= 1.0 + 0.9 * bell(bp.y, 0.55, 0.14) * smoothstep(0.02, 0.10, bp.z) * (0.4 + n13);
+  { float sx = abs(length(bp.xz - vec2(sign(bp.x) * 0.095, 0.0)) * sign(abs(bp.x) - 0.095)), sd = abs(bp.z + 0.004), side = step(0.11, abs(bp.x)) * step(bp.y, 0.93); float sm = side * (1.0 - smoothstep(0.0006, 0.0022 + px, sd)); o.h -= pants * near * sm * 0.0011; cp *= 1.0 - sm * 0.45; vec2 pk = vec2(abs(bp.x) - 0.118, bp.y - 0.905); float pl = abs(pk.x * 0.83 + pk.y * 0.55), pm = step(0.03, bp.z) * step(abs(pk.y), 0.055) * (1.0 - smoothstep(0.0008, 0.0026 + px, pl)); o.h -= pants * near * pm * 0.0016; cp *= 1.0 - pm * 0.55; }
   float rough = 0.9, front = step(0.0, bn.z) * step(abs(bp.x), 0.24) * step(bp.y, 1.56);
   if (kind > 0.42 && kind < 0.60) { // checked shirt with a button line
     vec3 g = abs(fract(vec3(bp.x, bp.y, abs(bp.x) * 0.6 - bp.y) * 11.0) - 0.5); float a = smoothstep(0.20, 0.24, g.x), b = smoothstep(0.20, 0.24, g.y); cs = mix(cs, c2, a * 0.5 + b * 0.5); cs = mix(cs, cs * 0.45, (1.0 - smoothstep(0.0, 0.03, abs(g.x - 0.40))) * 0.6);
@@ -45,7 +52,7 @@ Dead dead(vec3 bp, float s, vec4 w0, vec4 w1, vec4 ex, vec3 bn, float px, vec3 d
   } else if (kind > 0.80) { float rb = sin(bp.y * 520.0 + n13 * 2.0); o.h += rb * 0.0006 * shirt * fine; cs *= 0.92 + 0.08 * rb * fine; }  // ribbed knit
   else if (kind < 0.10) cs = mix(cs, c2, smoothstep(0.46, 0.50, abs(fract(bp.y * 13.0) - 0.5) + 0.02));                                     // stripes
   float cl = clamp(shirt + pants, 0.0, 1.0); vec3 cc = (cs * shirt + cp * pants) / max(0.001, shirt + pants);
-  float lum = dot(cc, vec3(0.3, 0.6, 0.1)); cc = mix(vec3(lum), cc, 0.80); cc = mix(cc, vec3(0.055, 0.042, 0.028), clamp(ex.y * 0.35 + (n5 - 0.35) * 0.7 + smoothstep(1.0, 0.1, bp.y) * 0.45, 0.0, 0.82)); cc *= 0.75 + 0.5 * n13;
+  cc *= 1.0 - lipc * 0.5; float lum = dot(cc, vec3(0.3, 0.6, 0.1)); cc = mix(vec3(lum), cc, 0.80); cc = mix(cc, vec3(0.055, 0.042, 0.028), clamp(ex.y * 0.35 + (n5 - 0.35) * 0.7 + smoothstep(1.0, 0.1, bp.y) * 0.45, 0.0, 0.82)); cc *= 0.75 + 0.5 * n13;
   // ---- skin: no blood moving under it any more
   float tn = pr(s, 30.0); vec3 sk = tn < 0.55 ? mix(vec3(0.270, 0.232, 0.178), vec3(0.225, 0.220, 0.175), pr(s, 31.0)) : tn < 0.80 ? vec3(0.170, 0.128, 0.092) : vec3(0.078, 0.056, 0.044);
   float crp = 0.5, warp = n13 * 0.16; { Scan K = scan(1, bp * vec3(1.0, 0.85, 1.0) + s * 0.3, bn, 0.34, dx, dy); crp = clamp(lumi(K.c), 0.3, 1.5); }
@@ -57,7 +64,7 @@ Dead dead(vec3 bp, float s, vec4 w0, vec4 w1, vec4 ex, vec3 bn, float px, vec3 d
     vec3 e = vec3(abs(q.x) - 0.0312, q.y - 0.0835, q.z - 0.0650); float ds = length(e * vec3(1.0, 1.25, 0.7)), sock = (1.0 - smoothstep(0.014, 0.034, ds)) * step(0.02, q.z);
     sk = mix(sk, sk * vec3(0.34, 0.22, 0.24), sock * (0.65 + 0.35 * n34)); float rim = (1.0 - smoothstep(0.0, 0.0022, abs(length(e) - 0.0140))) * (1.0 - smoothstep(0.0030, 0.0062, abs(e.y))) * step(0.03, q.z); sk = mix(sk, vec3(0.115, 0.018, 0.014), rim * 0.85);
     vec2 m = vec2(q.x / 0.0300, (q.y - 0.0025) / 0.0265); float dl = length(m), lip = (1.0 - smoothstep(0.98, 1.16, dl + (n90 - 0.5) * 0.10)) * step(0.035, q.z); sk = mix(sk, mix(vec3(0.075, 0.024, 0.022), vec3(0.030, 0.012, 0.011), n34), lip * 0.9); o.h += skn * lip * fine * sin(atan(m.x, m.y) * 46.0 + n34 * 8.0) * 0.00022; rough = mix(rough, 0.42, lip * skn);
-    sk = mix(sk, sk * vec3(0.55, 0.38, 0.44), smoothstep(0.070, 0.080, abs(q.x)) * 0.8); sk = mix(sk, sk * 0.62, (1.0 - smoothstep(0.010, 0.026, length(vec2(abs(q.x) - 0.050, (q.y - 0.027) * 0.8)))) * step(0.02, q.z) * 0.8);
+    sk = mix(sk, sk * vec3(0.55, 0.38, 0.44), smoothstep(0.070, 0.080, abs(q.x)) * 0.8); sk = mix(sk, sk * 0.78, (1.0 - smoothstep(0.010, 0.026, length(vec2(abs(q.x) - 0.050, (q.y - 0.027) * 0.8)))) * step(0.02, q.z) * 0.8);
     o.h += skn * near * bell(q.y, 0.135, 0.024) * sin(q.y * 760.0 + vn3(q * vec3(40.0, 12.0, 40.0) + sg) * 9.0) * 0.00028; o.h += skn * near * (1.0 - smoothstep(0.016, 0.034, ds)) * smoothstep(0.014, 0.018, ds) * sin(ds * 1500.0 + n34 * 6.0) * 0.00016;
     float brow = (1.0 - smoothstep(0.35, 1.0, length(vec2((abs(q.x) - 0.030) / 0.022, (q.y - 0.1065 - (abs(q.x) - 0.030) * 0.05) / 0.0055)))) * step(0.04, q.z), hs = vn3(vec3(abs(q.x) * 420.0 + q.y * 500.0, q.y * 160.0, 1.0)); sk = mix(sk, sk * 0.16, brow * smoothstep(0.25, 0.6, hs) * 0.9);
     float sb = (1.0 - smoothstep(0.02, 0.05, q.y)) * smoothstep(-0.05, -0.02, q.y) * step(0.5, pr(s, 32.0)) * (1.0 - lip); sk *= 1.0 - sb * 0.42 * (0.5 + 0.7 * vn3(bp * 700.0) * fine + 0.25 * (1.0 - fine));
@@ -66,8 +73,8 @@ Dead dead(vec3 bp, float s, vec4 w0, vec4 w1, vec4 ex, vec3 bn, float px, vec3 d
   if (hair > 0.01) {
     vec2 d = vec2(q.x, q.z + 0.040); float an = atan(d.x, d.y), rr = length(d), st = vn3(vec3(an * 30.0, rr * 16.0 - q.y * 11.0, s)), s2 = vn3(vec3(an * 120.0 / max(0.35, rr * 14.0), rr * 26.0 - q.y * 18.0, s + 4.0)), th = pr(s, 33.0); th = th < 0.52 ? 0.05 : th < 0.82 ? 0.46 : 1.3;
     float hk = pr(s, 34.0); vec3 hc = hk < 0.42 ? vec3(0.013, 0.011, 0.010) : hk < 0.70 ? vec3(0.036, 0.022, 0.013) : hk < 0.88 ? vec3(0.13, 0.125, 0.115) : vec3(0.095, 0.066, 0.034);
-    float cov = smoothstep(th - 0.14, th + 0.14, vn3(q * vec3(34.0, 20.0, 34.0) + sg) * 0.75 + st * 0.35); hc *= 0.45 + 1.15 * s2 * mix(0.8, 1.0, fine); o.h += hair * cov * near * (st * 0.0026 + s2 * 0.0010);
-    sk = mix(sk, mix(sk * 0.55, hc, cov), hair); rough = mix(rough, 0.48, hair * cov); skn += hair;
+    float cov = smoothstep(th - 0.14, th + 0.14, vn3(q * vec3(34.0, 20.0, 34.0) + sg) * 0.75 + st * 0.35); hc *= 0.45 + 1.15 * s2 * mix(0.8, 1.0, fine); o.h += hair * cov * (1.0 - smoothstep(0.0006, 0.0025, px)) * (st * 0.0022 + s2 * 0.0006);
+    sk = mix(sk, mix(sk * 0.55, hc, cov), hair); rough = mix(rough, 0.66, hair * cov); skn += hair;
   }
   vec3 c = sk * clamp(skn, 0.0, 1.0) + cc * cl + vec3(0.022, 0.019, 0.017) * (0.7 + 0.8 * n13) * shoe; rough = mix(rough, 0.62, shoe);
   // ---- mouth, teeth, eyes
