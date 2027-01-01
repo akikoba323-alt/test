@@ -38,7 +38,7 @@ export class Around {
 
   update(dt) {
     const { g, S, T } = this, { hero, mate, attack: K, story: st, stage, people: Q, camera: cam } = g, m = cam.matrixWorld.elements, c = cam.position, L = { x: c.x, y: c.y, z: c.z, rx: m[0], ry: m[1], rz: m[2], ux: m[4], uy: m[5], uz: m[6], bx: m[8], by: m[9], bz: m[10] }, z = hero.pos.z, below = z > 0, sp = Math.hypot(hero.b.vel.x, hero.b.vel.z), mask = hero.fit === 1, C = st.clinch; S.L = L; this.sub = Math.max(0, this.sub - dt);
-    if (this.run !== st.run && (this.was.cp !== st.cp || st.tries !== this.was.tries)) this.again(); this.run = st.run;
+    if (this.run !== st.run && (this.was.cp !== st.cp || st.tries !== this.was.tries || S.silent)) this.again(); this.run = st.run;
     const next = st.next, listening = !!next && !next.open && hero.locked && !!hero.pose && !st.shot?.cut; if (listening && !this.was.lis) { S.put('lid', -38, null, { rate: 1.1, to: 'inner', wet: -14 }); S.put('suit', -42, null, { wet: -14 }); this.held = 0; } this.was.lis = listening; this.ear += ((listening ? 1 : 0) - this.ear) * (1 - Math.exp(-dt / (listening ? 0.45 : 0.10))); if (this.ear < 0.004) this.ear = 0;
     const hush = below ? st.hushK : 1, stale = below ? this.low.e : 0, still = this.still = below && stale < 0.5 && (stage.quiet > 0 || st.hushK < 0.5), zone = z > 0 || z < UP + 30 ? sm(-48.5, -50.5, z) || (below ? 1 : 0) : sm(-48.5, -50.5, z), far = z < AIR + 0.8;
     // how much is at stake: the company on a working day, the count, and the minutes when it all comes down
