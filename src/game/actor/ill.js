@@ -33,7 +33,8 @@ export function grope(b, dt, k, near) {
   for (const [s, i] of [['L', 1], ['R', -1]]) {
     let x = 0; if (E.q) { const q = E.q, lead = q.lead === s, t = q.t - (lead ? 0 : q.late), m = lead ? q.size : q.size * q.less; x = arc(t, q) * m; if (t < q.a + q.go + q.stay + q.off) end = false; }
     x = Math.max(x, near * (0.86 + 0.14 * x)); const [r0, o0, e0] = C[0], [r1, o1, e1] = C[1], n1 = noise2(b.t * 0.9 + b.seed, i * 3) * 7, n2 = noise2(b.t * 1.3 + b.seed, i * 5) * 9, g = clamp(x, 0, 1); let u = r0 + (r1 - r0) * x + n1, o = o0 + (o1 - o0) * x, e = e0 + (e1 - e0) * g + n2, h = -18 - 14 * g, grip = 0.5 - 0.3 * g + (x < 0 ? 0.3 : 0);
-    if (S.carry === 'curled' && s === S.side) { u = -16 + n1 * 0.4 - 34 * near; o = 14; e = -98 + n2 * 0.4 + 40 * near; h = -52; grip = 0.85; }          // the dead half: elbow and wrist drawn up, fist shut
+    if (b.limpArm === s) { u = 5 + n1 * 0.5; o = 3; e = -8 + n2 * 0.3; h = -6; grip = 0.4; }
+    else if (S.carry === 'curled' && s === S.side) { u = -16 + n1 * 0.4 - 34 * near; o = 14; e = -98 + n2 * 0.4 + 40 * near; h = -52; grip = 0.85; }          // the dead half: elbow and wrist drawn up, fist shut
     A['uarm' + s] = [u * k, i * 6 * k, i * (o + 4) * k]; A['farm' + s] = [e * k, 0, 0]; A['hand' + s] = [h * k, 0, 0]; A['clav' + s] = [0, 0, i * 6 * g * k]; b.hand[s].grip = grip;
     if (E.q && E.q.lead === s) { const w = x * k * (1 - near); A.chest = [3 * w, -i * 11 * w, 0]; A.sp2 = [5 * w, -i * 6 * w, 0]; }
   }

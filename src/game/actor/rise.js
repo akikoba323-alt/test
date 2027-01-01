@@ -2,9 +2,9 @@
 // they will carry the weight; between them the bones keep their lengths and the floor holds. At the end the walking body takes over.
 import * as THREE from 'three';
 import { I } from './ragdoll.js';
-import { clamp, smooth, wrap } from './ik.js';
+import { clamp, smooth, wrap, twoBone, worldQuat, setWorldQuat } from './ik.js';
 
-const MIR = [0, 2, 1, 4, 3, 6, 5, 7, 8, 10, 9, 12, 11, 14, 13, 15], UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+const MIR = [0, 2, 1, 4, 3, 6, 5, 7, 8, 10, 9, 12, 11, 14, 13, 15], v = new THREE.Vector3();
 // order: hips, thighs L R, knees L R, ankles L R, chest, neck, shoulders L R, elbows L R, wrists L R, top of the head. [left, up, forward]
 const P = (...a) => a;
 const FOURS = [P(0, 0.52, -0.02), P(0.09, 0.47, -0.03), P(-0.09, 0.47, -0.03), P(0.13, 0.07, 0.04), P(-0.12, 0.07, -0.08), P(0.15, 0.08, -0.40), P(-0.13, 0.08, -0.52), P(0, 0.60, 0.32), P(0, 0.64, 0.52), P(0.18, 0.60, 0.47), P(-0.18, 0.58, 0.47), P(0.23, 0.32, 0.46), P(-0.25, 0.30, 0.42), P(0.22, 0.07, 0.55), P(-0.23, 0.07, 0.46), P(0, 0.80, 0.66)];
@@ -47,17 +47,20 @@ export class Rise {
     for (let n = 0; n < 5; n++) { R.solve(R.fr, 0); R.solve(R.fn, 1); R.knees(); for (let i = 0; i < 16; i++) { const f = R.floorAt(P[i * 3], 0, P[i * 3 + 2]) + R.r[i] * (i === 5 || i === 6 || i === 13 || i === 14 ? 1 : 0.8); if (P[i * 3 + 1] < f) P[i * 3 + 1] = f; } } if (R.wall) R.walls();
     { const e = Math.min(1, 1 / 120 / dt); for (let i = 0; i < 48; i++) O[i] = P[i] - Math.max(-0.05, Math.min(0.05, (P[i] - O[i]) * e)); }                    // the speed it has, should it be shot now
     for (let i = 0; i < 16; i++) R.p[i].fromArray(P, i * 3); R.mix = 0; R.apply();
-    if (!this.sl && this.u > K.a * 1.18 + K.b) { this.k++; this.u = 0; this.from = Float64Array.from(P); } return this.k < this.keys.length;
+    // it does not stand up on a foot that is still on its way
+    const last = this.k === this.keys.length - 1, foot = Math.max(...[5, 6].map((i) => Math.hypot(P[i * 3] - O[i * 3], P[i * 3 + 2] - O[i * 3 + 2]))) * 120, over = this.u - K.a * 1.18 - K.b;
+    if (!this.sl && over > 0 && (!last || foot < 0.35 || over > 0.3)) { this.k++; this.u = 0; this.from = Float64Array.from(P); } return this.k < this.keys.length;
   }
   // the spot between the two feet, and the way it faces: a walking body put there has its feet where they are
   get spot() { const P = this.r.P, l = I.footL * 3, r = I.footR * 3; return { x: (P[l] + P[r]) / 2, z: (P[l + 2] + P[r + 2]) / 2, yaw: this.end }; }
 }
 // the pose a body has now, let go of while something else already moves it
 export class Over {
-  constructor(b) { this.q = {}; for (const n in b.b) if (n !== 'root') this.q[n] = b.b[n].quaternion.clone(); this.h = new THREE.Vector3().setFromMatrixPosition(b.b.hips.matrixWorld); this.hq = new THREE.Quaternion().setFromRotationMatrix(M.extractRotation(b.b.hips.matrixWorld)); this.v = b.vel.clone(); }
-  // after the body has moved by itself: k 1 all the old pose, 0 none of it
+  constructor(b) { this.q = {}; for (const n in b.b) if (n !== 'root') this.q[n] = b.b[n].quaternion.clone(); this.h = new THREE.Vector3().setFromMatrixPosition(b.b.hips.matrixWorld); this.hq = new THREE.Quaternion().setFromRotationMatrix(M.extractRotation(b.b.hips.matrixWorld)); this.v = b.vel.clone(); this.legs = ['L', 'R'].map((s) => ({ s, a: new THREE.Vector3().setFromMatrixPosition(b.b['foot' + s].matrixWorld), q: worldQuat(b.b['foot' + s], new THREE.Quaternion()), n: new THREE.Vector3(), nq: new THREE.Quaternion() })); }
+  // after the body has moved by itself: k 1 all the old pose, 0 none of it. The feet go where the body puts them, whatever the hips do
   apply(b, k) {
-    if (k <= 0) return; const B = b.b; for (const n in this.q) if (n !== 'hips') B[n].quaternion.slerp(this.q[n], k); const r = B.root; Q1.setFromRotationMatrix(M.extractRotation(r.matrixWorld)).invert(); v.copy(this.h); r.worldToLocal(v); B.hips.position.lerp(v, k); B.hips.quaternion.slerp(Q1.multiply(this.hq), k); r.updateMatrixWorld(true); void UP;
+    if (k <= 0) return; const B = b.b; for (const l of this.legs) { l.n.setFromMatrixPosition(B['foot' + l.s].matrixWorld); worldQuat(B['foot' + l.s], l.nq); if (!l.on) { l.on = true; l.a.sub(l.n); } } for (const n in this.q) if (n !== 'hips') B[n].quaternion.slerp(this.q[n], k); const r = B.root; Q1.setFromRotationMatrix(M.extractRotation(r.matrixWorld)).invert(); v.copy(this.h); r.worldToLocal(v); B.hips.position.lerp(v, k); B.hips.quaternion.slerp(Q1.multiply(this.hq), k); r.updateMatrixWorld(true);
+    for (const l of this.legs) { const T = B['thigh' + l.s], S = B['shin' + l.s], F = B['foot' + l.s]; l.n.addScaledVector(l.a, k); w1.setFromMatrixPosition(T.matrixWorld).add(l.n).multiplyScalar(-0.5); pole.setFromMatrixPosition(S.matrixWorld).add(w1); const e = 0.04 * (1 - k); pole.x += Math.sin(b.yaw) * e; pole.z += Math.cos(b.yaw) * e; twoBone(T, S, F, l.n, pole, true); setWorldQuat(F, l.nq.slerp(l.q, k)); }
   }
 }
-const M = new THREE.Matrix4(), Q1 = new THREE.Quaternion();
+const M = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), w1 = new THREE.Vector3(), pole = new THREE.Vector3();

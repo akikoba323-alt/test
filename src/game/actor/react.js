@@ -30,11 +30,14 @@ export class Nerves {
     if (at) this.gaze = { p: at.clone(), a: this.t + 0.28 + 0.22 * R(), b: this.t + 1.1 + 1.2 * R() };                 // first the fold, then the eyes go to it
   }
   step(dt) {
-    const b = this.b, J = b.jolt; this.t += dt; this.calm = Math.min(1, this.calm + dt / 30); for (const n in J) J[n].fill(0); b.sink = this.low || 0;
+    const b = this.b, J = b.jolt; this.t += dt; this.calm = Math.min(1, this.calm + dt / 30); for (const n in J) J[n].fill(0); b.sink = 0;
     if (this.q.length) this.q = this.q.filter(([t, s, x, y, z]) => { if (t > this.t) return true; s.v[0] += x; s.v[1] += y; s.v[2] += z; s.on = true; return false; });
     for (const s of this.S) if (s.on) { const w = s.f * 6.2832, k = Math.max(1, Math.ceil(dt * w * 2)), h = dt / k; let m = 0; for (let i = 0; i < 3; i++) { for (let j = 0; j < k; j++) { s.v[i] += (-w * w * s.x[i] - 2 * s.z * w * s.v[i]) * h; s.x[i] += s.v[i] * h; } m += Math.abs(s.x[i]) + Math.abs(s.v[i]) * 0.1; } if (m < 0.05) { s.on = false; s.x.fill(0); s.v.fill(0); } this.put(s.n, s.x[0], s.x[1], s.x[2]); }
     if (this.fold) { let live = false; for (const p of this.fold) { const t = this.t - this.f0 - p.d, e = t <= 0 ? 0 : t < p.up ? smooth(0, p.up, t) : Math.pow(0.5, (t - p.up) / p.half), g = p.g * e; if (t < 0 || e > 0.01) live = true; if (p.n === 'sink') b.sink += p.a[0] * g; else this.put(p.n, p.a[0] * g, p.a[1] * g, p.a[2] * g); } if (!live) this.fold = null; }
-    if (this.with) for (const n in this.with) { const a = this.with[n]; this.put(n, a[0], a[1], a[2]); }                    // quick things the scene itself does: degrees per bone, set every frame by whoever does them
+    // quick things the scene itself does (with: degrees per bone, set every frame by whoever does them). When somebody else
+    // takes over, what the last one left is let go of in a fifth of a second
+    { const W = this.with, P = this.was ||= {}, L = this.left ||= {}; if (W !== this.by) { for (const n in P) { const a = W?.[n], o = L[n] ||= [0, 0, 0]; for (let i = 0; i < 3; i++) o[i] += P[n][i] - (a ? a[i] : 0); } if (W) for (const n in W) if (!P[n]) { const o = L[n] ||= [0, 0, 0]; for (let i = 0; i < 3; i++) o[i] -= W[n][i]; } this.by = W; } const e = Math.exp(-dt * 13); for (const n in L) { const o = L[n]; if (Math.abs(o[0]) + Math.abs(o[1]) + Math.abs(o[2]) > 0.05) this.put(n, o[0], o[1], o[2]); o[0] *= e; o[1] *= e; o[2] *= e; } for (const n in P) if (!W?.[n]) delete P[n]; if (W) for (const n in W) { const a = W[n], o = P[n] ||= [0, 0, 0]; o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; this.put(n, a[0], a[1], a[2]); } }
+    { const lo = this.low || 0; this.dip = (this.dip ?? lo) + (lo - (this.dip ?? lo)) * (1 - Math.exp(-dt * 16)); b.sink += this.dip; }
     const G = this.gaze; if (G && this.t > G.a) { if (this.t > G.b) this.gaze = null; else { const e = b.b.head.matrixWorld.elements, dx = G.p.x - e[12], dz = G.p.z - e[14], y = wrap(Math.atan2(dx, dz) - b.yaw); b.look.yaw = clamp(y, -1.3, 1.3); b.look.pitch = clamp(-Math.atan2(G.p.y - e[13], Math.hypot(dx, dz)), -0.8, 0.7); b.look.w = 1; } }
   }
 }

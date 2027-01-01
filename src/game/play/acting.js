@@ -220,6 +220,11 @@ const S = `
 俺が行く。|おれがいく。|worry|.6
 ……そう？　じゃ、スープ残しといて。|…そお？　じゃ、すーぷのこしといて。|warm|.7
 便利な言葉だな。|べんりなことばだな。|wry|.6
+……待て。|…まて。|fear|.7
+……箱を、引きずってる。|…はこお、ひきずってる。|doubt|.8
+音が止まったら、動くな。向こうも、聞いてる。|おとがとまったら、うごくな。むこうも、きいてる。|fear|.7
+走れ！|はしれ！|fear|1
+……指輪。|…ゆびわ。|fear|1
 `;
 const MAP = new Map(S.trim().split('\n').map((l) => { const [t, k, m, a] = l.split('|'); return [t, { kana: k, mood: m, k: +a }]; }));
 const guess = (t) => [...t].map((c) => /[ぁ-ん、。？！…ー]/.test(c) ? c : /[ァ-ヶ]/.test(c) ? String.fromCharCode(c.charCodeAt(0) - 0x60) : /[一-龠0-9]/.test(c) ? 'かい' : '').join('');
