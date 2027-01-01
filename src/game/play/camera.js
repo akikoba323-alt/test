@@ -108,7 +108,8 @@ export class ShoulderCam {
     q.setFromEuler(e.set(-rp, ry + Math.PI, rr));
 
     // arm: pivot -> shoulder -> camera
-    const [dist, side, up, fov] = this.cur, down = smooth(0.2, 1.0, this.pitch), upk = smooth(-0.1, -0.9, this.pitch);
+    const asp = this.cam.aspect, narrow = clamp(asp / 1.45, 0.4, 1);   // on an upright telephone he stands nearer to the middle
+    const [dist, side0, up, fov] = this.cur, side = side0 * narrow, down = smooth(0.2, 1.0, this.pitch), upk = smooth(-0.1, -0.9, this.pitch);
     a.set(this.pivot.x, py, this.pivot.z); const reset = this.kS === undefined || this.fresh; this.fresh = false;
     const back = w1.set(0, 0, 1).applyQuaternion(q), side1 = w2.set(1, 0, 0).applyQuaternion(q).multiplyScalar(side * this.sideS * (1 - upk * 0.25)), rise = up + down * 0.22 - upk * 0.12, want = dist * (1 - upk * 0.28);
     // over the shoulder when there is room, closer in behind the head through a door: asked a moment ahead of the body, so the view is already there
@@ -141,6 +142,7 @@ export class ShoulderCam {
       this.f2 = damp(this.f2 ?? 1, f, f < (this.f2 ?? 1) ? 15 : 3, dt); } else this.f2 = damp(this.f2 ?? 1, 1, 3, dt); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);
     if (!st) { const px = c.x, pz = c.z; this.clear(c, 0.46); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = px; c.z = pz; } const e1 = 1 - Math.exp(-dt * 12); this.ax = (this.ax || 0) + (c.x - px - (this.ax || 0)) * e1; this.az = (this.az || 0) + (c.z - pz - (this.az || 0)) * e1; c.x = px + this.ax; c.z = pz + this.az; w1.set(body.pos.x, py + 0.08, body.pos.z); const go = this.trip.t < this.trip.T, want3 = go ? 1 : this.out(w1, c, 0.05), must = go ? 1 : this.out(w1, c, 0.022); this.f3 = Math.min(must, damp(this.f3 ?? 1, want3, want3 < (this.f3 ?? 1) ? 18 : 3, dt)); if (this.f3 < 0.9995) c.lerp(w1, 1 - this.f3); } else this.ax = this.az = 0;   // on the move the soft giving way above is enough; a hop would show more
     if (this.stage > 0.01) q.multiply(q2.setFromEuler(e.set((n(5, 0.7) * 0.006 * shakeK + n(12, 10) * tr * 0.03) * this.stage, (n(6, 0.6) * 0.006 * shakeK + n(11, 9) * tr * 0.025) * this.stage, (n(7, 0.5) * 0.006 * shakeK + n(13, 8) * tr * 0.04) * this.stage)));
+    if (Math.tan(F * Math.PI / 360) * asp < 0.34) F = Math.atan(0.34 / asp) * 360 / Math.PI;   // and the picture never gets narrower than this
     this.cam.position.copy(c); this.cam.quaternion.copy(q);
     if (Math.abs(this.cam.fov - F) > 0.01) { this.cam.fov = F; this.cam.updateProjectionMatrix(); }
     this.cam.updateMatrixWorld(true);

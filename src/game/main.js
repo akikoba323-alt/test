@@ -27,6 +27,7 @@ import { UP } from './mine/line.js';
 import { Fx } from './play/fx.js';
 import { Sfx } from './play/sfx.js';
 import { Ui } from './play/ui.js';
+import { PadMenu } from './play/padmenu.js';
 import { damp, smooth } from './actor/ik.js';
 
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -131,10 +132,18 @@ async function boot() {
   let last = performance.now(), slowN = 0, fastN = 0, busy = false;
   const pause = () => { if (g.state !== 'play') return; g.state = 'pause'; document.body.classList.remove('playing'); g.input.on = false; g.input.unlock(); g.sfx?.pause(); $('lead').textContent = '一時停止中'; go.textContent = '再開'; $('menu').classList.remove('off'); };
   g.input.onUnlock = pause; $('tpause').onclick = pause; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', (e) => { if (e.code === 'Escape') pause(); });
+  // another window in front, or the address bar: nothing goes on behind his back
+  addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) pause(); }, 60));
+  // the mouse is asked for inside the click itself, not after the sound has been made: a click is only good for a few seconds
+  const grab = (e) => { const I = g.input, k = e.pointerType; if (k === 'mouse') I.device = 'kb'; else if (k === 'touch') I.device = 'touch'; if (k) document.body.classList.remove('pad'); if (I.device === 'touch') wide(); else if (I.device !== 'pad') I.lock(); }; go.addEventListener('click', grab); cont.addEventListener('click', grab); g.input.onLock = () => { if (g.state !== 'play' && !busy) g.input.unlock(); };
+  // a telephone held upright: full screen and lying down where the browser lets us, and the page asks for it where not
+  const wide = async () => { if (innerHeight <= innerWidth) return; try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* asked for in words */ } };
+  const padMenu = new PadMenu(g.input, $('menu'), (e) => { const u = navigator.userActivation; if (u && !u.hasBeenActive && !g.sfx) { $('lead').textContent = 'キーボードかマウスを一度押すと始められます'; return; } e.click(); });
   const hold = (v) => () => { g.input.touchHold = v; }; $('tact').addEventListener('pointerdown', hold(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('tact').addEventListener(n, hold(false));
   go.onclick = async () => { if (busy) return; busy = true; try { if (!g.sfx) { try { g.sfx = new Sfx(); await g.sfx.resume(); go.disabled = true; await g.sfx.build(async () => { go.textContent = '音を用意しています'; await new Promise((r) => setTimeout(r, 0)); }); g.sfx.start(); } catch (e) { console.warn(e); g.sfx = null; } go.disabled = false; } else await g.sfx.resume(); } finally { busy = false; } if (g.state === 'end' || g.state === 'title') { g.play(from); from = 'start'; } cont.hidden = true; $('menu').classList.add('off'); $('view').focus?.(); g.state = 'play'; document.body.classList.add('playing'); g.input.on = true; if (g.input.device !== 'touch') g.input.lock(); last = performance.now(); };
   let tt = 0; const loop = (now) => {
-    requestAnimationFrame(loop); const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
+    requestAnimationFrame(loop); if (g.state === 'play') padMenu.open = false; else { if (!padMenu.open) { padMenu.open = true; padMenu.settle(); } padMenu.step(now, go); }
+    const ms = now - last; last = now; const dt = Math.max(0.001, Math.min(0.1, ms / 1000));
     if (g.state === 'play') { const inp = g.input.read(dt); if (inp.pause) pause(); const n = Math.max(1, Math.ceil(dt / 0.024)); for (let i = 0; i < n; i++) g.step(dt / n, i ? { ...inp, yaw: 0, pitch: 0, act: false, light: false, crouch: false, swap: false } : inp); } else if (g.state === 'title') { tt += dt; lampU.uTime.value += dt; const c = g.camera; c.position.set(cx(-4) + 0.95 + Math.sin(tt * 0.12) * 0.05, 1.42 + Math.sin(tt * 0.17) * 0.02, -3.35 + Math.sin(tt * 0.07) * 0.1); c.lookAt(cx(-5) - 0.35, 1.18, -5.6); if (c.fov !== 42) { c.fov = 42; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); g.stage.update(dt, c); g.ductUp.update(dt); g.fx.update(dt, c, g.h, g.lamp, []); } else if (g.state !== 'end' && g.state !== 'pause') return; if (g.state === 'pause') return; g.draw();
     // keep the frame rate by trading resolution
     if (g.auto) g.pace(ms);
