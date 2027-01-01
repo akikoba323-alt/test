@@ -12,6 +12,7 @@ function segDist(x, y, z, a, b) {
   return Math.hypot(x - a.x - ax * t, y - a.y - ay * t, z - a.z - az * t);
 }
 
+const step3 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function buildMesh(def, rig, lod = 0) {
   const { J, tip } = rig;
   const prims = def.sculpt(rig);
@@ -31,7 +32,7 @@ export function buildMesh(def, rig, lod = 0) {
       partOf.push(pi); const k = (base + i) * 3, t = part.tuck ? -part.tuck(pos[k], pos[k + 1], pos[k + 2]) : 0; if (t > 0) for (let a = 0; a < 3; a++) pos[k + a] -= nrm[k + a] * Math.min(0.0007, Math.max(0, t - 0.0030) * 0.25); edge.push(part.region && part.region(pos[k], pos[k + 1], pos[k + 2]) > -part.cell * 1.6 ? 1 : 0);
     }
   }
-  if (def.hard && !lod) for (const h of def.hard(rig, solid)) { const b = pos.length / 3; for (const v of h.pos) pos.push(v); for (const v of h.nrm) nrm.push(v); for (const i of h.idx) idx.push(i + b); for (let i = 0; i < h.pos.length / 3; i++) { given[b + i] = h; partOf.push(parts.length); edge.push(0); } }
+  if (def.hard && !lod) for (const h of def.hard(rig, solid)) { const b = pos.length / 3; for (const v of h.pos) pos.push(v); for (const v of h.nrm) nrm.push(v); for (const i of h.idx) idx.push(i + b); for (let i = 0; i < h.pos.length / 3; i++) { given[b + i] = h.exv ? { ...h, ex: h.exv[i] } : h; partOf.push(parts.length); edge.push(0); } }
   const nV = pos.length / 3;
 
   // materials: soft nearest primitive, 8 channels + 4 extra channels (def decides their meaning)
@@ -71,7 +72,8 @@ export function buildMesh(def, rig, lod = 0) {
     let tot = 0;
     for (const b of allowed) {
       const d = segDist(x, y, z, J[b], tip[b]);
-      const w = 1 / Math.pow(d * d + 0.0003, 2);
+      let w = 1 / Math.pow(d * d + 0.0003, 2);   // a waistband stays on the hips whatever the thighs and the spine do
+      if (b.startsWith('thigh')) w *= 1 - step3(0.875, 0.965, y); else if (b === 'sp1' || b === 'sp2' || b === 'chest') w *= 0.0001 + step3(0.935, 1.055, y);
       if (BONE_INDEX[b] === undefined) throw new Error('unknown bone ' + b);
       W[v * NB + BONE_INDEX[b]] += w; tot += w;
     }

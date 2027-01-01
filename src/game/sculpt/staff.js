@@ -2,7 +2,7 @@
 // leaves the eyes, helmet lamp wired to a belt battery, sleeves and trouser legs taped shut.
 import * as THREE from 'three';
 import { CUT, ell, mid, garment, clothLimb } from './cloth.js';
-import { lay, ribbon, tube, lathe, rbox, helmet, frame } from './hard.js';
+import { lay, ribbon, tube, lathe, rbox, helmet, frame, nails, locks } from './hard.js';
 import { V, off, mix, evalSDF, SIDES, limb, sphere, ellipsoid, roundCone, roundBox, basisEuler, cyl, strap, belt, dome, hands, boots, torso, arms, legs, stdParts, lodPart, noise3, custom, torus } from './forms.js';
 import { chain } from './deadhead.js';
 import { liveHead, jawWeight, faceOf } from './face.js';
@@ -131,14 +131,14 @@ export function makeCivil(name, o) {
       hands(p, rig, { mat: P.SKIN, size: f ? 0.90 : 1.0 }); boots(p, rig, { mat: P.RUBBER, sole: P.RUBBER, w: f ? 0.92 : 1.0 }); return p;
     },
     hard(rig, prims) { // belt with its buckle, and the small buttons
-      const { J } = rig, out = []; if (o.coat) return out; const B0 = lay(prims, Array.from({ length: 41 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [V(Math.sin(a) * 0.02, J.sp1.y - 0.107 + Math.cos(a) * 0.003, Math.cos(a) * 0.02), V(-Math.sin(a), 0, -Math.cos(a)), 0.4]; }), 0.014, 14); out.push(ribbon(B0, 0.0160, 0.0036, { mat: P.RUBBER, bones: ['hips', 'sp1'], lift: 0.0006 })); const q = B0[1], t = B0[2].p.clone().sub(B0[0].p).normalize(), [x, z] = frame(t, q.n), M = new THREE.Matrix3().set(x.x, t.x, z.x, x.y, t.y, z.y, x.z, t.z, z.z), c = (a, b, h) => q.p.clone().addScaledVector(x, a).addScaledVector(t, b).addScaledVector(z, h), g = { mat: P.GEAR, bones: ['hips', 'sp1'] }; for (const b of [-0.019, 0.019]) out.push(rbox(c(0, b, 0.0058), 0.0195, 0.0022, 0.0020, 0.0014, M, g)); for (const a of [-1, 1]) out.push(rbox(c(a * 0.0185, 0, 0.0058), 0.0022, 0.0205, 0.0020, 0.0014, M, g)); out.push(rbox(c(0, 0.002, 0.0070), 0.0016, 0.0180, 0.0014, 0.0010, M, g)); return out;
+      const { J } = rig, out = nails(rig, f ? 0.90 : 1.0, { mat: P.SKIN }); if (f) out.push(...locks(rig, prims.filter((q) => (q.bones || []).some((b) => b === 'head' || b === 'neck')), { mat: P.HAIR })); if (o.coat) return out; const B0 = lay(prims, Array.from({ length: 41 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [V(Math.sin(a) * 0.02, J.sp1.y - 0.107 + Math.cos(a) * 0.003, Math.cos(a) * 0.02), V(-Math.sin(a), 0, -Math.cos(a)), 0.4]; }), 0.014, 14); out.push(ribbon(B0, 0.0160, 0.0036, { mat: P.RUBBER, bones: ['hips', 'sp1'], lift: 0.0006 })); const q = B0[1], t = B0[2].p.clone().sub(B0[0].p).normalize(), [x, z] = frame(t, q.n), M = new THREE.Matrix3().set(x.x, t.x, z.x, x.y, t.y, z.y, x.z, t.z, z.z), c = (a, b, h) => q.p.clone().addScaledVector(x, a).addScaledVector(t, b).addScaledVector(z, h), g = { mat: P.GEAR, bones: ['hips', 'sp1'] }; for (const b of [-0.019, 0.019]) out.push(rbox(c(0, b, 0.0058), 0.0195, 0.0022, 0.0020, 0.0014, M, g)); for (const a of [-1, 1]) out.push(rbox(c(a * 0.0185, 0, 0.0058), 0.0022, 0.0205, 0.0020, 0.0014, M, g)); out.push(rbox(c(0, 0.002, 0.0070), 0.0016, 0.0180, 0.0014, 0.0010, M, g)); return out;
     },
     follow: (x, y, z, rig) => y > rig.J.neck.y - 0.02 ? ['jaw', jawWeight(x - rig.J.head.x, y - rig.J.head.y, z - rig.J.head.z)] : ['jaw'],
     paint(p, mw, ex, rig) { const H = rig.J.head; ex[1] = Math.max(0, 0.4 - p.y * 0.4); mouthPaint(p, mw, ex, H, lk); if (mw[P.SKIN] > 0 && p.y > 1.40 && p.y < rig.J.neck.y + 0.012 && p.z < -0.02 && Math.abs(p.x) < 0.2) { mw[o.coat && p.y < rig.J.neck.y - 0.022 ? P.HAT : P.SUIT] += mw[P.SKIN]; mw[P.SKIN] = 0; } if (p.z > -0.005 && p.y > 1.43 && p.y < 1.512 && (Math.abs(p.x) < VEE(p.y) + 0.0012 && sh(p.x, p.y, p.z) < -0.0042 || Math.abs(p.x) < Math.min(VEE(p.y), 0.0165))) { mw.fill(0); mw[P.SKIN] = 1; } },
     displace(p, rig) {
       if (f && p.m[P.HAIR] > 0.5 && p.z < rig.J.head.z - 0.106) { const a = Math.atan2(p.x, p.y - rig.J.head.y - 0.102), r = Math.hypot(p.x, p.y - rig.J.head.y - 0.102); return noise3(a * 1.2 + r * 160, r * 90, 2) * 0.0026; } if (p.z > -0.005 && p.y > 1.43 && p.y < 1.525 && Math.abs(p.x) < VEE(p.y) + 0.0012 && p.m[P.SKIN] > 0.5) return 0; const su = p.m[P.SUIT] + p.m[P.TAPE], co = p.m[P.HAT], c = su + co; if (c < 0.05) return p.m[P.SKIN] > 0.5 ? noise3(p.x * 40, p.y * 50, p.z * 40) * 0.0003 : 0; const fade = ss(0.015, 0.075, Math.abs(p.y - rig.J.neck.y) + Math.max(0, Math.abs(p.x) - 0.09) * 2) * (p.y > rig.J.neck.y ? 0 : 1); return fade * c * noise3(p.x * 30, p.y * 22, p.z * 30) * 0.0005;
     },
-    parts(rig, lod) { if (lod) return lodPart(lod); const n = rig.J.neck.y; return stdParts(rig, { neckY: n - 0.050, neckR: 0.098, body: 0.0046, head: 0.00185, hand: 0.0030, wrist: 0.72, headBox: [-0.125, n - 0.070, -0.19, 0.125, rig.J.head.y + 0.25, 0.135] }); },
+    parts(rig, lod) { if (lod) return lodPart(lod); const n = rig.J.neck.y; return stdParts(rig, { neckY: n - 0.050, neckR: 0.098, body: 0.0046, head: 0.00185, hand: o.female ? 0.0021 : 0.0024, wrist: 0.72, headBox: [-0.125, n - 0.070, -0.19, 0.125, rig.J.head.y + 0.25, 0.135] }); },
   };
 }
 // inside of the mouth, teeth, tongue
@@ -147,7 +147,7 @@ const JF = { age: 0.12, wide: 0.97, hair: 0.0050, open: 1.12, lips: 1.10, chin: 
 export const JONAH0 = makeCivil('jonah0', { bulk: 0.97, ...JF });
 export const MARCUS0 = makeStaff('marcus0', { bulk: 1.07, belly: 0.026, patch: true, ...MF, mouth: true });
 export const MAN = makeCivil('man', { bulk: 1.02, age: 0.55, wide: 1.02, jaw: 1.03, hair: 0.0055, open: 0.9, lips: 0.9, brow: 1.15, nose: { len: 1.04, wide: 1.0 }, recede: 0.55, hairline: 0.163, coat: true });
-export const WOMAN = makeCivil('woman', { bulk: 0.90, age: 0.08, wide: 0.99, hair: 0.0095, open: 1.18, lips: 1.12, mouthW: 0.97, cheek: 0.95, chin: 0.9, nose: { len: 0.96, up: 0.4 }, hairline: 0.149, coat: true, female: true });
+export const WOMAN = makeCivil('woman', { bulk: 0.90, age: 0.08, wide: 0.99, hair: 0.0095, open: 1.18, lips: 1.12, mouthW: 0.97, cheek: 0.95, chin: 0.9, nose: { len: 0.96, up: 0.4 }, hairline: 0.143, coat: true, female: true });
 export const JONAH = makeStaff('jonah', { bulk: 0.97, belly: 0.0, ...JF, hair: 0.0045, face: JF, bag: true });
 export const MARCUS = makeStaff('marcus', { bulk: 1.07, belly: 0.026, ...MF, face: MF, patch: true });
 void mix;

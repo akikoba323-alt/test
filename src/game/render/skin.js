@@ -159,7 +159,7 @@ float gH;
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRgh;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpN(-vViewPosition, normal, gH, faceDirection);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += uEmit * vEx.r;`)
+${who?.civil ? '' : 'totalEmissiveRadiance += uEmit * vEx.r;'}`)
       .replace('#include <aomap_fragment>', `
 reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;
 reflectedLight.directDiffuse *= mix(1.0, gAO, 0.55); reflectedLight.directSpecular *= mix(1.0, gAO, 0.8);

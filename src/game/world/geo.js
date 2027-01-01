@@ -86,7 +86,17 @@ export class Geo {
     }
     return this;
   }
-  path(pts, r, m, seg = 8, o = {}) { for (let i = 0; i < pts.length - 1; i++) this.tube(pts[i], pts[i + 1], r, m, seg, { caps: false, ...o }); return this; }
+  // one unbroken sweep along a line: the rings are shared, so nothing opens at the bends
+  path(pts, r, m, seg = 8, o = {}) {
+    const Q = pts.map((p) => new THREE.Vector3(...p)).filter((p, i, a) => !i || p.distanceToSquared(a[i - 1]) > 1e-12), N = Q.length; if (N < 2) return this; const loop = N > 3 && Q[0].distanceToSquared(Q[N - 1]) < 1e-10, D = []; for (let i = 0; i + 1 < N; i++) D.push(Q[i + 1].clone().sub(Q[i]).normalize());
+    const d0 = D[0], u = Math.abs(d0.y) < 0.95 ? new THREE.Vector3().crossVectors(d0, UPv).normalize() : new THREE.Vector3(1, 0, 0).addScaledVector(d0, -d0.x).normalize(), w = new THREE.Vector3(), t = new THREE.Vector3(), q = new THREE.Vector3(); let prev = null, pb = null;
+    for (let i = 0; i < N; i++) {
+      const a = D[i ? i - 1 : loop ? N - 2 : 0], c = D[i < N - 1 ? i : loop ? 0 : N - 2]; t.copy(a).add(c); if (t.lengthSq() < 1e-6) t.copy(c); t.normalize(); u.addScaledVector(t, -u.dot(t)).normalize(); w.crossVectors(t, u); const k = Math.max(0.5, Math.sqrt((1 + a.dot(c)) / 2)), side = q.copy(c).sub(a), sl = side.length(); if (sl > 1e-4) side.divideScalar(sl);
+      const ring = (b) => { const id = []; for (let j = 0; j <= seg; j++) { const g = j / seg * Math.PI * 2; n.copy(u).multiplyScalar(Math.cos(g)).addScaledVector(w, Math.sin(g)); const e = sl > 1e-4 ? r * n.dot(side) * (1 / k - 1) : 0; id.push(this.push(b, Q[i].x + n.x * r + side.x * e, Q[i].y + n.y * r + side.y * e, Q[i].z + n.z * r + side.z * e, n.x, n.y, n.z, m)); } return id; }, link = (b, A, B) => { for (let j = 0; j < seg; j++) b.i.push(A[j], A[j + 1], B[j + 1], A[j], B[j + 1], B[j]); };
+      const b = this.bucket(o.bz ?? Q[Math.min(i, N - 2)].z * 0.5 + Q[Math.min(i + 1, N - 1)].z * 0.5); if (prev) { const end = ring(pb); link(pb, prev, end); prev = b === pb ? end : ring(b); } else prev = ring(b); pb = b;
+    }
+    return this;
+  }
   quad(a, b1, c, d, m, bz) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b1), C = new THREE.Vector3(...c), D = new THREE.Vector3(...d);
     n.crossVectors(B.clone().sub(A), C.clone().sub(A)).normalize(); const N = n.clone(), b = this.bucket(bz ?? (A.z + C.z) / 2);

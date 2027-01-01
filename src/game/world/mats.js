@@ -20,19 +20,19 @@ export function setMaterial(noise) {
   const u = { tNoise: { value: noise }, uLampGain: { value: 1 }, ...surfU, ...scanU }; m.userData.u = u; m.customProgramCacheKey = () => 'set3';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position;\nattribute vec3 aCol; attribute vec4 aSurf; varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol = aCol; vSurf = aSurf; vWN = mat3(modelMatrix) * normal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD + '\nuniform float uLampGain;').replace('#include <color_fragment>', `
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position;\nattribute vec3 aCol; attribute vec4 aSurf; varying vec3 vCol; varying vec4 vSurf; varying vec3 vWN, vOP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol = aCol; vSurf = aSurf; vWN = normal; vOP = position;\n#ifdef USE_INSTANCING\nvWN = mat3(instanceMatrix) * normal; vOP = (instanceMatrix * vec4(position, 1.0)).xyz;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD + '\nuniform float uLampGain; uniform mat4 modelMatrix; varying vec3 vOP;').replace('#include <color_fragment>', `
 {
-  vec3 P = vWPl, N = normalize(vWN), dx = dFdx(P), dy = dFdy(P); int k = int(vSurf.z + 0.5); float wear = vSurf.w, bend = min(1.0, length(fwidth(N)) / max(length(dx) + length(dy), 1e-5) * 0.012);
+  vec3 P = vOP, N = normalize(vWN), dx = dFdx(P), dy = dFdy(P); int k = int(vSurf.z + 0.5); float wear = vSurf.w, bend = min(1.0, length(fwidth(N)) / max(length(dx) + length(dy), 1e-5) * 0.012);
   vec3 alb = vCol; gR = vSurf.x; gM = vSurf.y; gE = vec3(0.0); gN = N;
   if (k == 4) { gE = vCol * wear * uLampGain; alb = vec3(0.02); }
   else if (k == 10) { vec4 a = nz(P * 1.7); gR = clamp(gR + (a.g - 0.5) * 0.25 * wear, 0.04, 1.0); alb *= 0.9 + 0.2 * a.r; }
   else {
-    float up = clamp(N.y, 0.0, 1.0), side = 1.0 - abs(N.y), dist = length(cameraPosition - P);
+    float up = clamp(N.y, 0.0, 1.0), side = 1.0 - abs(N.y), dist = length(cameraPosition - vWPl);
     vec4 a = nz(P * 0.055), b = nz(P * 0.31 + 0.3), st = nz(vec3(P.x * 0.55, P.y * 0.03, P.z * 0.55) + 0.17);
     int l = k == 0 ? 2 : k == 1 ? 3 : k == 2 ? 4 : k == 3 ? 7 : k == 5 ? 0 : k == 6 ? 5 : k == 7 ? 6 : k == 8 ? 8 : k == 9 ? 9 : 1;
-    Surf s; s.a = vec4(0.5); s.dn = vec3(0.0); s.h = 0.5; s.wear = 0.0; if (k < 12) s = surf(l, P, N, 1.0, dx, dy); float tone = s.a.x * 2.0, cav = s.a.y; vec3 dn = s.dn; float streak = smoothstep(0.52, 0.72, st.g) * side, damp = smoothstep(0.50, 0.68, a.g * 0.55 + st.g * 0.5);
+    Surf s; s.a = vec4(0.5); s.dn = vec3(0.0); s.h = 0.5; s.wear = 0.0; if (k < 12 && k != 3) s = surf(l, P, N, 1.0, dx, dy); float tone = s.a.x * 2.0, cav = s.a.y; vec3 dn = s.dn; float streak = smoothstep(0.52, 0.72, st.g) * side, damp = smoothstep(0.50, 0.68, a.g * 0.55 + st.g * 0.5);
     if (k == 5) { // rock: close-up relief from the same joints, seepage, mineral stains, lime
       if (dist < 26.0) { Surf s2 = surf(1, P, N, 0.9, dx, dy); dn += s2.dn * 0.75 * smoothstep(26.0, 12.0, dist); tone *= 0.80 + 0.40 * s2.a.x; cav = min(cav, 0.35 + s2.a.y); }
       alb *= tone * (0.55 + 0.9 * a.r); alb *= mix(0.32, 1.12, smoothstep(0.25, 0.65, cav)); alb = mix(alb, alb * vec3(1.35, 0.98, 0.66), smoothstep(0.5, 0.7, b.g) * 0.7); float wet = damp * wear; alb *= mix(1.0, 0.42, wet); gR = mix(0.88, 0.22, wet * smoothstep(0.3, 0.6, s.h)); alb = mix(alb, vec3(0.34, 0.32, 0.27), smoothstep(0.70, 0.80, st.g) * side * 0.55);
@@ -44,12 +44,12 @@ export function setMaterial(noise) {
       alb *= (0.80 + 0.35 * b.r) * (0.80 + 0.20 * lumi(A2.c)); alb = mix(alb, alb * 0.55, smoothstep(0.5, 0.75, a.g) * wear * 0.6); alb = mix(alb, vec3(0.13, 0.055, 0.022), streak * smoothstep(0.45, 0.70, b.g) * wear * 0.45); alb = mix(alb, vec3(0.085, 0.043, 0.026) * (0.35 + 0.75 * lumi(A.c)) * mix(0.55, 1.35, b.b), rs); dn = A.dn * mix(0.18, 0.9, rs) + A2.dn * 0.12; gR = clamp(mix(gR + (A2.r - 0.5) * 0.35, 0.85, rs), 0.15, 1.0); gM *= 1.0 - rs;
     } else if (k == 2) {
       float rs = clamp(s.wear * (0.35 + wear) * smoothstep(0.38, 0.62, b.g), 0.0, 1.0); alb *= 0.55 + 0.75 * s.a.x; alb = mix(alb, mix(vec3(0.075, 0.026, 0.010), vec3(0.19, 0.070, 0.022), s.a.w), rs); alb = mix(alb, vec3(0.42, 0.42, 0.41), bend * (1.0 - rs) * 0.4); gR = clamp(gR + (s.a.z - 0.5) * 0.55 + rs * 0.42, 0.14, 1.0); gM *= 1.0 - rs * 0.92;
-    } else if (k == 3) { Scan A = scan(6, P, N, 0.24, dx, dy); float cn = 1.0 - smoothstep(1.5, 6.0, dist); dn = dn * 0.5 * cn + A.dn * 0.7 * cn; alb *= mix(1.0, lumi(A.c), cn * 0.8) * (0.62 + 0.7 * b.r); gR = clamp(A.r, 0.5, 1.0); alb = mix(alb, vec3(0.055, 0.046, 0.034), smoothstep(0.45, 0.7, b.g) * wear * 0.6); }
+    } else if (k == 3 || k == 14) { Scan A = scan(6, P, N, k == 14 ? 0.062 : 0.24, dx, dy); float cn = 1.0 - smoothstep(1.5, 6.0, dist); dn = A.dn * (k == 14 ? 0.45 : 0.8) * cn; alb *= mix(1.0, lumi(A.c), cn * 0.8) * (0.62 + 0.7 * b.r); gR = clamp(A.r, 0.5, 1.0); alb = mix(alb, vec3(0.055, 0.046, 0.034), smoothstep(0.45, 0.7, b.g) * wear * 0.6); }
     else if (k == 6) { // floor: dirt in the traffic, oil, standing water where it sags
       alb *= tone * (0.65 + 0.7 * a.r); float oil = smoothstep(0.62, 0.74, b.g * 0.6 + a.b * 0.3), pud = smoothstep(0.55, 0.62, a.g * 0.65 + b.r * 0.35 - s.h * 0.16 + wear * 0.08) * up; alb *= mix(1.0, 0.42, oil); alb = mix(alb, alb * 0.42, pud); gR = mix(clamp(0.70 + (s.a.z - 0.5) * 0.7 - oil * 0.25, 0.25, 1.0), 0.045, pud); dn *= 1.0 - pud;
     } else if (k == 7) { alb *= mix(1.0, tone, 0.75) * (0.86 + 0.28 * a.r); alb = mix(alb, alb * vec3(0.55, 0.50, 0.42), streak * 0.55 * wear); alb *= mix(1.0, 0.60, smoothstep(0.35, 0.0, P.y) * side * wear); gR = clamp(gR + (s.a.z - 0.5) * 0.5, 0.2, 1.0); }
     else if (k == 8) { alb *= tone * (0.6 + 0.8 * a.r); gR = mix(0.75, 0.05, s.wear); alb *= mix(1.0, 0.4, s.wear); alb = mix(alb, vec3(0.040, 0.0055, 0.004), smoothstep(0.52, 0.66, b.g) * 0.65); dn *= 1.0 - s.wear; }
-    else if (k == 13) { Scan A = scan(4, P, N, 0.95, dx, dy); alb *= pow(A.c, vec3(1.15)) * 1.15 * (0.75 + 0.5 * b.r); dn = A.dn * 0.9; gR = clamp(A.r, 0.35, 1.0); alb = mix(alb, vec3(0.27, 0.255, 0.23), up * smoothstep(0.45, 0.68, b.r * 0.6 + a.b * 0.4) * 0.45); }
+    else if (k == 13) { Scan A = scan(4, P, N, 0.95, dx, dy); vec3 wc = mix(vec3(lumi(A.c)), A.c, 0.62 - 0.30 * wear); alb *= pow(wc, vec3(1.30)) * 1.16 * (0.62 + 0.76 * b.r); float gy = smoothstep(0.40, 0.66, a.g * 0.5 + b.b * 0.5) * wear; alb = mix(alb, lumi(alb) * vec3(1.32, 1.24, 1.10), gy * 0.75); alb *= mix(1.0, 0.48, smoothstep(0.50, 0.70, st.g) * side * wear); alb = mix(alb, vec3(0.26, 0.245, 0.215) * (0.6 + 0.5 * lumi(A.c)), smoothstep(0.55, 0.0, P.y + (b.r - 0.5) * 0.9) * side * wear * 0.55); alb *= 1.0 - bend * 0.5; dn = A.dn * 0.9; gR = clamp(A.r, 0.35, 1.0); alb = mix(alb, vec3(0.27, 0.255, 0.23), up * smoothstep(0.45, 0.68, b.r * 0.6 + a.b * 0.4) * 0.45); }
     else if (k == 12) { // rock salt: photographed fracture and cut faces, tinted by the beds that run through the level
       float yy = P.y + (nz(vec3(P.x * 0.011, 0.3, P.z * 0.011)).r - 0.5) * 6.0 + (a.r - 0.5) * 1.1 + (b.r - 0.5) * 0.30, q1 = yy * 0.62 + 0.42 * sin(yy * 1.31) + 0.25 * sin(yy * 2.83 + 1.0), i1 = floor(q1), f1 = fract(q1), ft = smoothstep(0.0, 0.16, f1); float ha = mix(hash1(i1 + 70.0), hash1(i1 + 71.0), ft), hb = mix(hash1(i1 + 2.0), hash1(i1 + 3.0), ft);
       vec3 tint = vec3(mix(0.62, 1.12, hb)); tint = mix(tint, tint * vec3(0.46, 0.45, 0.46), smoothstep(0.30, 0.18, ha) * 0.85); tint = mix(tint, tint * vec3(1.02, 0.74, 0.54), smoothstep(0.74, 0.86, ha) * 0.75); tint = mix(vec3(0.92), tint, mix(0.25, 0.9, side));
@@ -67,7 +67,7 @@ export function setMaterial(noise) {
   diffuseColor.rgb = max(alb, vec3(0.0));
 }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, 0.05, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vSurf.z < 3.5 || vSurf.z > 4.5) normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vSurf.z < 3.5 || vSurf.z > 4.5) normal = normalize((viewMatrix * modelMatrix * vec4(gN, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;');
     patchLamps(sh);
     // metals keep some body under the analytic lamps

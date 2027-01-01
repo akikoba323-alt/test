@@ -27,7 +27,7 @@ export class Body {
     this.group.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(this.rig.bones);
     this.mesh.bind(this.skeleton, new THREE.Matrix4());
-    this.P = this.rig.P;
+    this.P = this.rig.P; if (style.skull) { this.b.head.scale.setScalar(style.skull); this.b.head.position.y -= 0.016; }   // the bind pose stretches the neck; people carry it shorter
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0;
     this.floor = 0; this.t = seed * 7.3; this.phase = 0; this.moving = 0;
     this.crouch = 0; this.crouchT = 0;
@@ -193,13 +193,13 @@ export class Body {
       const m = s === 'L' ? 1 : -1, cc = Math.cos(TAU * (p - 0.045) + (m > 0 ? 0 : Math.PI)) * fk;
       const el = mixf(S.elbow + 9 * A + Math.max(0, -cc) * 16 * v01, 82 + Math.max(0, -cc) * 14 - Math.max(0, cc) * 12, run * Math.max(0, fk) * S.arms) + cr * 26;
       const c0 = add('clav' + s), u0 = add('uarm' + s), f0 = add('farm' + s), h0 = add('hand' + s);
-      qdeg(c0[0], c0[1] + m * cc * -2.5 * A, c0[2] + m * (breath * 0.7 * bA + 1.5 * run), B['clav' + s].quaternion);
+      qdeg(c0[0], c0[1] + m * cc * -2.5 * A, c0[2] + m * (breath * 0.7 * bA + 1.5 * run - (S.skull ? 7 : 0)), B['clav' + s].quaternion);
       const nx = S.jerk ? noise2(t * 1.1 + sd, m * 4) * 9 * S.jerk : noise2(t * 0.3 + sd, m * 4) * 1.4;
       qdeg(2.5 * A - 1 + cc * swing + lag - cr * 22 - run * 4 + nx - S.hunch * 0.7 + u0[0], m * (4 + run * 10) + u0[1], m * (S.armOut + 2.2 * v01 + cr * 7 + this.armLag.v * 0.0) - leanS * 0.35 + u0[2], B['uarm' + s].quaternion);
       qdeg(-el + f0[0] + nx * 0.7, m * 6 + f0[1], f0[2], B['farm' + s].quaternion);
       qdeg(0, m * -8, 0, B['ftw' + s].quaternion);
       qdeg(-4 + h0[0], m * -14 + h0[1], m * -4 + h0[2], B['hand' + s].quaternion);
-      this.fingers(s, m, this.hand[s].grip + noise2(t * 0.5 + sd, m * 8) * 0.05);
+      this.fingers(s, m, this.hand[s].grip + noise2(t * 0.5 + sd, m * 8) * 0.05, this.hand[s].pinch || 0);
     }
     B.root.updateMatrixWorld(true);
 
@@ -228,15 +228,16 @@ export class Body {
     if (k >= 0) { const by = a - 0.018, bz = -this.P.foot; y = 0.018 + by * c - bz * s; z = this.P.foot + by * s + bz * c; } else { const hz = 0.06; y = a * c - hz * s; z = -hz + a * s + hz * c; }
     f.ankle.set(f.g.x + Math.sin(f.yaw) * z, this.floor + y + f.h, f.g.z + Math.cos(f.yaw) * z);
   }
-  fingers(s, m, g) {
+  // g: how far the hand is closed. p: thumb and forefinger meet on something small
+  fingers(s, m, g, p = 0) {
     const B = this.b; g = sat(g);
     for (let i = 1; i <= 4; i++) {
       const k = 0.86 + i * 0.05;
-      qdeg(0, 0, m * -(8 + g * 78) * k, B[`f${i}a${s}`].quaternion);
-      qdeg(0, 0, m * -(12 + g * 92) * k, B[`f${i}b${s}`].quaternion);
+      qdeg(0, 0, m * -mixf((8 + g * 78) * k, PINCH[i - 1][0], p), B[`f${i}a${s}`].quaternion);
+      qdeg(0, 0, m * -mixf((12 + g * 92) * k, PINCH[i - 1][1], p), B[`f${i}b${s}`].quaternion);
     }
-    qdeg(-14 - g * 16, m * -g * 34, m * (-10 - g * 24), B['tha' + s].quaternion);
-    qdeg(-6 - g * 12, 0, m * -g * 38, B['thb' + s].quaternion);
+    qdeg(mixf(-14 - g * 16, -11.4, p), m * mixf(-g * 34, -44.5, p), m * mixf(-10 - g * 24, -20.6, p), B['tha' + s].quaternion);
+    qdeg(mixf(-6 - g * 12, -5.3, p), 0, m * mixf(-g * 38, -19.2, p), B['thb' + s].quaternion);
   }
   // hand.p is the palm contact point in world space, hand.q the world rotation of the hand
   solveHand(s) {
@@ -250,4 +251,6 @@ export class Body {
   }
   boneWorld(n, out) { return out.setFromMatrixPosition(this.b[n].matrixWorld); }
 }
-const Z3 = [0, 0, 0];
+const Z3 = [0, 0, 0], PINCH = [[79.7, 54.6], [70, 62], [58, 66], [50, 62]];
+// where thumb and forefinger meet, from the palm point, in the hand's own axes
+export const pinchAt = (s, out) => out.set(s === 'L' ? -0.057 : 0.057, -0.003, 0.033);

@@ -41,7 +41,7 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
 }
 #ifdef SSS
 vec3 gSoftN; float gSoft = 0.0;   // light that enters skin comes out again a little further on, red furthest
-vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.34, 0.15, 0.08); return mix(vec3(max(nl, 0.0)), max((vec3(dot(gSoftN, L)) * 0.8 + nl * 0.2 + w) / (1.0 + w) / (1.0 + w * 0.5), 0.0), gSoft); }
+vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.20, 0.11, 0.075); return mix(vec3(max(nl, 0.0)), max((vec3(dot(gSoftN, L)) * 0.8 + nl * 0.2 + w) / (1.0 + w) / (1.0 + w * 0.5), 0.0), gSoft); }
 #endif
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 // one point-like lamp with a downward cone: returns irradiance colour and adds a GGX-ish highlight
@@ -76,14 +76,14 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
     for (int i = 0; i < 8; i++) { // the fixtures themselves, each with its shadow
       if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk);
 #ifdef SSS
-      if (nl <= -0.34 * gSoft) continue;
+      if (nl <= -0.20 * gSoft) continue;
 #else
       if (nl <= 0.0) continue;
 #endif
 
       float cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w; if (I * uKC[i].y < 0.002) continue; float ks = keyShadow(i, P, N, rr, max(nl, 0.0)); vec3 E = uKC[i].rgb * I * ks * max(nl, 0.0);
 #ifdef SSS
-      diff += uKC[i].rgb * I * skinN(nl, Lk) * mix(vec3(ks), pow(vec3(ks), vec3(0.80, 1.0, 1.06)), gSoft); if (nl <= 0.0) continue;
+      diff += uKC[i].rgb * I * skinN(nl, Lk) * mix(vec3(ks), pow(vec3(ks), vec3(0.88, 1.0, 1.04)), gSoft); if (nl <= 0.0) continue;
 #else
       diff += E;
 #endif
@@ -123,7 +123,7 @@ ${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 
   vec3 ld, ls; hallLight(vWPl, wN, wV, roughnessFactor, ld, ls);
   float aoL = ${o.ao || '1.0'};
   reflectedLight.indirectDiffuse += ld * material.diffuseColor * aoL * ${(o.gain ?? 1).toFixed(2)};
-  ${o.sss ? 'ls *= mix(1.0, 0.66, gSoft);' : ''}
+  ${o.sss ? 'ls *= mix(1.0, 0.66, gSoft); ld += vec3(0.075, 0.078, 0.076) * (0.7 + 0.3 * wN.y);' : ''}   // bounce off the walls that the baked light is too coarse to know about
   reflectedLight.indirectSpecular += ls * aoL * ${(o.shine ?? 1).toFixed(2)};
 }`);
 }

@@ -1,13 +1,13 @@
 // Everyone above ground with a face: eyes that settle, blink and drift, mouths that move when they talk,
 // small habits, and the moment when all of it stops because something far below has moved.
 import * as THREE from 'three';
-import { Body, HUMAN_STYLE } from '../actor/body.js';
+import { Body, HUMAN_STYLE, pinchAt } from '../actor/body.js';
 import { drive } from './hero.js';
 import { damp, clamp, wrap, smooth } from '../actor/ik.js';
 import { noise2 } from '../../core/rng.js';
 import { UP, CAGE, cx } from '../mine/line.js';
 
-const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4(), fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n * 127.1) * 43758.5453);
+const v = new THREE.Vector3(), w = new THREE.Vector3(), u = new THREE.Vector3(), Z = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n * 127.1) * 43758.5453);
 // eyes and mouth of a living person. u: uniforms of the face being worn
 export function face(b, u, dt, o = {}) {
   const t = b.faceT = (b.faceT ?? b.seed * 3.7) + dt, k = Math.floor(t * 0.9 + noise2(t * 0.3, b.seed) * 0.8), fix = o.fix ?? 0.35, gx = (h1(k + b.seed) - 0.5) * 0.30 * fix, gy = (h1(k * 1.7 + b.seed) - 0.5) * 0.16 * fix, want = clamp((b.look.yaw - (b.lookS?.[0].x ?? 0)) * 0.9, -0.34, 0.34); b.eyeX = damp(b.eyeX ?? 0, gx + want, 26, dt); b.eyeY = damp(b.eyeY ?? 0, gy + (o.down ?? 0) - clamp((b.look.pitch - (b.lookS?.[1].x ?? 0)) * 0.7, -0.22, 0.22), 26, dt);
@@ -18,7 +18,7 @@ export function face(b, u, dt, o = {}) {
 export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
 
 export class Person {
-  constructor(geo, mat, style, seed) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 7, ...style }, seed); this.b.shut = 2.35; this.u = mat.userData.u; this.talk = 0; this.look = null; this.act = null; this.path = []; this.still = 0; this.sk = 0; this.t = seed * 1.7; this.radius = 0.25; this.face = null; this.ak = 0; }
+  constructor(geo, mat, style, seed) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 7, skull: 1.05, ...style }, seed); this.b.shut = 2.35; this.u = mat.userData.u; this.talk = 0; this.look = null; this.act = null; this.path = []; this.still = 0; this.sk = 0; this.t = seed * 1.7; this.radius = 0.25; this.face = null; this.ak = 0; }
   get pos() { return this.b.pos; }
   place(x, z, yaw) { this.b.place(x, 0, z, yaw); this.yaw = yaw; this.path.length = 0; this.b.first = true; }
   walk(...pts) { this.path = pts; }
@@ -45,13 +45,13 @@ export const carry = (box) => (b, k) => {
 // pen on paper: `at` the line being written, st.on while he writes
 export const write = (at, rest, st) => (b, k, dt) => {
   st.t = (st.t || 0) + dt; st.k = damp(st.k || 0, st.on ? 1 : 0, 6, dt); const A = b.add, s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), u = st.t; A.hips = [5 * k, 0, 0]; A.sp1 = [6 * k, 0, 0]; A.sp2 = [7 * k, -4 * k, 0]; A.chest = [3 * k, -4 * k, 0]; A.neck = [-4 * k, 0, 0]; A.head = [-8 * k, 0, 3 * k]; b.look.w = 1 - 0.35 * k;
-  const R = b.hand.R, H = b.hand.L; R.p.copy(at).addScaledVector(L, -((u * 0.018 * st.k) % 0.07) + 0.03).addScaledVector(F, -0.035); R.p.y += 0.068 + st.k * Math.sin(u * 17) * 0.0022 + (1 - st.k) * 0.014; R.p.addScaledVector(L, st.k * Math.sin(u * 23) * 0.003); palm(R, V(0, -0.75, 0).addScaledVector(L, 0.65), V().copy(F).multiplyScalar(-0.8).setY(0.45)); R.w = k; R.grip = 0.62; R.pole = (R.pole || V()).copy(L).multiplyScalar(-0.7).setY(-0.7).addScaledVector(F, -0.3);
+  const R = b.hand.R, H = b.hand.L; palm(R, V(0, -0.72, 0).addScaledVector(L, 0.68), V().copy(F).multiplyScalar(-0.85).setY(0.30)); R.p.copy(at).addScaledVector(L, -((u * 0.018 * st.k) % 0.07) + 0.03); R.p.y += st.k * Math.max(0, Math.sin(u * 17)) * 0.0016 + (1 - st.k) * 0.012; R.p.addScaledVector(L, st.k * Math.sin(u * 23) * 0.003).addScaledVector(F, st.k * Math.sin(u * 19) * 0.0025); R.p.sub(w.set(0.078, -0.0426, 0.0232).applyQuaternion(R.q)); R.w = k; R.grip = 0.62; R.pinch = k; R.pole = (R.pole || V()).copy(L).multiplyScalar(-0.7).setY(-0.7).addScaledVector(F, -0.3);
   H.p.copy(rest); H.p.y += 0.045; palm(H, V(0, 1, 0), V().copy(F).multiplyScalar(-1)); H.w = k; H.grip = 0.14; H.pole = (H.pole || V()).copy(L).multiplyScalar(0.7).setY(-0.7).addScaledVector(F, -0.3);
 };
 // things taken from a tray one by one, shown, and put down
 export const handler = (rest, st) => (b, t, dt, k) => {
   const s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), A = b.add; A.hips = [5 * k, 0, 0]; A.sp1 = [6 * k, 0, 0]; A.sp2 = [7 * k, 0, 0]; A.chest = [4 * k, 0, 0]; st.k = damp(st.k || 0, st.item && !st.down ? 1 : 0, 5, dt); const R = b.hand.R, H = b.hand.L; st.p ||= V().copy(rest).addScaledVector(L, -0.26);
-  if (st.item) { const it = st.item; it.home ||= it.position.clone(); it.ry ??= it.rotation.y; const top = v.copy(it.home); st.p.lerp(top, 1 - Math.exp(-dt * 6)); const near = smooth(0.12, 0.02, st.p.distanceTo(it.home)); st.near = near; const up = st.up = damp(st.up || 0, near > 0.8 && !st.down ? 1 : 0, 3.2, dt); it.position.copy(it.home); it.position.y += up * 0.135; it.position.addScaledVector(F, -up * 0.10).addScaledVector(L, -up * 0.02); it.rotation.set(up * 0.55, it.ry + up * Math.sin(t * 0.8) * 0.35, up * 0.2); R.p.copy(it.position); R.p.y += 0.050 - up * 0.01; R.p.addScaledVector(L, -0.035).addScaledVector(F, -0.055); palm(R, V(0, -0.85, 0).addScaledVector(L, 0.45), V().copy(F).multiplyScalar(-0.85).setY(0.45 - up * 0.3)); R.grip = 0.30 + near * 0.30; if (st.down && up < 0.03) { it.position.copy(it.home); it.rotation.set(0, it.ry, 0); st.item = null; st.down = false; } } else { st.p.lerp(w.copy(rest).addScaledVector(L, -0.28), 1 - Math.exp(-dt * 4)); R.p.copy(st.p); R.p.y += 0.045; palm(R, V(0, -1, 0), V().copy(F).multiplyScalar(-1)); R.grip = damp(R.grip, 0.15, 6, dt); }
+  if (st.item) { const it = st.item; it.home ||= it.position.clone(); it.ry ??= it.rotation.y; const gr = v.copy(it.userData.grab || Z).applyAxisAngle(UPY, it.ry).add(it.home); st.p.lerp(gr, 1 - Math.exp(-dt * 6)); const near = smooth(0.10, 0.012, st.p.distanceTo(gr)); st.near = near; const up = st.up = damp(st.up || 0, near > 0.8 && !st.down ? 1 : 0, 3.2, dt); it.position.copy(it.home); it.position.y += up * 0.135; it.position.addScaledVector(F, -up * 0.10).addScaledVector(L, -up * 0.02); it.rotation.set(up * 0.55, it.ry + up * Math.sin(t * 0.8) * 0.35, up * 0.2); palm(R, V(0, -0.85, 0).addScaledVector(L, 0.45), V().copy(F).multiplyScalar(-0.85).setY(0.55 - up * 0.25)); it.updateMatrixWorld(); w.copy(it.userData.grab || Z); it.localToWorld(w); R.p.copy(st.p).lerp(w, near).sub(pinchAt('R', u).applyQuaternion(R.q)); R.p.y += (1 - near) * 0.025; R.grip = 0.30; R.pinch = near; if (st.down && up < 0.03) { it.position.copy(it.home); it.rotation.set(0, it.ry, 0); st.item = null; st.down = false; } } else { st.p.lerp(w.copy(rest).addScaledVector(L, -0.28), 1 - Math.exp(-dt * 4)); R.p.copy(st.p); R.p.y += 0.045; palm(R, V(0, -1, 0), V().copy(F).multiplyScalar(-1)); R.grip = damp(R.grip, 0.15, 6, dt); R.pinch = damp(R.pinch || 0, 0, 6, dt); }
   R.w = k; R.pole = (R.pole || V()).copy(L).multiplyScalar(-0.7).setY(-0.7).addScaledVector(F, -0.3); H.p.copy(rest).addScaledVector(L, 0.26); H.p.y += 0.045; palm(H, V(0, 1, 0), V().copy(F).multiplyScalar(-1)); H.w = k; H.grip = 0.15; H.pole = (H.pole || V()).copy(L).multiplyScalar(0.7).setY(-0.7).addScaledVector(F, -0.3);
 };
 export const sit = (h, L, R, arms) => (b, t, dt, k) => { const A = b.add; b.hipOff.set(0, (h - (b.P.hipY - 0.014)) * k, 0); b.stand.L = [L[0] * k, L[1] * k]; b.stand.R = [R[0] * k, R[1] * k]; A.sp1 = [12 * k, 0, 0]; A.sp2 = [12 * k, 0, 0]; A.chest = [7 * k, 0, 0]; A.neck = [-6 * k, 0, 0]; arms?.(b, t, dt, k); };
