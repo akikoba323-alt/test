@@ -91,7 +91,7 @@ class Game {
   // the coarse doubles of everybody in the picture
   doubles() { const K = this.stage.keys, L = this.dbl ||= []; L.length = 0; for (const a of K.actors) { let v = a.visible; for (let o = a.parent; o && v; o = o.parent) v = o.visible; if (v) { const p = K.proxy(a); if (p !== a) L.push(p); } } return L; }
   // what is moved as one piece: doors, the gate of the cage, what somebody holds
-  things() { if (this.tgs) return this.tgs; const U = this.stage.up, L = this.tgs = []; for (const o of [this.clip, this.pen, U.handset, U.box, ...this.stage.cage.gate, ...Object.values(U.doors).map((d) => d.o), ...Object.values(U.items)]) o.traverse((m) => { if (m.isMesh && !m.material.transparent) L.push(m); }); return L; }
+  things() { if (this.tgs) return this.tgs; const U = this.stage.up, L = this.tgs = []; for (const o of [this.clip, this.pen, U.handset, U.box, U.fallen, ...this.stage.cage.gate, ...Object.values(U.doors).map((d) => d.o), ...Object.values(U.items)]) o.traverse((m) => { if (m.isMesh && !m.material.transparent) L.push(m); }); return L; }
 
   step(dt, inp) {
     const { hero, mate, story, stage, cam, sfx: S } = this; this.time += dt; lampU.uTime.value += dt; this.inp = inp; if (inp.swap) cam.side *= -1; mate.lens = cam.sideS; if (inp.light && !hero.locked && hero.canLight) { hero.light = !hero.light; S?.click(null, 0.25); }

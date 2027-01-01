@@ -5,22 +5,14 @@ import { cx, yawAt, UP, LEVELS } from '../mine/line.js';
 import { stageAbove, shift } from './above.js';
 import { hold, sit, palm } from './people.js';
 import { Prowl } from './prowl.js';
+import { V, J, M, G, H, W, N, smooth, clamp, K, at, head, hug, wound } from './stagecraft.js';
+import { fan, med } from './deep.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), J = 'ジョナ', M = 'マーカス', G = '兵士', H = 'ホルト', W = '女性職員', N = '男性職員';
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const SECOND = ['up', 'undress', 'gate', 'mess', 'shelves', 'record'];
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const K = Math.PI, at = (z, off, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
+export const SECOND = ['up', 'undress', 'gate', 'mess', 'shelves', 'record', 'fan', 'med'];
 const STOP = LEVELS[1].y - 0.30;      // the cage never stops quite level
 const guard = (st, k) => st.g.stage.nLow + 7 + k;      // the four men on level 08
 
-// where the torn place on his right sleeve is now, and which way it faces (the same spot the cloth shader cuts)
 const TURN = 0;      // how far he rolls the forearm to look at it himself
-const CUT = V(-0.4428, 1.1828, 0.0671), AXIS = V(-0.4428, 1.1628, 0.0311);
-function wound(b, p, n) {
-  const sk = b.skeleton, i = sk.bones.indexOf(b.b.farmR), m = sk.bones[i].matrixWorld; sk.bones[i].updateWorldMatrix(true, false);
-  p.copy(CUT).applyMatrix4(sk.boneInverses[i]).applyMatrix4(m); n.copy(AXIS).applyMatrix4(sk.boneInverses[i]).applyMatrix4(m); n.subVectors(p, n).normalize(); return p;
-}
 // keep a camera inside the cage
 const inCage = (st, p) => { const c = st.g.stage.cage.root; c.updateMatrixWorld(true); c.worldToLocal(p); p.x = Math.max(-0.86, Math.min(0.86, p.x)); p.z = Math.max(-0.84, Math.min(0.88, p.z)); p.y = Math.min(2.1, p.y); return c.localToWorld(p); };
 
@@ -28,7 +20,7 @@ export function stageSecond(st, from = 'up') {
   stageAbove(st, 'ride'); const g = st.g; g.stage.suits[3].visible = false; g.uCut.set(1.35, 1); g.hero.canLight = true; st.drone = 0.3;
   for (const p of Object.values(g.people)) p.b.group.visible = false; if (from === 'up') shift(st, LEVELS[1].y - 7.5); else g.uCut.set(2, 1); g.uCut0.copy(g.uCut);
   const n = SECOND.indexOf(from), D = g.stage.up.doors, hs = g.stage.up.handset; st.supper = null; st.rev = true; hs.position.copy(hs.userData.home); hs.rotation.set(0, yawAt(-36.25), 0); hs.updateMatrixWorld(true); hs.userData.cord();
-  if (n > 1) { const [a, b] = { gate: [at(-42.9, 0.1), at(-43.6, -0.75)], mess: [at(-32.3, 0.05), at(-33.1, -0.45)], shelves: [at(-23.7, -0.9), at(-24.5, 0.1)], record: [at(-8.95, 0.95), at(-8.6, 1.55)] }[from]; g.hero.wear(0); g.mate.wear(0); g.hero.light = g.hero.canLight = false; g.stage.suits[3].visible = true; g.hero.b.place(a.x, 0, a.z, 0); g.mate.b.place(b.x, 0, b.z, 0); g.mate.goal = null; g.cam.view(0, 0.05); D.suits.t = D.suits.k = 1; D.land.t = D.land.k = 0; if (from === 'gate') st.calling = { p: at(-5, 0.49, 0.95), t: 1.5, k: 1 }; else D.steel.t = D.steel.k = 1; if (from === 'record') { dark(st); nest(st); } }
+  if (n > 1) { const [a, b] = { gate: [at(-42.9, 0.1), at(-43.6, -0.75)], mess: [at(-32.3, 0.05), at(-33.1, -0.45)], shelves: [at(-23.7, -0.9), at(-24.5, 0.1)], record: [at(-8.95, 0.95), at(-8.6, 1.55)], fan: [at(-95.3, 0.30), at(-96.8, 0.26)], med: [at(-78.3, -0.84), at(-79.4, -0.6)] }[from]; g.hero.wear(0); g.mate.wear(0); g.hero.light = g.hero.canLight = false; g.stage.suits[3].visible = true; g.hero.b.place(a.x, 0, a.z, 0); g.mate.b.place(b.x, 0, b.z, 0); g.mate.goal = null; g.cam.view(0, 0.05); D.suits.t = D.suits.k = 1; D.land.t = D.land.k = 0; if (from === 'gate') st.calling = { p: at(-5, 0.49, 0.95), t: 1.5, k: 1 }; else D.steel.t = D.steel.k = 1; if (from === 'record') { dark(st); nest(st); } }
 }
 
 // coming up, the cage stops where it should not, and somebody on the telephone is being told to wait
@@ -90,7 +82,7 @@ function* undress(st) {
 
 // the checkpoint again, from behind. Far away a telephone rings that nobody picks up, and then somebody does
 function* gate(st) {
-  const g = st.g, { hero, mate, stage, ground, cam, ui, people: Q } = g, S = () => g.sfx, D = stage.up.doors, hd = Q.holt, hs = stage.up.handset, door = at(-31.6, 0, 1.5), tap = (n, k = 1) => { for (let i = 0; i < n; i++) st.later(i * 0.44 + Math.random() * 0.03, () => S()?.nz(2300, 1500, 3.5, 0.045, 0.14 * k, { a: 0.001, wet: 0.02 })); };
+  const g = st.g, { hero, mate, stage, ground, cam, ui, people: Q } = g, S = () => g.sfx, D = stage.up.doors, hd = Q.holt, hs = stage.up.handset, door = at(-31.6, 0, 1.5), tap = (n, k = 1) => { for (let i = 0; i < n; i++) st.later(i * 0.44 + Math.random() * 0.03, () => S()?.tap(k)); };
   st.fade = 0; st.noRun = true; hero.locked = false; hero.auto = null; ground.zMin = undefined; ground.zTop = -32.2; seat(st); st.drone = 0.05; D.steel.t = D.steel.k = 0; hd.b.group.visible = true; hd.place(cx(-35.9) + 0.42, -35.85, 0.1); hd.act = null; hd.look = door; hd.face = null; mate.hurt = 0.35; mate.goal = { z: -38.35, off: -0.62, yaw: 0.25, stay: true }; mate.lookAt = null; ui.goal('検問へ戻る');
   while (hero.pos.z < -38.9) yield 0; hd.walk({ x: cx(-35.9) + 0.30, z: -35.95, yaw: K - 0.1, v: 0.6 }); yield 0.5; hd.look = hero.b;
   const p = at(-37.15, 0.16); yield* st.goTo(p.x, p.z, 0.05); hero.lookAt = hd.b; st.shot = { pos: at(-38.05, 0.62, 1.60), look: at(-36.0, 0.10, 1.50), fov: 38, rate: 1.1 };
@@ -103,11 +95,11 @@ function* gate(st) {
   // the field telephone on his own table, to his ear, and then to Jonah's
   const tb = at(-36.25, 1.38, 0.97), grip = { k: 0, to: 0, on: false }, q0 = hs.quaternion.clone(), pos = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(); hd.look = tb; hd.walk({ x: cx(-36.2) + 0.80, z: -36.18, yaw: K * 0.58, v: 0.7 }); yield 1.5;
   hd.act = (b, t, dt, k) => { grip.k += (grip.to - grip.k) * (1 - Math.exp(-dt * 3.2)); const H1 = b.hand.R, u = Math.min(1, grip.k), o = Math.max(0, grip.k - 1); hold(b, 'R', -0.125 + o * 0.08, 1.585, 0.085 + o * 0.44, 1, [0.9, 0, 0.35], [0.15, -0.9, -0.25], 0.72); H1.p.lerp(tb, 1 - u); if (u < 0.05) H1.p.copy(tb); H1.w = k; { const l = (1 - u) * k; b.add.sp1 = [13 * l, 0, 0]; b.add.sp2 = [13 * l, 0, 0]; b.add.chest = [9 * l, -10 * l, 0]; } if (grip.on) { b.boneWorld('handR', pos); q1.setFromEuler(e1.set(0, b.yaw + K / 2 - o * 0.5, 1.25 * u)); pos.y += 0.035 * u; hs.position.lerp(pos, Math.min(1, dt * 22)); hs.quaternion.slerp(q2.copy(q0).slerp(q1, u), Math.min(1, dt * 12)); hs.userData.cord(); } };
-  for (let t = 0; t < 2.2 && (t < 1.0 || (hd.b.handE?.R.miss ?? 0) > 0.03); t += st.dt) yield 0; grip.on = true; grip.to = 1; S()?.click(null, 0.5); yield 0.9; hd.look = at(-36.9, 2.1, 1.25); { const e = head(hd.b); st.shot = { pos: V(e.x + 0.62, 1.58, e.z + 0.34), look: V(e.x - 0.02, e.y - 0.05, e.z), fov: 36, rate: 1.1 }; } yield 0.9; yield* st.talk([[H, '……誰だ。'], 1.0]); tap(5); yield 3.3; yield* st.talk([[H, 'イレーナか。'], 0.5]); tap(5); yield 2.6;
+  for (let t = 0; t < 2.2 && (t < 1.0 || (hd.b.handE?.R.miss ?? 0) > 0.03); t += st.dt) yield 0; grip.on = true; S()?.line(true); grip.to = 1; S()?.click(null, 0.5); yield 0.9; hd.look = at(-36.9, 2.1, 1.25); { const e = head(hd.b); st.shot = { pos: V(e.x + 0.62, 1.58, e.z + 0.34), look: V(e.x - 0.02, e.y - 0.05, e.z), fov: 36, rate: 1.1 }; } yield 0.9; yield* st.talk([[H, '……誰だ。'], 1.0]); tap(5); yield 3.3; yield* st.talk([[H, 'イレーナか。'], 0.5]); tap(5); yield 2.6;
   { const q = at(-36.80, 0.24); hd.look = hero.b; hd.walk({ x: hd.pos.x, z: hd.pos.z, yaw: Math.atan2(q.x - hd.pos.x, q.z - hd.pos.z) + 0.12, v: 0.5 }); hero.lookAt = hs.position; yield 0.5; grip.to = 1.95; yield* st.goTo(q.x, q.z, 0.75); const e = head(hero.b); st.shot = { pos: V(e.x + 0.70, 1.60, e.z + 0.66), look: V(e.x + 0.03, e.y - 0.04, e.z), fov: 33, rate: 1.1 }; } hero.lookAt = V(hero.pos.x + 0.1, 1.15, hero.pos.z + 1.6); yield 0.8; tap(5, 1.25); yield 3.2; yield* st.talk([[J, '……五回。'], 0.6]); tap(5, 1.25); yield 3.0;
   yield* st.talk([[H, '何の話だ。'], 0.9]); hero.lookAt = mate.b.boneWorld('head', V()); mate.lookAt = head(hero.b); yield* st.talk([[J, '足りなかったのは、五だ。'], 1.3]); { const e = head(mate.b); st.shot = { pos: V(e.x + 0.48, 1.56, e.z + 0.86), look: V(e.x, e.y - 0.05, e.z), fov: 34, rate: 1.3 }; } yield* st.talk([0.5, [M, '……落ちてきたのは、四。'], 1.4]);
   grip.to = 1; hd.look = mate.b; yield 0.3; { const e = head(hd.b); st.shot = { pos: V(e.x - 0.62, 1.58, e.z - 0.80), look: V(e.x, e.y - 0.06, e.z), fov: 35, rate: 1.2 }; } hd.look = hero.b; hero.lookAt = hd.b; yield* st.talk([0.9, [H, '……食堂に、まだ人がいる。'], 0.5, [H, '走るな。騒ぐな。お前らで、連れ出せ。'], 1.0]); hd.look = mate.b; yield* st.talk([[H, '袖の話は、後だ。'], 0.6]);
-  st.free(); cam.view(0, 0.04); hero.lookAt = mate.lookAt = null; st.hushK = 1; D.steel.rate = 1.1; D.steel.t = 1; S()?.door(); ground.zTop = undefined; ui.goal('記録室へ行く。走らない'); mate.goal = { z: -32.6, off: -0.5 }; hd.look = door; while (hero.pos.z < -31.9) yield 0;
+  S()?.line(false); st.free(); cam.view(0, 0.04); hero.lookAt = mate.lookAt = null; st.hushK = 1; D.steel.rate = 1.1; D.steel.t = 1; S()?.door(); ground.zTop = undefined; ui.goal('記録室へ行く。走らない'); mate.goal = { z: -32.6, off: -0.5 }; hd.look = door; while (hero.pos.z < -31.9) yield 0;
 }
 
 // who sits at supper, and how; they are there before the door to them opens
@@ -179,11 +171,6 @@ function* shelves(st) {
   ground.zMin = -9.3; yield* st.use({ x: dr.x, z: -9.1 }, '戸を閉める', 1.3); hero.locked = true; st.shot = { pos: at(-7.75, 0.18, 1.48), look: at(-9.9, 0.98, 1.36), fov: 38, rate: 1.3 }; yield* st.goTo(dr.x, -8.95, K); hero.lookAt = at(-12, 0.95, 1.4); yield 1.1; D.racks.rate = 0.55; D.racks.t = 0; yield 2.2; hero.lookAt = null; S()?.click(dr, 0.5); st.still = false; yield 0.8; st.free();
 }
 
-// a box held against the front of somebody who is not as tall as the men; taken up from where it stands
-const hug = (box) => { const from = box.position.clone(), q0 = box.quaternion.clone(), q1 = new THREE.Quaternion(), up = V(0, 1, 0), L = V(), F = V(), to = V(); let u = 0; return (b, t, dt, k) => {
-  u = Math.min(1, u + dt / 1.1); const e = smooth(0.25, 1, u), s = Math.sin(b.yaw), c = Math.cos(b.yaw); L.set(c, 0, -s); F.set(s, 0, c); to.copy(b.pos).addScaledVector(F, 0.35).setY(b.floor + 0.90 + 0.05 * Math.sin(Math.PI * e)); if (b.live) to.addScaledVector(L, b.live[0] * 0.8).addScaledVector(F, b.live[2] * 0.8); box.position.lerpVectors(from, to, e); box.quaternion.slerpQuaternions(q0, q1.setFromAxisAngle(up, b.yaw + K / 2), e);
-  b.add.sp1 = [6 * (1 - e) - 4 * e, 0, 0]; b.add.sp2 = [6 * (1 - e) - 3 * e, 0, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.p.copy(box.position).addScaledVector(L, i * 0.185).addScaledVector(F, -0.05); H.p.y += 0.06; palm(H, L, V().copy(F).multiplyScalar(-0.9).addScaledVector(L, i * 0.35).setY(0.12)); H.w = k * smooth(0, 0.25, u); H.free = 1; H.grip = 0.22; H.pole = (H.pole || V()).copy(L).multiplyScalar(i * 0.7).setY(-0.75).addScaledVector(F, -0.4); }
-}; };
 
 // the record room, and the tapping, which is not on the line any more
 function* record(st) {
@@ -202,7 +189,7 @@ function* record(st) {
   { const e = fc(); Ir.look = hero.b; hero.lookAt = Ir.b; st.shot = { pos: V(e.x + 0.08, e.y + 0.03, e.z + 0.90), look: V(e.x + 0.03, e.y - 0.05, e.z), fov: 36, rate: 1.3 }; } yield* st.talk([[I, '全部よ。上で作った空気を、一本で、下まで送ってるの。'], 0.8, [J, '塞ぐには。'], 1.0, [I, '元を止めるしかない。'], 1.1, [I, '……下にも、人がいるのよ。'], 1.2]);
   { const e = head(hero.b); st.shot = { pos: V(e.x + 0.72, e.y - 0.02, e.z - 0.34), look: V(e.x, e.y - 0.05, e.z), fov: 33, rate: 2.3 }; } yield* st.talk([[J, '知ってる。'], 1.2]);
   // on the other side of the planks the dragging comes nearer, and ends at the door
-  const dr = at(-9.9, 0.9, 0.4); for (const [t, k] of [[0, 0.5], [0.7, 0.65], [1.5, 0.8], [2.2, 1.0]]) st.later(t, () => S()?.put('drag', -27 + k * 6, dr, { rate: 0.7, wet: -4, vary: 2 })); st.shot = { pos: at(-2.95, 0.16, 1.00), look: at(-6.5, 0.50, 1.10), fov: 44, rate: 1.5 }; hero.lookAt = mate.lookAt = Ir.look = dr; yield 2.7; yield* st.talk([[M, '……止まった。'], 1.5]);
+  const dr = at(-9.9, 0.9, 0.4); for (const [t, k] of [[0, 0.5], [0.7, 0.65], [1.5, 0.8], [2.2, 1.0]]) st.later(t, () => S()?.put('haul', -23 + k * 6, dr, { rate: 0.92, wet: -2, vary: 2 })); st.shot = { pos: at(-2.95, 0.16, 1.00), look: at(-6.5, 0.50, 1.10), fov: 44, rate: 1.5 }; hero.lookAt = mate.lookAt = Ir.look = dr; yield 2.7; yield* st.talk([[M, '……止まった。'], 1.5]);
   // she gets up, and leaves the telephone off the hook
   hero.lookAt = Ir.b; mate.lookAt = null; mate.goal = { z: -3.55, off: 1.45, yaw: -2.2, stay: true }; n.k = 0; for (let t = 0; t < 1.7; t += st.dt) { n.up = smooth(0, 1.6, t); if (t > 0.5) hero.crouch = false; yield 0; } n.up = 1; Ir.look = at(-4.66, 0.16, 0.95); Ir.walk({ x: cx(-4.35) - 0.02, z: -4.33, yaw: K, v: 0.6 });
   { st.shot = { pos: at(-5.95, -0.62, 1.44), look: at(-4.35, 0.0, 1.24), fov: 40, rate: 1.3 }; const ph = up.phone, lay = at(-4.63, 0.20, 0.957), q0 = V(); let u = 0; for (let t = 0; t < 2.6 && Ir.path.length; t += st.dt) yield 0; Ir.act = (b, t, dt, k) => { u = Math.min(1, u + dt / 1.1); const e = smooth(0, 1, u), H = b.hand.R; hold(b, 'R', -0.22, 0.99, 0.33, k, [0.2, -0.9, 0.3], [-0.2, 0.4, -0.9], 0.7 - 0.5 * smooth(0.85, 1, u)); void H; if (!n.laid) { b.boneWorld('f2bR', q0); ph.set.position.lerp(u > 0.8 ? lay : q0, 1 - Math.exp(-dt * 14)); ph.set.rotation.set(0, 0.5 * e, 0); ph.cord(); if (u >= 1) { n.laid = true; ph.set.position.copy(lay); ph.cord(); S()?.click(lay, 0.6); } } };
@@ -212,5 +199,5 @@ function* record(st) {
   yield* st.use({ x: hx.x, z: hx.z }, '戸をくぐる', 0.95); mate.goal = { z: -3.1, off: 1.1, yaw: 0.3, stay: true }; yield* st.goTo(hx.x - 0.02, -2.42, 0); D.hatch.rate = 1.5; D.hatch.t = 1; S()?.hinge(at(-1.55, 1.5, 0.8)); yield 1.1; hero.crouch = true; yield 0.5; S()?.drag(at(-1.2, 1.2, 1.4), 0.4); st.blackRate = 1.1; st.later(0.6, () => { st.fade = 1; }); ground.zTop = -1.2; hero.go(hx.x, -1.55, 0); yield 1.6; hero.crouch = false;
 }
 
-const SCENES = { up: stuck, undress, gate, mess, shelves, record };
+const SCENES = { up: stuck, undress, gate, mess, shelves, record, fan, med };
 export function* second(st, from = 'up') { for (const n of SECOND.slice(SECOND.indexOf(from))) { st.cp = n; if (n !== from) st.g.save?.(n); yield* SCENES[n](st); } while (true) yield 1; }
