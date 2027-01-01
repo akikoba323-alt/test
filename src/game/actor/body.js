@@ -50,9 +50,9 @@ export class Body {
   }
   // what the scene asks for, taken over without a jump
   settle(dt) {
-    const J = this.style.jerk ? 2.4 : 1, E = this.ez ||= { add: {}, hip: new Glide(3, 0.9, 7.5), mass: new Mass(26, 7, 0.11), L: null, R: null }; if (!E.L) for (const s of ['L', 'R']) E[s] = { p: new Glide(3, 2.6 * J, 11 * J), pole: new Glide(3, 7 * J, 10 * J), w: new Glide(1, 5 * J, 11 * J), g: new Glide(2, 6, 12), q: new Turn(7 * J, 9 * J), qw: 0 };
+    const J = this.style.jerk ? 2.4 : 1, E = this.ez ||= { add: {}, hip: new Glide(3, 0.3, 7.5), mass: new Mass(26, 7, 0.11), L: null, R: null }; if (!E.L) for (const s of ['L', 'R']) E[s] = { p: new Glide(3, 0.9 * J, 11 * J), pole: new Glide(3, 3 * J, 10 * J), w: new Glide(1, 2.5 * J, 11 * J), g: new Glide(2, 6, 12), q: new Turn(7 * J, 9 * J), qw: 0 };
     if (this.first) { this.rw?.set(0, 0, 0); for (const n in E.add) E.add[n].reset(); E.hip.reset(); E.mass.reset(); for (const s of ['L', 'R']) { const h = E[s]; h.p.reset(); h.pole.reset(); h.w.reset(); h.g.reset(); h.q.reset(); h.qw = this.hand[s].q ? 1 : 0; } }
-    const B = this.addE ||= {}; for (const n in this.add) { let G = E.add[n]; if (!G) { G = E.add[n] = new Glide(3, 300 * J, 10.5 * J); if (!this.first) G.step(Z3, dt); } B[n] = G.step(this.add[n] || Z3, dt); }
+    const B = this.addE ||= {}; for (const n in this.add) { let G = E.add[n]; if (!G) { G = E.add[n] = new Glide(3, 80 * J, 10.5 * J); if (!this.first) G.step(Z3, dt); } B[n] = G.step(this.add[n] || Z3, dt); }
     const ho = this.hipOff; this.hipE = E.hip.step([ho.x, ho.y, ho.z], dt); const c = Math.cos(this.yaw), n = Math.sin(this.yaw), mo = this.off = E.mass.step(this.pos.x, this.pos.z, dt), ox = this.pos.x + mo[0], oz = this.pos.z + mo[1]; qy.setFromAxisAngle(UP, this.yaw); qi.copy(qy).invert();
     for (const s of ['L', 'R']) {
       const h = this.hand[s], e = E[s], H = (this.handE ||= {})[s] ||= { p: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion(), w: 0, qw: 0, grip: 0, pinch: 0 }, m = s === 'L' ? 1 : -1; H.w = sat(e.w.step([h.w], dt)[0]); const g = e.g.step([h.grip, h.pinch || 0], dt); H.grip = g[0]; H.pinch = g[1];
@@ -195,7 +195,7 @@ export class Body {
       f.lack = f.air ? 0 : hd - top; hy = d > K ? top : d < -K ? hy : hy - (d + K) * (d + K) / (4 * K);
     }
     hy = Math.max(hy, hd - 0.13); if (this.first) { this.hipS.x = hy; this.hipS.v = 0; }
-    this.hipY = this.hipS.step(hy, dt); this.first = false;
+    this.hipS.f = hy > this.hipS.x ? 4.6 : 7.5; this.hipY = this.hipS.step(hy, dt); this.first = false;
     B.root.position.set(px, this.floor, pz);
     qdeg(0, 0, 0, B.root.quaternion).setFromAxisAngle(UP, this.yaw);
     const add = (n) => this.addE[n] || Z3;

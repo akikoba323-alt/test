@@ -36,7 +36,7 @@ export class Ground {
   move(b, dt, r, others) {
     const p = b.pos, n = N; p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;
     for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24); if (d < R && d > 1e-4) { const k = (R - d) * 0.6; p.x += dx / d * k; p.z += dz / d * k; o.shoved?.(-dx / d * (R - d), -dz / d * (R - d)); } }
-    const h = this.resolve(p, r, n), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; }   // somebody who was put too close to a wall walks out of it
+    const h = this.resolve(p, r, n), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; const v = Math.min(1.0, e * 5) / e; b.vel.x = ex * v; b.vel.z = ez * v; if (b.wish) { b.wish.x = b.vel.x; b.wish.z = b.vel.z; } return; }   // somebody who was put too close to a wall walks out of it
     if (h) { const v = b.vel.x * h.x + b.vel.z * h.z; if (v < 0) { b.vel.x -= h.x * v; b.vel.z -= h.z * v; } }
   }
   // is a point of the given size buried in something the camera must not enter?
