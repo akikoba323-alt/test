@@ -50,11 +50,11 @@ const PACK_N = `precision highp float; varying vec2 uvv; uniform sampler2D t; un
 const PACK_A = `precision highp float; varying vec2 uvv; uniform sampler2D t; uniform float px, L; void main() { vec4 c = texture2D(t, uvv); float s = 0.0; for (int i = 0; i < 24; i++) { float a = float(i) * 2.39996, r = sqrt((float(i) + 0.5) / 24.0) * 14.0; s += texture2D(t, uvv + vec2(cos(a), sin(a)) * r * px).x; } float cav = clamp(0.5 + (c.x - s / 24.0) * 2.2, 0.0, 1.0); float r = 0.5 + (c.z - 0.5) * -0.35 + (0.5 - cav) * 0.4; gl_FragColor = vec4(c.z, cav, clamp(r, 0.0, 1.0), c.w); }`;
 
 export const surfU = { tSn: { value: null }, tSa: { value: null } };
-export function buildSurfaces(r, size = 1024) {
+export function buildSurfaces(r, size = 1024, aniso = 8) {
   const N = TILE.length, tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const mk = (f, u) => { const m = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 uvv; void main() { uvv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); return s; };
   const cam = new THREE.Camera(), h = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-  const arr = () => { const t = new THREE.WebGLArrayRenderTarget(size, size, N, { depthBuffer: false }); Object.assign(t.texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: Math.min(8, r.capabilities.getMaxAnisotropy()), generateMipmaps: false }); return t; };
+  const arr = () => { const t = new THREE.WebGLArrayRenderTarget(size, size, N, { depthBuffer: false }); Object.assign(t.texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: Math.min(aniso, r.capabilities.getMaxAnisotropy()), generateMipmaps: false }); return t; };
   const A = arr(), B = arr(), uR = { L: { value: 0 }, px: { value: 1 / size } }, uN = { t: { value: h.texture }, px: { value: 1 / size }, k: { value: 1 } }, uA = { t: { value: h.texture }, px: { value: 1 / size }, L: { value: 0 } }, sR = mk(RELIEF, uR), sN = mk(PACK_N, uN), sA = mk(PACK_A, uA), old = r.getRenderTarget();
   for (let i = 0; i < N; i++) { uR.L.value = uA.L.value = i; uN.k.value = DEPTH[i] / TILE[i] * size * 0.5; r.setRenderTarget(h); r.render(sR, cam); if (i === N - 1) { A.texture.generateMipmaps = B.texture.generateMipmaps = true; } r.setRenderTarget(B, i); r.render(sN, cam); r.setRenderTarget(A, i); r.render(sA, cam); }
   r.setRenderTarget(old); h.dispose(); surfU.tSn.value = B.texture; surfU.tSa.value = A.texture;
@@ -66,7 +66,7 @@ const float TILE[10] = float[10](${TILE.map((v) => v.toFixed(3)).join(', ')});
 struct Surf { vec4 a; vec3 dn; float h; float wear; };
 // box-projected sample; gradients are passed so the branches stay legal
 Surf surf(int l, vec3 P, vec3 N, float sc, vec3 dx, vec3 dy) {
-  vec3 w = pow(abs(N), vec3(7.0)); w /= w.x + w.y + w.z; float k = sc / TILE[l]; P *= k; dx *= k; dy *= k; float lf = float(l); Surf s; s.a = vec4(0.0); s.dn = vec3(0.0); s.h = 0.0; s.wear = 0.0;
+  vec3 w = one(pow(abs(N), vec3(7.0)), 17.0); float k = sc / TILE[l]; P *= k; dx *= k; dy *= k; float lf = float(l); Surf s; s.a = vec4(0.0); s.dn = vec3(0.0); s.h = 0.0; s.wear = 0.0;
   if (w.x > 0.03) { vec4 a = textureGrad(tSa, vec3(P.zy, lf), dx.zy, dy.zy), n = textureGrad(tSn, vec3(P.zy, lf), dx.zy, dy.zy); s.a += a * w.x; vec2 t = n.xy * 2.0 - 1.0; s.dn += vec3(0.0, t.y, t.x) * w.x; s.h += n.z * w.x; s.wear += n.w * w.x; }
   if (w.y > 0.03) { vec4 a = textureGrad(tSa, vec3(P.xz, lf), dx.xz, dy.xz), n = textureGrad(tSn, vec3(P.xz, lf), dx.xz, dy.xz); s.a += a * w.y; vec2 t = n.xy * 2.0 - 1.0; s.dn += vec3(t.x, 0.0, t.y) * w.y; s.h += n.z * w.y; s.wear += n.w * w.y; }
   if (w.z > 0.03) { vec4 a = textureGrad(tSa, vec3(P.xy, lf), dx.xy, dy.xy), n = textureGrad(tSn, vec3(P.xy, lf), dx.xy, dy.xy); s.a += a * w.z; vec2 t = n.xy * 2.0 - 1.0; s.dn += vec3(t.x, t.y, 0.0) * w.z; s.h += n.z * w.z; s.wear += n.w * w.z; }

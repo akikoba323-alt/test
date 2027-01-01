@@ -127,4 +127,10 @@ export const nursed = (b, k, q = 0) => { const A = b.add, h = k * (1 - q), H = b
   b.boneWorld('ftwR', H.p); H.p.y += 0.045; H.q = null; H.pole = null; H.on = k > 0.01; H.grip = 0.60; };
 // a hand that holds something at a place in front of the body (left, up from the floor, forward)
 export const hold = (b, s, x, y, z, k, X, Y, grip = 0.5) => { const sn = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -sn), F = V(sn, 0, c), H = b.hand[s], i = s === 'L' ? 1 : -1; H.on = false; H.p.set(b.pos.x, b.floor + y, b.pos.z).addScaledVector(L, x).addScaledVector(F, z); palm(H, V().addScaledVector(L, X[0]).addScaledVector(F, X[2]).setY(X[1]), V().addScaledVector(L, Y[0]).addScaledVector(F, Y[2]).setY(Y[1])); H.w = k; H.free = 1; H.grip = grip; H.pole = (H.pole || V()).copy(L).multiplyScalar(i * 0.7).setY(-0.7).addScaledVector(F, -0.3); };
+// both hands at the sides of a mask, and it comes off forward and down. off: 0 held, 1 down in front of the chest
+export const unmask = (b, k, off = 0) => {
+  const M = b.b.head.matrixWorld, s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), o = clamp(off, 0, 1), e = smooth(0, 1, o);
+  for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.p.set(i * 0.11, 0.03, 0.06).applyMatrix4(M).addScaledVector(F, 0.10 * smooth(0, 0.35, o) + 0.10 * e); H.p.y -= 0.40 * e; palm(H, V().copy(L).addScaledVector(F, -i * 0.15), V(0, -0.6, 0).addScaledVector(L, i * 0.3).addScaledVector(F, 0.7)); H.pole = (H.pole || V()).copy(L).multiplyScalar(i).setY(-0.35); H.on = false; H.grip = 0.45; H.w = k; }
+  b.look.pitch = 0.22 * k;
+};
 export const cageZ = (up) => (up ? UP : 0) + CAGE, cageX = () => cx(CAGE);
