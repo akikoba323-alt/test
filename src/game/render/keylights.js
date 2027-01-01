@@ -20,9 +20,9 @@ export class KeyLights {
   carry(root, l) { const k = this.make({ ...l, p: [0, 0, 0], d: [0, -1, 0] }); k.root = root; k.at = new THREE.Vector3(...l.at); k.own = []; root.traverse((o) => { if (o.isMesh && !o.material.transparent) k.own.push(o); }); k.on = 0; this.lamps.push(k); this.follow(k); return k; }
   follow(k) { const { c, p } = k; p.copy(k.at).applyMatrix4(k.root.matrixWorld); k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; c.position.copy(p); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); }
   // a lamp that swings (k.spare; whoever moves it sets k.p). Everything around it has to be drawn again to follow, so that is
-  // done every second or third frame and only when it has gone three millimetres; in between, its map and the place the map
+  // done every second frame (third on phones, fourth on the lowest level) and only when it has gone three millimetres; in between, its map and the place the map
   // was drawn from stay together, or the shadows would tremble
-  sway(k) { const c = k.c, t = this.turn; if (c.position.distanceToSquared(k.p) < 9e-6 || (k.drawn && t - k.drawn < (this.size < 1024 ? 3 : 2))) return false; k.drawn = t; c.position.copy(k.p); c.far = k.l.range * 0.8; c.updateProjectionMatrix(); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (k.slot >= 0) lampU.uKM.value[k.slot].copy(k.m); k.kept = -1; return true; }
+  sway(k) { const c = k.c, t = this.turn; if (c.position.distanceToSquared(k.p) < 9e-6 || (k.drawn && t - k.drawn < Math.max(2, 8 - lampU.uKN.value))) return false; k.drawn = t; c.position.copy(k.p); c.far = k.l.range * 0.8; c.updateProjectionMatrix(); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (k.slot >= 0) lampU.uKM.value[k.slot].copy(k.m); k.kept = -1; return true; }
   // a lamp that somebody pulls to another place
   place(k, p, d) { k.p.copy(p); k.p.y -= 0.03; k.l.p[0] = p.x; k.l.p[1] = p.y; k.l.p[2] = p.z; k.l.d[0] = d.x; k.l.d[1] = d.y; k.l.d[2] = d.z; const c = k.c; c.position.copy(k.p); c.up.set(Math.abs(d.y) > 0.95 ? 1 : 0, Math.abs(d.y) > 0.95 ? 0 : 1, 0); c.lookAt(_p.copy(k.p).add(d)); c.updateMatrixWorld(); k.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); k.kept = -1; }
   // root: set pieces drawn with the set material; crowds: Horde instances
