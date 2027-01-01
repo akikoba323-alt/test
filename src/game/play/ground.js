@@ -3,9 +3,16 @@ import { cx, yawAt, CELLS } from '../mine/drift.js';
 import { halfW, roof, UP } from '../mine/line.js';
 import { smooth } from '../actor/ik.js';
 const OPEN = CELLS.filter((c) => c.open);
-export const SQ = { z0: 30.7, z1: 38.5, lane: 1.89 };                  // the shoulder's width beside the carrier
+export const SQ = { z0: 30.7, z1: 38.75, lane: 1.89 };                  // the shoulder's width beside the carrier
 export class Ground {
   constructor(lv, up) { this.lv = lv; this.up = up; this.lift = 0; this.shut = true; this.zMax = 69.4; this.extra = []; }
+  // how far the real rock stands from the middle at the height of a hand and of a head, read from the walls themselves
+  measure(root) {
+    const N = 352, T = this.wall = [0, 1].map(() => [0, 1].map(() => new Float32Array(N).fill(2.44))); root.updateMatrixWorld(true);
+    root.traverse((o) => { const P = o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position; if (!P || o.userData.noWall) return; const a = P.array, e = o.matrixWorld.elements, same = Math.abs(e[0] - 1) + Math.abs(e[12]) + Math.abs(e[13]) + Math.abs(e[14]) < 1e-6; if (!same) return; for (let i = 0; i < a.length; i += 3) { const y = a[i + 1]; if (y < 0.9 || y > 2.1) continue; const z = a[i + 2]; if (z < 0.2 || z > 70) continue; const d = a[i] - cx(z), k = Math.abs(d); if (k < 1.86 || k > 2.44) continue; const b = T[y < 1.45 ? 0 : 1][d > 0 ? 0 : 1], j = Math.round(z * 5); if (k < b[j]) b[j] = k; } });
+  }
+  // inner face of the rock on a side (+1: left, +x), hand or head height
+  face(z, side, head = 1) { const T = this.wall; if (!T || z < 0) return 2.44; const b = T[head][side > 0 ? 0 : 1], f = Math.max(0, Math.min(350, z * 5)), j = Math.floor(f); return Math.min(b[j], b[j + 1]); }
   squeeze(z) { return smooth(SQ.z0 - 0.35, SQ.z0 + 0.25, z) * (1 - smooth(SQ.z1 - 0.25, SQ.z1 + 0.35, z)); }
   solids(z) { return z < 0 ? this.up.solid : this.lv.solid; }
   // pushes p out of everything; returns the last surface normal touched, or null
@@ -36,11 +43,15 @@ export class Ground {
   solidAt(x, y, z, r) {
     if (z < 0) { if (z < UP + 2.7) { y -= this.lift; if (z < UP + 0.5 + r) return true; } if (y < 0.06 + r || y > roof(z) - 0.34 - r || z > -1.6 - r) return true; const u = Math.abs(x - cx(z)); if (u > halfW(z) - 0.20 - Math.max(0, y - roof(z) + 0.9) * 0.35 - r) return true; if (x - cx(z) > 0.46 - r && x - cx(z) < 1.04 + r && y > roof(z) - 0.66 - r) return true; for (const [X, Z, hx, hz, yaw, h] of this.up.solid) { if (h < 1.0 || y > h + r || Math.abs(z - Z) > 6.5) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (h === 2.4) continue; return true; } } return false; }
     if (z < 2.75) y -= this.lift;
-    if (y < 0.06 + r || y > 2.95 - r || z < 0.5 + r || z > 69.5) return true; const d = Math.abs(x - cx(z)), lim = 2.44 - Math.max(0, y - 2.3) * 0.4; if (d > lim - r) return true;
+    if (y < 0.06 + r || y > 2.95 - r || z < 0.5 + r || z > 69.5) return true; const d = Math.abs(x - cx(z)), lim = Math.min(2.44, y > 0.9 && y < 2.3 ? this.face(z, x - cx(z), y < 1.3 ? 0 : 1) : 2.44) - Math.max(0, y - 2.3) * 0.4; if (d > lim - r) return true;
     if (y > 2.32 - r && x - cx(z) > 0.42 - r && x - cx(z) < 1.08 + r && y > 2.52 - r) return true;                           // the air duct
     for (const [X, Z, hx, hz, yaw, h] of this.lv.solid) { if (h < 1.0 || y > h + r) continue; const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z; if (Math.abs(dx * c - dz * s) < hx + r && Math.abs(dx * s + dz * c) < hz + r) { if (hx > 0.15 && hz > 0.15) return true; } }
     return false;
   }
+  // posts and props: too thin to stop the camera arm, too thick to look through
+  posts(z) { const L = this.solids(z), C = this.pc ||= new Map(); let P = C.get(L); if (!P || P.n !== L.length) { P = L.filter((q) => q[5] >= 1.2 && q[2] <= 0.15 && q[3] <= 0.15 && q[2] > 0); P.n = L.length; C.set(L, P); } return P; }
+  thin(x, y, z, r) { for (const [X, Z, hx, hz, , h] of this.posts(z)) if (Math.abs(z - Z) < 0.6 && Math.hypot(x - X, z - Z) < Math.max(hx, hz) + r && y < h + r) return true; return false; }
+  aside(p, r) { for (const [X, Z, hx, hz, , h] of this.posts(p.z)) { const dx = p.x - X, dz = p.z - Z, d = Math.hypot(dx, dz), m = Math.max(hx, hz) + r; if (d < m && d > 1e-4 && p.y < h) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } } }
   ray(o, d, L, r) { if (this.solidAt(o.x, o.y, o.z, 0.02)) return L * 0.3; for (let t = 0; t < L; t += 0.045) { const k = Math.min(r, 0.03 + t * 0.6); if (this.solidAt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, k)) return Math.max(0, t - 0.045); } return L; }
 }
 const N = { x: 0, z: 0 };

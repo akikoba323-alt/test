@@ -54,7 +54,7 @@ export class ShoulderCam {
     return best;
   }
   // can the head be seen from where the arm would end?
-  sees(o, c, back, want) { const x = c.x + back.x * want, y = c.y + back.y * want, z = c.z + back.z * want, n = 9; let k = 0; for (let i = 1; i < n; i++) { const t = i / n; if (!this.box.solidAt(x + (o.x - x) * t, y + (o.y + 0.06 - y) * t, z + (o.z - z) * t, 0.05)) k++; } return k / (n - 1); }
+  sees(o, c, back, want) { const x = c.x + back.x * want, y = c.y + back.y * want, z = c.z + back.z * want, n = 9; let k = 0; for (let i = 1; i < n; i++) { const t = i / n; if (!this.box.solidAt(x + (o.x - x) * t, y + (o.y + 0.06 - y) * t, z + (o.z - z) * t, 0.05) && !this.box.thin(x + (o.x - x) * t, y + (o.y + 0.06 - y) * t, z + (o.z - z) * t, 0.04)) k++; } return k / (n - 1); }
   update(dt, body, mode, inp, extra) {
     this.t += dt;
     const shakeK = this.opt.shake, sp = Math.hypot(body.vel.x, body.vel.z);
@@ -108,6 +108,7 @@ export class ShoulderCam {
       a.set(body.pos.x, py + 0.08, body.pos.z); const far = (r) => { if (!this.box.solidAt(c.x, c.y, c.z, r)) return 1; let lo = 0, hi = 1; for (let i = 0; i < 8; i++) { const m = (lo + hi) * 0.5; if (this.box.solidAt(a.x + (c.x - a.x) * m, a.y + (c.y - a.y) * m, a.z + (c.z - a.z) * m, r)) hi = m; else lo = m; } return lo; };
       const soft = far(0.10), hard = far(0.03), was = reset ? soft : this.free, l = Math.max(0.3, Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z)); this.free = Math.max(damp(was, soft, soft < was ? 16 : 3, dt), 0); if (this.free > hard) this.free = Math.max(hard, was - 7 * dt / l); if (this.free < 0.999) c.lerp(a, 1 - this.free);
     }
+    this.box.aside?.(c, 0.24);
     { const l = w1.copy(c).sub(a).applyQuaternion(q3.copy(q).invert()), m = this.loc ||= l.clone(), vv = this.lv ||= new THREE.Vector3(); if (reset) vv.set(0, 0, 0); else { const d = l.distanceTo(m), k = Math.min(4.6, Math.sqrt(2 * 26 * d), d / dt) / Math.max(d, 1e-6), wv = w2.copy(l).sub(m).multiplyScalar(k).sub(vv), g = wv.length(), most = 42 * dt; if (g > most) wv.multiplyScalar(most / g); vv.add(wv); if (vv.length() * dt >= d && g <= most) vv.setLength(d / dt || 0); l.copy(m).addScaledVector(vv, dt); } m.copy(l); c.copy(l).applyQuaternion(q).add(a); }   // whatever happens around it, the view itself never hops
 
     // the player's own view and every staged one are stations of the same journey: what changes is where it is going

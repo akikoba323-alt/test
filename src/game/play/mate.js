@@ -9,7 +9,7 @@ import { noise2 } from '../../core/rng.js';
 
 const v = new THREE.Vector3(), Z = [0, 0, 0];
 // the line he walks: distance along the drift, metres left (+x) of its middle
-const LANE = [[-58.6, 0.45], [-57.3, 0.2], [-55, 0.0], [-51, -0.25], [-49.5, -0.25], [-48.4, -0.45], [-47.4, -0.95], [-43, -0.95], [-41.5, 0.15], [0, 0], [1.5, 0.42], [3.4, 0.25], [6.5, -0.45], [12, -0.1], [14.5, 0.35], [17, -0.5], [20.5, -0.75], [24, -0.55], [25.6, -0.2], [28.5, 0.6], [30.3, 1.86], [38.5, 1.88], [39.1, 0.45], [42, 0.1], [45, 0.0], [47.5, 0.9], [52, 0.2], [70, 0]];
+const LANE = [[-58.6, 0.45], [-57.3, 0.2], [-55, 0.0], [-51, -0.25], [-49.5, -0.25], [-48.4, -0.45], [-47.4, -0.95], [-43, -0.95], [-41.5, 0.15], [0, 0], [1.5, 0.42], [3.4, 0.25], [6.5, -0.45], [12, -0.1], [14.5, 0.35], [17, -0.5], [20.5, -0.75], [24, -0.55], [25.6, -0.2], [28.5, 0.6], [30.3, 1.86], [36.3, 1.84], [37.1, 1.60], [38.5, 1.60], [39.1, 0.45], [42, 0.1], [45, 0.0], [47.5, 0.9], [52, 0.2], [70, 0]];
 export const lane = (z) => { let i = 0; while (i < LANE.length - 2 && z > LANE[i + 1][0]) i++; const a = LANE[i], b = LANE[i + 1]; return a[1] + (b[1] - a[1]) * clamp((z - a[0]) / (b[0] - a[0]), 0, 1); };
 export class Mate {
   constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, skull: 1.05, armOut: 10, sway: 1.35, toeOut: 12, bounce: 1.1 }, 11); this.g = ground; this.radius = 0.25; this.goal = null; this.lead = 1.5; this.talk = 0; this.wait = 0; this.t = 0; this.px = this.pz = 0; this.write = 0; this.writeT = 0; this.lookAt = null; this.sq = 0; this.hurt = 0; this.show = 0; this.pose = null; }
@@ -29,7 +29,7 @@ export class Mate {
     }
     wx += this.px; wz += this.pz; this.px *= Math.exp(-dt * 6); this.pz *= Math.exp(-dt * 6);
     if (sq > 0.5) face = yawAt(b.pos.z) - Math.PI / 2; else if (Math.hypot(wx, wz) > 0.25) face = Math.atan2(wx, wz); else if (face === null && (this.wait > 0.5 || this.talk > 0)) face = Math.atan2(h.pos.x - b.pos.x, h.pos.z - b.pos.z);
-    drive(b, wx, wz, face, dt, { turn: 4.6, accel: 3.6, decel: 4.6 }); this.g.move(b, dt, this.radius, others);
+    drive(b, wx, wz, face, dt, { turn: 4.6, accel: 3.6, decel: 4.6 }); this.g.move(b, dt, this.radius - sq * 0.08, others);
     const sp = Math.hypot(b.vel.x, b.vel.z); let L = this.lookAt; if (!L && ((this.talk > 0 && Math.sin(this.t * 0.9) > -0.35) || this.wait > 0.5)) L = h.boneWorld('head', v);
     if (L) { const p = b.b.head.matrixWorld.elements, dx = L.x - p[12], dy = L.y - p[13], dz2 = L.z - p[14], y = wrap(Math.atan2(dx, dz2) - b.yaw); b.look.yaw = Math.abs(y) > (this.behind ? 2.0 : 2.45) ? 0 : clamp(y, -1.25, 1.25); this.behind = Math.abs(y) > (this.behind ? 2.0 : 2.45); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz2)); } else { b.look.yaw = sq > 0.5 ? 1.2 : noise2(this.t * 0.33, 4) * 0.7; b.look.pitch = 0.12 + noise2(this.t * 0.27, 8) * 0.3; }
     // the board in the crook of the left arm; the other hand writes, or talks
