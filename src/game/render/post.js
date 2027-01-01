@@ -13,7 +13,7 @@ class Pass {
 }
 const V2 = () => new THREE.Vector2(), V3 = () => new THREE.Vector3(), M4 = () => new THREE.Matrix4();
 const LIN = 'float lz(float d, vec2 nf) { return nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }\nfloat ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }\n';
-const NL = 16, NS = 5, WB = 0.52, smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const NL = 16, NS = 5, WB = 0.72;
 
 const HALF = `uniform sampler2D tD; uniform vec2 nf; void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2; float a = texelFetch(tD, p, 0).r, b = texelFetch(tD, p + ivec2(1, 1), 0).r; float d = (int(gl_FragCoord.x + gl_FragCoord.y) & 1) == 0 ? min(a, b) : max(a, b); gl_FragColor = vec4(nf.x * nf.y / (nf.y - d * (nf.y - nf.x))); }`;
 
@@ -179,12 +179,13 @@ export class Post {
     this.scene.setSize(w, h); this.a.setSize(w, h); this.z.setSize(hw, hh); this.f.setSize(hw, hh); this.ao.setSize(hw, hh); if (grown) { this.h0.setSize(ow, oh); this.h1.setSize(ow, oh); this.ldr.setSize(ow, oh); this.n = 0; } this.p1.setSize(big ? ow : 2, big ? oh : 2); this.p2.setSize(big ? ow : 2, big ? oh : 2);
     let a = ow >> 1, b = oh >> 1; for (let i = 0; i < 6; i++) { this.mips[i].setSize(Math.max(2, a), Math.max(2, b)); this.ups[i].setSize(Math.max(2, a), Math.max(2, b)); a >>= 1; b >>= 1; }
   }
-  // the eye opens in the dark and narrows in the light, slowly and only so far; and after a while it takes half of the
-  // colour of the lamps for white. Light that is nearly one colour (the alarm) stays what it is
+  // the eye opens in the dark and narrows in the light, slowly and only so far; and after a while it takes most of the
+  // yellow of a lamp, or the blue of a tube, for white. Only that: a red or a green light stays what it is
   adapt(t, f) {
     const r = this.r, dt = Math.min(0.1, Math.max(0, f.time - this.evTime)); this.evTime = f.time; if (f.cut) { this.evCut = true; this.evN = 0; }
     const set = (B, snap) => { let s = 0, w = 0; const a = [0, 0, 0]; for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) { const o = (y * 24 + x) * 4, k = Math.exp(-(((x - 11.5) / 9) ** 2) - ((y - 6.5) / 5.5) ** 2); s += k * B[o] / 255; w += k; for (let c = 0; c < 3; c++) a[c] += B[o + 1 + c]; }
-      const L = Math.pow(2, s / w * 12 - 9), g = (a[0] + a[1] + a[2]) / 3, lo = Math.max(1, Math.min(...a)), k = WB * (1 - smooth(2.4, 5.5, Math.max(...a) / lo)); this.evT = Math.max(0.88, Math.min(1.95, Math.pow(0.085 / L, 0.42))); if (g > 6) this.wbT = a.map((v) => Math.max(0.80, Math.min(1.36, Math.pow(g / Math.max(v, 1), k)))); if (snap) { this.ev = this.evT; this.wb = [...this.wbT]; } };
+      const L = Math.pow(2, s / w * 12 - 9), rg = Math.log(Math.max(1, a[0]) / Math.max(1, a[1])) * 1.2, gb = Math.log(Math.max(1, a[1]) / Math.max(1, a[2])), q = rg > 0 && gb > 0 ? Math.min(rg, gb) : rg < 0 && gb < 0 ? Math.max(rg, gb) : 0, k = Math.max(-0.35, Math.min(0.62, q)) * WB;
+      this.evT = Math.max(0.88, Math.min(1.95, Math.pow(0.085 / L, 0.42))); if (a[0] + a[1] + a[2] > 18 * 336) this.wbT = [Math.exp(-0.55 * k), 1, Math.exp(k)]; if (snap) { this.ev = this.evT; this.wb = [...this.wbT]; } };
     if (this.sync || (!this.evBusy && this.evN++ % 10 === 0)) { const snap = this.evCut; this.evCut = false; this.pLum.go(r, this.lum, { t, px: V2().set(1 / 24, 1 / 14) }); this.evB ||= new Uint8Array(24 * 14 * 4); if (this.sync) { r.readRenderTargetPixels(this.lum, 0, 0, 24, 14, this.evB); set(this.evB, true); } else { this.evBusy = true; r.readRenderTargetPixelsAsync(this.lum, 0, 0, 24, 14, this.evB).then((B) => { set(B, snap); this.evBusy = false; }, () => { this.evBusy = true; }); } }
     this.ev += (this.evT - this.ev) * (1 - Math.exp(-dt * (this.evT > this.ev ? 0.9 : 2.2))); for (let c = 0; c < 3; c++) this.wb[c] += (this.wbT[c] - this.wb[c]) * (1 - Math.exp(-dt * 0.7)); return this.ev;
   }
