@@ -2,7 +2,7 @@
 // The whole file is one function that refers to nothing outside itself: bank.js turns it into text and runs it in a
 // worker, so the title stays responsive while it works. Each sample comes out at the same loudness (-20 LUFS over its
 // loudest 400 ms), so the levels in sfx.js can be read as loudness one metre away.
-export function makers(more) {
+export function makers(...more) {
   const FULL = 48000, TAU = Math.PI * 2;
   let SR = FULL, R = Math.random;
   const seed = (s) => { s = (s * 7919 + 104729) % 2147483647; R = () => ((s = (s * 48271) % 2147483647) / 2147483647); for (let i = 0; i < 5; i++) R(); };
@@ -176,8 +176,8 @@ export function makers(more) {
     ['groan', 20, half(groan)], ['song', 2, half(song)], ['crowd', 1, low(2, crowd)], ['scuff', 8, one(scuff)], ['rattle', 6, one(rattle)], ['nail', 3, one(nail)], ['crumbs', 6, one(crumbs)], ['jack', 3, one(jack)], ['blow', 2, half(blow)],
     ['tear', 1, one(tear)], ['drag', 9, one(dragfoot)], ['rasp', 10, half(rasp)], ['snarl', 9, half(snarl)], ['bite', 1, one(bite)], ['saltRun', 12, one(() => foot('salt', 3.3))], ['round', 5, one(() => round(0))], ['roundBig', 7, one(() => round(1))], ['spall', 6, one(spall)], ['brass', 5, one(brass)], ['giveway', 2, one(giveway)], ['horn', 1, one(horn)],
     ['mouth', 4, one(() => nose(true, 1))], ['mouthOut', 4, half(() => nose(false, 1))], ['bell', 3, one(bell)], ['earpiece', 7, one(earpiece)], ['haul', 8, one(haul)], ['spoon', 5, one(spoon)]];
-  // the rooms further in, from plant.js
-  if (more) LIST.push(...more({ get SR() { return SR; }, get R() { return R; }, reso, lp1, hp1, strike, burst, grit, slip, wash, weigh, loop, one, half, low, room, throat, buf, at, nz, pick, lg, gs, sat, sm, TAU }));
+  // the rooms further in, from plant.js, and the lowest level without air, from still.js
+  for (const f of more) LIST.push(...f({ get SR() { return SR; }, get R() { return R; }, reso, lp1, hp1, strike, burst, grit, slip, wash, weigh, loop, one, half, low, room, throat, buf, at, nz, pick, lg, gs, sat, sm, TAU }));
   const steps = function* (n, i) { const k = LIST.findIndex((q) => q[0] === n); seed(k * 131 + i * 17 + 7); let o = LIST[k][2](i); if (o.next) o = yield* o; return o; };
   return { rate: FULL, list: LIST.map(([n, k]) => [n, k]), steps, make: (n, i) => run(steps(n, i)), weigh };
 }
