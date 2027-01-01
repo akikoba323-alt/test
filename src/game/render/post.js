@@ -18,7 +18,10 @@ const NL = 16, NS = 5, WB = 0.72;
 
 const HALF = `uniform sampler2D tD; uniform vec2 nf; void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2; float a = texelFetch(tD, p, 0).r, b = texelFetch(tD, p + ivec2(1, 1), 0).r; float d = (int(gl_FragCoord.x + gl_FragCoord.y) & 1) == 0 ? min(a, b) : max(a, b); gl_FragColor = vec4(nf.x * nf.y / (nf.y - d * (nf.y - nf.x))); }`;
 
-const AO = LIN + `uniform sampler2D tZ; uniform vec2 px; uniform vec2 tanF; uniform float fr;
+// r: how much is kept out by what stands close; g: a short shadow along the strongest lamp, found in the picture itself:
+// nose, lids, collar, fingers, all the small things the coarse doubles in the lamps' shadow maps do not have
+const AO = LIN + `uniform sampler2D tZ; uniform vec2 px; uniform vec2 tanF; uniform float fr; uniform int sn; uniform mat4 cw; uniform vec3 co; uniform vec4 uKP[8], uKD[8], uKC[8];
+vec3 lampDir(vec3 P) { float best = 0.0; vec3 L = vec3(0.0); for (int i = 0; i < 8; i++) { if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float r = length(v); if (r > uKP[i].w) continue; vec3 l = v / r; float cn = clamp((-dot(l, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0), wn = 1.0 - r / uKP[i].w, I = cn * cn * wn * wn / (1.0 + r * r * 0.045) * uKC[i].w * dot(uKC[i].rgb, vec3(0.3, 0.6, 0.1)); if (I > best) { best = I; L = l; } } return L; }
 vec3 vp(vec2 uv) { float z = texture2D(tZ, uv).r; return vec3((uv * 2.0 - 1.0) * tanF * z, z); }
 void main() {
   vec3 p = vp(uvv); if (p.z > 60.0) { gl_FragColor = vec4(1.0); return; }
@@ -31,7 +34,10 @@ void main() {
     vec3 v = vp(uvv + o) - p; float dd = dot(v, v); float c = dot(v, n) / sqrt(dd + 1e-5);
     occ += max(0.0, c - 0.12) * (1.0 - smoothstep(0.5, 1.0, sqrt(dd) / R));
   }
-  gl_FragColor = vec4(clamp(1.0 - occ * 0.30, 0.0, 1.0));
+  float sh = 0.0; if (sn > 0) {
+    vec3 L = transpose(mat3(cw)) * lampDir(co + mat3(cw) * vec3(p.xy, -p.z)); L.z = -L.z; vec3 nn = n.z < 0.0 ? n : -n; float nl = smoothstep(0.02, 0.30, dot(nn, L)), jt = ign(gl_FragCoord.yx + fr * 7.1);
+    if (nl > 0.0) { p += nn * (0.0015 + p.z * 0.0015); for (int i = 0; i < 14; i++) { if (i >= sn) break; float s = (float(i) + jt) / float(sn); s *= s; float t = s * 0.14; vec3 q = p + L * t; if (q.z < 0.08) break; float d = q.z - texture2D(tZ, q.xy / (tanF * q.z) * 0.5 + 0.5).r; if (d > 0.0015 + p.z * 0.0012 + t * 0.10 && d < 0.035 + t * 0.8) sh = max(sh, 1.0 - s); } sh *= nl; } }
+  gl_FragColor = vec4(clamp(1.0 - occ * 0.30, 0.0, 1.0), 1.0 - sh, 0.0, 1.0);
 }`;
 
 const FOG = LIN + `uniform sampler2D tZ; uniform mat4 cw; uniform vec2 tanF; uniform vec3 co; uniform float fr, time, haze; uniform vec4 lp[${NL}]; uniform vec3 lc[${NL}]; uniform vec4 sp[${NS}]; uniform vec4 sd[${NS}]; uniform vec3 sc[${NS}]; uniform vec3 fogNear, fogFar;
@@ -82,7 +88,7 @@ void main() {
   float z = lz(texture2D(tD, uvv).r, nf); vec2 hs = vec2(textureSize(tZ, 0)), p = uvv * hs - 0.5, f = fract(p); ivec2 i0 = ivec2(floor(p)); vec4 F = vec4(0.0); float a = 0.0, W = 0.0;
   for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { ivec2 q = clamp(i0 + ivec2(i, j), ivec2(0), ivec2(hs) - 1); float zq = texelFetch(tZ, q, 0).r; float w = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) / (0.02 + abs(zq - z) / z) + 1e-5; F += texelFetch(tF, q, 0) * w; W += w; }
   F /= W;
-  if (aoK > 0.0) { float s = 0.0; W = 0.0; for (int j = -2; j <= 1; j++) for (int i = -2; i <= 1; i++) { ivec2 q = clamp(i0 + ivec2(i, j) + 1, ivec2(0), ivec2(hs) - 1); float w = 1.0 / (0.03 + abs(texelFetch(tZ, q, 0).r - z) / z); s += texelFetch(tA, q, 0).r * w; W += w; } a = s / W; } else a = 1.0;
+  if (aoK > 0.0) { vec2 s = vec2(0.0); W = 0.0; for (int j = -2; j <= 1; j++) for (int i = -2; i <= 1; i++) { ivec2 q = clamp(i0 + ivec2(i, j) + 1, ivec2(0), ivec2(hs) - 1); float w = 1.0 / (0.03 + abs(texelFetch(tZ, q, 0).r - z) / z); s += texelFetch(tA, q, 0).rg * w; W += w; } s /= W; a = s.x * mix(1.0, s.y, texture2D(tC, uvv).a < 0.9 ? 0.60 : 0.45); } else a = 1.0;
   vec4 c4 = texture2D(tC, uvv); vec3 c = c4.rgb; if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 && c.r + c.g + c.b < 1e5)) c = vec3(0.02); float l = dot(c, vec3(0.3, 0.6, 0.1)); a = mix(1.0, a, aoK * (1.0 - smoothstep(0.6, 2.5, l)));
   gl_FragColor = vec4(min(c * a * F.a + F.rgb, vec3(60.0)), clamp(c4.a, 0.0, 1.0));
 }`;
@@ -163,7 +169,7 @@ export class Post {
     this.f = rt({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.ao = rt({ type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.a = rt(); this.h0 = rt(); this.h1 = rt(); this.p1 = rt(); this.p2 = rt(); this.ldr = rt({ type: THREE.UnsignedByteType });
     this.mips = Array.from({ length: 6 }, () => rt()); this.ups = Array.from({ length: 6 }, () => rt());
-    this.pHalf = new Pass(HALF, { tD: null, nf: V2() }); this.pAO = new Pass(AO, { tZ: null, px: V2(), tanF: V2(), fr: 0 });
+    this.pHalf = new Pass(HALF, { tD: null, nf: V2() }); this.pAO = new Pass(AO, { tZ: null, px: V2(), tanF: V2(), fr: 0, sn: 0, cw: M4(), co: V3() }); for (const k of ['uKP', 'uKD', 'uKC']) this.pAO.u[k] = this.pAO.m.uniforms[k] = lampU[k];
     const v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 1)), v3 = (n) => Array.from({ length: n }, V3);
     this.pFog = new Pass(FOG, { tZ: null, cw: M4(), tanF: V2(), co: V3(), fr: 0, time: 0, haze: 1, lp: v4(NL), lc: v3(NL), sp: v4(NS), sd: v4(NS), sc: v3(NS), fogNear: new THREE.Color(0.022, 0.030, 0.032), fogFar: new THREE.Color(0.046, 0.074, 0.082), vn: 0, vk: 0.060, tDust: null }); for (const k of ['tKey', 'uKP', 'uKD', 'uKC', 'uKM']) this.pFog.u[k] = this.pFog.m.uniforms[k] = lampU[k];
     this.pComb = new Pass(COMB, { tC: null, tD: null, tZ: null, tF: null, tA: null, nf: V2(), aoK: 0 });
@@ -203,7 +209,7 @@ export class Post {
     const J = HAL[this.n % 32], jx = J[0], jy = J[1], P = cam.projectionMatrix.elements, p8 = P[8], p9 = P[9]; P[8] -= 2 * jx / this.w; P[9] -= 2 * jy / this.h;
     r.setRenderTarget(this.scene); if (f.first?.length) { const ac = r.autoClear; r.autoClear = false; r.clear(); this.first(f.first, cam); r.render(scene, cam); r.autoClear = ac; } else r.render(scene, cam); const tV = this.motion.draw(f.people || [], cam, this.n, fresh); P[8] = p8; P[9] = p9; const D = this.scene.depthTexture;
     this.pHalf.go(r, this.z, { tD: D, nf });
-    if (q.ao) this.pAO.go(r, this.ao, { tZ: this.z.texture, px: hp, tanF, fr: this.n % 8 });
+    if (q.ao) this.pAO.go(r, this.ao, { tZ: this.z.texture, px: hp, tanF, fr: this.n % 8, sn: q.near ?? 8, cw: cam.matrixWorld, co: cam.position });
     const F = this.pFog.u; for (let i = 0; i < NL; i++) { const l = f.lamps[i]; if (l) { F.lp.value[i].set(l.x, l.y, l.z, l.s); F.lc.value[i].set(l.c[0], l.c[1], l.c[2]); } else F.lc.value[i].set(0, 0, 0); }
     for (let i = 0; i < NS; i++) { F.sp.value[i].copy(f.spotP[i]); F.sd.value[i].copy(f.spotD[i]); F.sc.value[i].copy(f.spotC[i]); if (i === 4) F.sc.value[i].multiplyScalar(0.26); }
     this.pFog.go(r, this.f, { tZ: this.z.texture, cw: cam.matrixWorld, tanF, co: cam.position, fr: this.n % 8, time: f.time, haze: f.haze ?? 1, vn: q.air ?? 6, tDust: f.dust });
