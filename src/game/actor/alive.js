@@ -128,7 +128,7 @@ export class Alive {
     o.head[0] = nod + 5 * o.jolt + 1.6 * this.n(0.12, 11) + 1.3 * this.n(0.45, 12); o.head[1] = 2.2 * this.n(0.1, 13) + 1.7 * this.n(0.4, 14); o.head[2] = 1.8 * this.n(0.07, 15) + 1.0 * this.n(0.35, 16);
     this.doing(real, o); dt = real;
     // ---- the hands
-    for (const g of this.q) g.at -= dt; o.chest[0] = o.chest[1] = o.chest[2] = 0; if (!this.g) { const i = this.q.findIndex((g) => g.at < g.G.pts[0][3] * T + g.G.pts[1][3]); if (i >= 0) { this.g = this.q.splice(i, 1)[0]; this.g.t = 0; this.g.k = new Ramp(0); } }
+    for (const g of this.q) g.at -= dt; o.chest[0] = o.chest[1] = o.chest[2] = 0; if (!this.g) { const i = this.q.findIndex((g) => g.at < g.G.pts[0][3] * T + g.G.pts[1][3]); if (i >= 0) { this.g = this.q.splice(i, 1)[0]; const H = this.g.hand, O = H === 'L' ? 'R' : 'L'; if (this.only) this.g.hand = this.only; else if (this.held?.[H] && !this.held[O]) this.g.hand = O; this.g.t = 0; this.g.k = new Ramp(0); } }
     if (this.g) { const g = this.g, [a, b] = g.G.pts, ta = a[3] * T, tb = ta + b[3], tc = tb + (g.hold ?? b[4]); g.t += dt; const s = (x) => { x = sat(x); return x * x * x * (10 - 15 * x + 6 * x * x); }; g.u = s((g.t - ta) / b[3]); g.on = g.t < tc; if (!g.fin && !g.on) { g.fin = true; } const e = s(g.t / tb) * (1 - s((g.t - tc) / (0.75 * T))); for (let i = 0; i < 3; i++) { o.chest[i] = g.G.chest[i] * e * (i && g.hand === 'R' ? -1 : 1); o.head[i] += g.G.head[i] * e * (i && g.hand === 'R' ? -1 : 1); } if (g.t > tc + 1.0 * T) this.g = null; }
     return o;
   }
