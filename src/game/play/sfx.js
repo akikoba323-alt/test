@@ -100,7 +100,11 @@ export class Sfx {
 
   // ---- guns. The blast is short; the tunnel makes the rest of it, and then the ears close
   deafen(to, hold) { const t = this.c.currentTime, f = this.ears.frequency; f.cancelScheduledValues(t); f.setTargetAtTime(to, t + 0.05, 0.05); f.setTargetAtTime(3200, t + hold, 0.9); f.setTargetAtTime(20000, t + hold + 1.9, 0.9); }
-  gun(p) { this.press(-26, 0.75, 1.1, true); this.put('round', -15, p, { to: 'big', vary: 0.5, wet: 15, plain: true, ear3d: false }); this.deafen(850, 0.9); this.put('brass', -36, p, { delay: U(0.38, 0.55), to: 'big', wet: -3 }); this.ring5k(0.9); }
+  gun(p) {
+    const t = this.c.currentTime, more = t - (this.shot ?? -9) < 0.45; this.shot = t; this.press(-26, more ? 0.4 : 0.75, 1.1, true); this.put('round', more ? -18 : -15, p, { to: 'big', vary: more ? 1.2 : 0.5, wet: more ? 11 : 15, plain: true, ear3d: false, rate: more ? U(0.96, 1.05) : undefined }); if (!more) { this.deafen(850, 0.9); this.ring5k(0.9); }
+    // emptied in one go: most of it goes into the rock
+    if (more && Math.random() < 0.7) this.put('spall', -22, { x: p.x + U(-1.5, 0.5), y: U(0.6, 2), z: p.z - U(0.8, 2.4) }, { to: 'big', delay: 0.01, wet: -3 }); if (!more || Math.random() < 0.5) this.put('brass', -36, p, { delay: U(0.38, 0.55), to: 'big', wet: -3 });
+  }
   ring5k(k) { const c = this.c, t = c.currentTime; if (t < (this.rung ?? 0) || !this.on) return; this.rung = t + 3; for (const [f, a] of [[5150, 0.006], [5193, 0.004]]) { const o = c.createOscillator(), g = this.g(0, this.sum); o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * k, t + 0.25); g.gain.setTargetAtTime(0, t + 0.3, 1.9); o.connect(g); o.start(t); o.stop(t + 11); this.live.push({ s: o, G: g, end: [g], loud: 0, until: t + 11.2 }); } }
   // what it hits, as well as what it says
   heavy(p) { const big = this.tripod; this.press(-24, 0.30, 0.8, true); this.put(big ? 'roundBig' : 'round', big ? -12 : -15, p, { to: 'big', vary: 1, wet: big ? 3 : 5, plain: true, ear3d: false, rate: U(0.95, 1.05) }); const q = { x: p.x + U(-1.4, 1.4), y: U(0.5, 2.2), z: p.z + (big ? (this.L.z > p.z ? 1 : -1) * U(2.5, 6) : U(-2.4, -1)) }; this.put('spall', -21, q, { to: 'big', delay: 0.012, wet: -3 }); if (Math.random() < 0.55) this.put('brass', -39, p, { to: 'big', delay: U(0.3, 0.6), wet: -3 }); if (big && (this.belt = (this.belt || 0) + 1) % 6 === 1) this.deafen(2600, 0.5); }

@@ -97,6 +97,8 @@ export class Around {
     foot(hero.b, true, null, mask); foot(mate.b, false, null, mate.fit === 1); for (const q of K.z) if (q.alive) foot(q.b, false, 'dead'); if (z < 0.5) for (const k in Q) if (Q[k].b.group.visible) foot(Q[k].b, false, 'shoe');
     // soldiers have no skeleton of their own here; they have a place, and it moves
     const A = stage.troops.A; for (const i in stage.going || {}) { const g = stage.going[i], k = i * 4, x = A[k], zz = A[k + 2], o = this.feet.get(i) || { x, z: zz, d: 0 }; this.feet.set(i, o); const d = Math.hypot(x - o.x, zz - o.z); o.x = x; o.z = zz; if (d > 1) continue; o.d += d; const run = g.v > 2, L = run ? 1.15 : 0.70; if (o.d > L) { o.d -= L; S.step(P(x, A[k + 1] + 0.05, zz), this.still ? Math.min(g.v, 0.9) : g.v, false, false, zz < 0 && zz > -31.5, 'boot'); } }
+    // the ground is not where the foot thought it was
+    const tr = hero.dread?.trip; if (tr && tr !== this.trip) { S.put('scuff', -24, null, { to: 'foley', wet: -4, rate: 0.9 }); S.put('saltRun', -24, null, { to: 'foley', wet: -4, delay: 0.24, rate: 0.85 }); S.put('suit', -28, null, { to: 'foley', wet: -12, delay: 0.1 }); this.lungs.out = false; this.lungs.t = 0.06; } this.trip = tr;
     // shoulder to the armour
     if (hero.sq > 0.4 && sp > 0.15 && due(this.T, 'scrape', dt, () => U(0.28, 0.55))) { S.put('suit', -36, null, { to: 'foley', wet: -10, rate: 0.8 }); S.put(Math.random() < 0.5 ? 'gear' : 'scuff', -38, null, { to: 'foley', wet: -8 }); }
     if (mate.sq > 0.4 && Math.hypot(mate.b.vel.x, mate.b.vel.z) > 0.15 && due(this.T, 'scrape2', dt, () => U(0.35, 0.7))) S.put('suit', -36, P(mate.pos.x, 1.2, mate.pos.z), { wet: -5, rate: 0.85 });
