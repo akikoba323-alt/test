@@ -79,9 +79,29 @@ export class Body {
   place(x, y, z, yaw) {
     this.pos.set(x, y, z); this.at?.copy(this.pos); this.floor = y; this.yaw = this.prevYaw = yaw; this.vel.set(0, 0, 0); this.prevVel.set(0, 0, 0);
     for (const s of ['L', 'R']) { const f = this.feet[s]; this.neutral(f, f.g); f.yaw = yaw + f.m * this.style.toeOut * DEG; f.air = f.solo = f.late = f.free = false; f.fresh = true; f.pitch = f.h = f.vx = f.vz = f.pv = f.hv = f.al = f.a0 = f.lack = f.peel = f.st = 0; f.age = 1; this.solveAnkle(f); }
-    this.cs = 0; this.fk = 1; this.moving = 0; this.amp = 0; this.ampS.x = this.ampS.v = 0; this.acc.set(0, 0, 0); if (this.wish) this.wish.x = this.wish.z = 0; this.first = true;
+    this.cs = 0; this.fk = 1; this.moving = 0; this.old = null; this.amp = 0; this.ampS.x = this.ampS.v = 0; this.acc.set(0, 0, 0); if (this.wish) this.wish.x = this.wish.z = 0; this.first = true;
     this.gz = this.gl = null; if (this.al) { this.al.g = null; this.al.q.length = this.al.nods.length = 0; } for (const s of ['L', 'R']) { this.hand[s].w = this.hand[s].lent = 0; this.hand[s].plan = undefined; }   // what he was looking at and holding stays behind
     const B = this.b; B.root.position.set(x, y, z); B.root.quaternion.setFromAxisAngle(UP, yaw); B.root.updateWorldMatrix(true, true);   // whoever asks where his head is before the next step gets the new place
+  }
+  // the body has been lying, falling or getting up by other means (ragdoll.js, rise.js) and walks by itself from here. Where its hands, head and hips are now is
+  // let go of over T seconds; its feet stand where they are, as steep and as turned as they are, and the one that is off the floor is on its way down
+  takeOver(x, y, z, yaw, T = 0.55) {
+    const B = this.b, old = { q: {}, h: new THREE.Vector3().setFromMatrixPosition(B.hips.matrixWorld), hq: worldQuat(B.hips, new THREE.Quaternion()), t: 0, T, L: null, R: null }; for (const n in B) if (!/root|hips|thigh|shin|foot|toe/.test(n)) old.q[n] = B[n].quaternion.clone();
+    const F = {}; for (const s of ['L', 'R']) F[s] = { a: new THREE.Vector3().setFromMatrixPosition(B['foot' + s].matrixWorld), q: worldQuat(B['foot' + s], new THREE.Quaternion()) };
+    this.place(x, y, z, yaw); for (const s of ['L', 'R']) {
+      const f = this.feet[s], { a, q } = F[s]; v1.set(0, 0, 1).applyQuaternion(q); if (Math.abs(v1.y) < 0.97) { f.yaw = yaw + clamp(wrap(Math.atan2(v1.x, v1.z) - yaw), -1.2, 1.2); f.pitch = clamp(-Math.asin(clamp(v1.y, -1, 1)) / DEG, 0, 70); }
+      for (let i = 0; i < 24 && f.pitch > 0; i++) { this.solveAnkle(f); if (f.ankle.y <= a.y + 0.008) break; f.pitch = Math.max(0, f.pitch - 3); }   // no steeper than the height of the heel allows: a foot that lay there pointed into the floor
+      this.solveAnkle(f); f.g.x += a.x - f.ankle.x; f.g.z += a.z - f.ankle.z; f.h = Math.max(0, a.y - f.ankle.y); f.st = 0;
+    }
+    const off = (s) => { const f = this.feet[s]; this.solveAnkle(f); old[s] = { a: F[s].a.clone().sub(f.ankle), q: q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG)).invert().multiply(F[s].q).clone() }; return f.h + 0.08 * 2 * Math.acos(Math.min(1, Math.abs(old[s].q.w))); };
+    const l = off('L'), r = off('R'), up = this.feet[l > r ? 'L' : 'R'], on = Math.max(l, r) > 0.04;   // the one that is higher, or lies worse, is the one that steps
+    for (const s of ['L', 'R']) { const f = this.feet[s]; if (on && f === up) { this.liftoff(f); f.solo = true; f.t = 0; f.T = 0.34; } else if (f.h > 0) { f.h = 0; off(s); } } this.old = old;
+  }
+  // what is left of the pose it had; the legs are bent after this, so the feet stay where they are
+  letGo(dt) {
+    const o = this.old, B = this.b; o.t += dt; const k = 1 - smooth(0, o.T, o.t); if (k <= 0) { this.old = null; return; }
+    for (const n in o.q) B[n].quaternion.slerp(o.q[n], k); v1.copy(o.h); B.root.updateMatrixWorld(true); B.root.worldToLocal(v1); B.hips.position.lerp(v1, k); worldQuat(B.root, q1).invert().multiply(o.hq); B.hips.quaternion.slerp(q1, k); B.root.updateMatrixWorld(true);
+    const e = 1 - smooth(0, 0.24, o.t); if (e > 0) for (const s of ['L', 'R']) this.feet[s].ankle.addScaledVector(o[s].a, e);
   }
   fwd(out, yaw = this.yaw) { return out.set(Math.sin(yaw), 0, Math.cos(yaw)); }
   left(out, yaw = this.yaw) { return out.set(Math.cos(yaw), 0, -Math.sin(yaw)); }
@@ -298,6 +318,7 @@ export class Body {
     B.root.updateMatrixWorld(true); this.stretch(dt);
     if (this.al) for (const s of ['L', 'R']) this.pass(s, dt);
 
+    if (this.old) this.letGo(dt);
     // ---- legs
     for (const s of ['L', 'R']) {
       const f = this.feet[s]; if (!f.air && f.age >= 0.08) f.ease = 0.008;
@@ -306,6 +327,7 @@ export class Body {
       if (f.air || f.age < 0.08) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = legAt(0.5 + 8 * run * (f.air ? 1 : 1 - f.age / 0.08)), e = f.ease = damp(f.ease || 0.008, 0.008 + 0.034 * (1 - smooth(0.7, 1, f.u)) * smooth(0, 0.3 - 0.2 * run, f.u), 20 + 20 * run, dt); if (l > M - e) f.ankle.copy(v1).addScaledVector(v3, (M - e * Math.exp(-(l - M + e) / e)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, true); v1.set(0, -1, 0).applyQuaternion(B['thigh' + s].quaternion); (this.flex ||= { L: 0, R: 0 })[s] = Math.atan2(v1.z, -v1.y) / DEG;
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
+      if (this.old) q1.multiply(q2.identity().slerp(this.old[s].q, 1 - smooth(0, 0.20, this.old.t)));
       setWorldQuat(B['foot' + s], q1);
       f.toe = damp(f.toe || 0, f.air ? -clamp(f.pitch, 0, 60) * 0.2 : -clamp(f.pitch, 0, TOES), f.air ? 14 : 60, dt);
       { const k = f.pitch * DEG, up = f.ankle.y - this.floor - (this.P.ankle - 0.018) * Math.cos(k) - this.P.foot * Math.sin(k); if (f.pitch > 0 && up < 0.077) f.toe = Math.max(-64, Math.min(f.toe, Math.asin(clamp(up / 0.0771, -1, 1)) / DEG - 13.5 - f.pitch)); }   // the tips of the toes stay above the floor
