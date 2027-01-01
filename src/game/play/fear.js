@@ -39,7 +39,7 @@ const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), X = new THREE
 export function fallBoard(g, dt) {
   const c = g.clip, F = c?.fall; if (!F) return; F.t += dt; F.v.y -= 9.81 * dt; c.position.addScaledVector(F.v, dt); const a = F.w.length(); if (a > 1e-3) c.quaternion.premultiply(Q.setFromAxisAngle(v.copy(F.w).divideScalar(a), a * dt));
   // the thin side of it is its x: lying flat, that points up
-  v.copy(X).applyQuaternion(c.quaternion); const y = 0.02 + 0.15 * Math.sqrt(Math.max(0, 1 - v.y * v.y)); if (c.position.y < y) { c.position.y = y; if (F.v.y < -0.6) { F.v.y *= -0.22; F.v.x *= 0.5; F.v.z *= 0.5; F.w.multiplyScalar(0.45); g.sfx?.step?.(c.position, 0.5, false, false, false); } else { F.v.set(F.v.x * 0.8, 0, F.v.z * 0.8); F.w.multiplyScalar(0.7); Q.setFromUnitVectors(v, UP.set(0, v.y < 0 ? -1 : 1, 0)); c.quaternion.slerp(Q.multiply(c.quaternion), 1 - Math.exp(-dt * 14)); UP.set(0, 1, 0); if (F.t > 2) c.fall = null; } }
+  v.copy(X).applyQuaternion(c.quaternion); const y = 0.02 + 0.15 * Math.sqrt(Math.max(0, 1 - v.y * v.y)); if (c.position.y < y) { c.position.y = y; if (F.v.y < -0.6) { F.v.y *= -0.22; F.v.x *= 0.5; F.v.z *= 0.5; F.w.multiplyScalar(0.45); g.sfx?.board(c.position, 0.7); } else { F.v.set(F.v.x * 0.8, 0, F.v.z * 0.8); F.w.multiplyScalar(0.7); Q.setFromUnitVectors(v, UP.set(0, v.y < 0 ? -1 : 1, 0)); c.quaternion.slerp(Q.multiply(c.quaternion), 1 - Math.exp(-dt * 14)); UP.set(0, 1, 0); if (F.t > 2) c.fall = null; } }
 }
 export function takeBoard(g) { const c = g.clip; if (!c?.home) return; c.fall = null; if (c.parent !== g.mate.b.b.handL) { g.mate.b.b.handL.add(c); c.position.copy(c.home.p); c.quaternion.copy(c.home.q); } }
 
