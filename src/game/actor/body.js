@@ -338,7 +338,9 @@ export class Body {
       qdeg(f.toe, 0, 0, B['toe' + s].quaternion);
     }
     // ---- hands on things
-    for (const s of this.hand.L.on ? ['R', 'L'] : ['L', 'R']) { if (this.hand[s].on && this.handE[s].w > 0.002) this.clasp(s); this.solveHand(s, dt); }
+    for (const s of this.hand.L.on || this.handE.L.on > 0 ? ['R', 'L'] : ['L', 'R']) {   // a hand that was busy elsewhere comes to the other arm, and leaves it, by a way of its own
+      const E = this.handE[s], on = this.laid(s); E.on = E.w <= 0.02 ? (on ? 1 : 0) : clamp((E.on || 0) + (on ? dt / 0.55 : -dt / 0.35), 0, 1); if (E.on > 0 && E.w > 0.002) this.clasp(s, smooth(0, 1, E.on), on); this.solveHand(s, dt);
+    }
     if (this.hand.L.on || this.hand.R.on) this.b['ftw' + (this.hand.L.on ? 'R' : 'L')].getWorldPosition(this.gripAt ||= new THREE.Vector3());
     B.root.updateMatrixWorld(true);
   }
@@ -347,7 +349,7 @@ export class Body {
   // eyes, then the head, then the chest, then the hips. Small things the eyes do alone; a turn is never level
   gaze(dt, o) {
     const G = this.gz ||= { e0: 10, h: new Ease(2, 70, (a) => (0.38 + 0.0047 * a) * this.al.o.tempo, 0.05), c: new Ease(1, 30, (a) => (0.52 + 0.006 * a) * this.al.o.tempo, 0.13), p: new Ease(1, 20, (a) => (0.70 + 0.01 * a) * this.al.o.tempo, 0.24), last: 0, lastP: 0, arc: [0, 0], A: 0 }; if (this.first0 !== this.b) { this.first0 = this.b; }
-    let k = this.look.w, ly = this.look.yaw, lp = this.look.pitch, ex = o.eye[0], ey = o.eye[1]; const g = this.gl; if (g && (g.t -= dt) > 0) { const e = this.b.head.matrixWorld.elements; if (g.p.isVector3) v4.copy(g.p); else v4.setFromMatrixPosition(g.p.matrixWorld); v4.x -= e[12]; v4.y -= e[13]; v4.z -= e[14]; ly = wrap(Math.atan2(v4.x, v4.z) - this.yaw); lp = -Math.atan2(v4.y, Math.hypot(v4.x, v4.z)); k = 1; ex = ey = 0; }
+    let k = this.look.w, ly = this.look.yaw || 0, lp = this.look.pitch || 0, ex = o.eye[0], ey = o.eye[1]; const g = this.gl; if (g && (g.t -= dt) > 0) { const e = this.b.head.matrixWorld.elements; if (g.p.isVector3) v4.copy(g.p); else v4.setFromMatrixPosition(g.p.matrixWorld); v4.x -= e[12]; v4.y -= e[13]; v4.z -= e[14]; ly = wrap(Math.atan2(v4.x, v4.z) - this.yaw); lp = -Math.atan2(v4.y, Math.hypot(v4.x, v4.z)); k = 1; ex = ey = 0; }
     // for what lies low the eyes do a part, unless a mask hides half of the floor from them
     const raw = clamp(lp, -0.9, 0.95) * k / DEG + ey, Y = clamp(ly, -1.45, 1.45) * k / DEG + ex, Pt = raw <= 0 ? raw : this.mask ? raw * 0.94 : Math.min(raw, 18) * 0.82 + Math.max(0, raw - 18) * 0.60, dY = Y - G.last, dP = Pt - G.lastP; G.last = Y; G.lastP = Pt;
     if (Math.hypot(dY, dP) > 5) { G.e0 = 10; G.A = Math.hypot(dY, dP); const al = this.al; G.arc = [clamp(0.10 * G.A, 0, 7) * (al.rnd() < 0.58 ? 1 : -0.7), clamp(0.08 * G.A, 0, 6) * (al.rnd() < 0.58 ? 1 : -1) * Math.sign(dY || 1)]; if (G.A > 12) al.tip(); G.t = 0; }
@@ -496,10 +498,12 @@ export class Body {
   }
   // hand.on: this hand lies on the other forearm, on its thumb side, the fingers over the back of it. Taken from where that arm is now, so it goes along with
   // it; what the scene adds to hand.p (the hand lifted to look under it) is kept
-  clasp(s) {
+  // is the hand to lie on the other arm now? Not when the scene has sent it somewhere else meanwhile
+  laid(s) { const h = this.hand[s]; if (!h.on || h.q) return false; if (!this.gripAt) return true; hx1.copy(h.p).sub(this.gripAt); hx1.y -= 0.045; return hx1.lengthSq() < 0.04; }
+  clasp(s, k, on) {
     const h = this.hand[s], H = this.handE[s], m = s === 'L' ? 1 : -1, F = this.b['farm' + (m > 0 ? 'R' : 'L')]; F.updateMatrixWorld(true); const e = F.matrixWorld.elements, l = Math.hypot(e[0], e[1], e[2]); v1.set(e[8], e[9], e[10]).divideScalar(l); v2.set(e[0] * m, e[1] * m, e[2] * m).divideScalar(l); v3.crossVectors(v1, v2);
-    hx1.copy(h.p); if (this.gripAt) hx1.sub(this.gripAt); else hx1.set(0, 0, 0); hx1.y -= 0.045; if (h.q || hx1.lengthSq() > 0.04) return;   // the scene has sent this hand somewhere else meanwhile
-    H.p.set(m * -0.004, -0.117, 0.046).applyMatrix4(F.matrixWorld).add(hx1); H.q.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); H.qw = 1;
+    if (on && this.gripAt) { hx1.copy(h.p).sub(this.gripAt); hx1.y -= 0.045; } else hx1.set(0, 0, 0);
+    hx2.set(m * -0.004, -0.117, 0.046).applyMatrix4(F.matrixWorld).add(hx1); q1.setFromRotationMatrix(mb.makeBasis(v1, v2, v3)); H.p.lerp(hx2, k); if (H.qw > 0.02) H.q.slerp(q1, k); else H.q.copy(q1); H.qw = mixf(H.qw, 1, k);
   }
   // hand.p is the palm contact point in world space, hand.q the world rotation of the hand. Between the shoulder and the hand the elbow is free to go
   // round; it goes where the wrist, the forearm and the trunk can live with what the hand is asked to do. What is still too much for a wrist it does not do

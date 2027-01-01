@@ -20,7 +20,7 @@ export function face(b, u, dt, o = {}) {
   F.update(dt, { gx: b.eyeX, gy: b.eyeY, effort: b.effort > 0.3 ? b.effort : 0, lid: b.lidK, shift: jump, still: o.still, flow: b.al?.out.flow }); void far; for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, 1); F.write(u); b.jaw = F.jaw;
 }
 // move a body by a step that is not its own: the floor it stands on is moving
-export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; if (b.ez) b.ez.mass.p[1] += dz; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
+export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; if (b.at) s(b.at); if (b.gripAt) s(b.gripAt); if (b.ez) b.ez.mass.p[1] += dz; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
 
 export class Person {
   constructor(geo, mat, style, seed) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 7, skull: 1.05, ...style }, seed); this.b.shut = 2.35; this.u = mat.userData.u; this.talk = 0; this.look = null; this.act = null; this.path = []; this.still = 0; this.sk = 0; this.t = seed * 1.7; this.radius = 0.25; this.face = null; this.ak = 0; }
