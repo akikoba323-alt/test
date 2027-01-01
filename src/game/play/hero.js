@@ -36,7 +36,7 @@ export function wallTouch(b, side, dt, want) {
 
 const Z0 = [0, 0, 0];
 export class Hero {
-  constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, skull: 1.05 }, 3); this.g = ground; this.light = false; this.crouch = false; this.locked = false; this.lookAt = null; this.radius = 0.24; this.auto = null; this.pose = null; this.pk = 0; this.sq = 0; }
+  constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, skull: 1.05 }, 3); this.b.mine = true; this.g = ground; this.light = false; this.crouch = false; this.locked = false; this.lookAt = null; this.radius = 0.24; this.auto = null; this.pose = null; this.pk = 0; this.sq = 0; }
   // walk by yourself to a mark and face something; done() when there
   go(x, z, yaw) { this.auto = { x, z, yaw, t: 0 }; }
   get there() { const A = this.auto, b = this.b; return !A || (Math.hypot(A.x - b.pos.x, A.z - b.pos.z) < 0.13 && Math.abs(wrap(A.yaw - b.yaw)) < 0.16) || A.t > 5; }

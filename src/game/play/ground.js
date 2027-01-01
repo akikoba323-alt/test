@@ -16,15 +16,15 @@ export class Ground {
   squeeze(z) { return smooth(SQ.z0 - 0.35, SQ.z0 + 0.25, z) * (1 - smooth(SQ.z1 - 0.25, SQ.z1 + 0.35, z)); }
   solids(z) { return z < 0 ? this.up.solid : this.lv.solid; }
   // pushes p out of everything; returns the last surface normal touched, or null
-  resolve(p, r, out) {
+  resolve(p, r, out, mine = true) {   // mine: the unseen stops in the story hold the player only
     let hit = null; const put = (nx, nz, d) => { p.x += nx * d; p.z += nz * d; hit = out; out.x = nx; out.z = nz; };
     for (let it = 0; it < 3; it++) {
       for (const [x, z, hx, hz, yaw] of this.solids(p.z)) if (hx > 0 && Math.abs(p.z - z) < 7) this.box(p, r, x, z, hx, hz, yaw, put);
-      if (p.z < 0) { const a = yawAt(p.z), d = p.x - cx(p.z), lim = halfW(p.z) - 0.34 - r; if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -lim) put(Math.cos(a), -Math.sin(a), -lim - d); if (p.z > -1.8) put(0, -1, p.z + 1.8); if (this.shut) { const q = UP + 2.86; if (p.z < q && p.z > UP + 2.5 - r) put(0, -1, p.z - UP - 2.5 + r); else if (p.z >= q && p.z < q + 0.16 + r) put(0, 1, q + 0.16 + r - p.z); } if (this.zMin !== undefined && p.z < this.zMin) put(0, 1, this.zMin - p.z); continue; }
+      if (p.z < 0) { const a = yawAt(p.z), d = p.x - cx(p.z), lim = halfW(p.z) - 0.34 - r; if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -lim) put(Math.cos(a), -Math.sin(a), -lim - d); if (p.z > -1.8) put(0, -1, p.z + 1.8); if (this.shut) { const q = UP + 2.86; if (p.z < q && p.z > UP + 2.5 - r) put(0, -1, p.z - UP - 2.5 + r); else if (p.z >= q && p.z < q + 0.16 + r) put(0, 1, q + 0.16 + r - p.z); } if (mine && this.zMin !== undefined && p.z < this.zMin) put(0, 1, this.zMin - p.z); continue; }
       for (const o of this.extra) this.box(p, r, ...o, put);
       const c = cx(p.z), a = yawAt(p.z), d = p.x - c; let lim = 2.33 - r, l2 = lim; for (const o of OPEN) { const k = 1 - smooth(1.75, 2.25, Math.abs(p.z - o.z)); if (k > 0) { if (o.s > 0) lim = Math.min(lim, 2.33 - r - k * 0.62); else l2 = Math.min(l2, 2.33 - r - k * 0.62); } }
       if (d > lim) put(-Math.cos(a), Math.sin(a), d - lim); else if (d < -l2) put(Math.cos(a), -Math.sin(a), -l2 - d);
-      if (this.shut && p.z > 2.5 - r) put(0, -1, p.z - 2.5 + r); if (p.z > this.zMax) put(0, -1, p.z - this.zMax); if (this.zLow !== undefined && p.z < this.zLow) put(0, 1, this.zLow - p.z);
+      if (this.shut && p.z > 2.5 - r) put(0, -1, p.z - 2.5 + r); if (mine && p.z > this.zMax) put(0, -1, p.z - this.zMax); if (mine && this.zLow !== undefined && p.z < this.zLow) put(0, 1, this.zLow - p.z);
     }
     return hit;
   }
@@ -36,7 +36,7 @@ export class Ground {
   move(b, dt, r, others) {
     const p = b.pos, n = N; p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;
     for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24); if (d < R && d > 1e-4) { const k = (R - d) * 0.6; p.x += dx / d * k; p.z += dz / d * k; o.shoved?.(-dx / d * (R - d), -dz / d * (R - d)); } }
-    const h = this.resolve(p, r, n), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; const v = Math.min(1.0, e * 5) / e; b.vel.x = ex * v; b.vel.z = ez * v; if (b.wish) { b.wish.x = b.vel.x; b.wish.z = b.vel.z; } return; }   // somebody who was put too close to a wall walks out of it
+    const h = this.resolve(p, r, n, !!b.mine), ex = p.x - x0, ez = p.z - z0, e = Math.hypot(ex, ez), most = (1.1 + Math.hypot(b.vel.x, b.vel.z)) * dt; if (e > most) { p.x = x0 + ex * most / e; p.z = z0 + ez * most / e; const v = Math.min(1.0, e * 5) / e; b.vel.x = ex * v; b.vel.z = ez * v; if (b.wish) { b.wish.x = b.vel.x; b.wish.z = b.vel.z; } return; }   // somebody who was put too close to a wall walks out of it
     if (h) { const v = b.vel.x * h.x + b.vel.z * h.z; if (v < 0) { b.vel.x -= h.x * v; b.vel.z -= h.z * v; } }
   }
   // is a point of the given size buried in something the camera must not enter?

@@ -16,13 +16,13 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(),
 const Q5 = (u, x0, v0, T) => { const u3 = u * u * u, u4 = u3 * u, u5 = u4 * u; return x0 * (1 - 10 * u3 + 15 * u4 - 6 * u5) + v0 * T * (u - 6 * u3 + 8 * u4 - 3 * u5); };
 class Travel {
   constructor() { this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.f = 40; this.of = new THREE.Vector3(); this.ov = new THREE.Vector3(); this.ax = new THREE.Vector3(1, 0, 0); this.an = 0; this.av = 0; this.ff = 0; this.t = 9; this.T = 1; this.v = new THREE.Vector3(); this.on = false; this.dq = new THREE.Quaternion(); this.lp = new THREE.Vector3(); }
-  step(P, O, F, next, dt, T, slow = 1) {
+  step(P, O, F, next, dt, T, slow = 1, most = 3.0, rush = 1) {
     if (!this.on) { this.p.copy(P); this.q.copy(O); this.f = F; this.t = 9; this.T = 1; this.v.set(0, 0, 0); this.on = true; this.lp.copy(this.p); return; }
     if (next) {
       this.of.copy(this.p).sub(P); this.ov.copy(this.v); this.dq.copy(O).invert().premultiply(this.q); if (this.dq.w < 0) this.dq.set(-this.dq.x, -this.dq.y, -this.dq.z, -this.dq.w); this.an = 2 * Math.acos(Math.min(1, this.dq.w)); const s = Math.sqrt(Math.max(1e-12, 1 - this.dq.w * this.dq.w)); this.ax.set(this.dq.x / s, this.dq.y / s, this.dq.z / s); if (this.an < 1e-4) this.ax.set(1, 0, 0);
-      this.ff = this.f - F; this.t = 0; this.T = T ?? clamp((0.95 + this.of.length() * 0.42 + this.an * 0.35) * slow, 0.42, 3.0);
+      this.ff = this.f - F; this.t = 0; this.T = T ?? clamp((0.95 + this.of.length() * 0.42 + this.an * 0.35) * slow, 0.42, most);
     }
-    this.t += dt; const u = Math.min(1, this.t / this.T), k = Q5(u, 1, 0, this.T), kv = Q5(u, 0, 1, this.T);
+    this.t += dt * rush; const u = Math.min(1, this.t / this.T), k = Q5(u, 1, 0, this.T), kv = Q5(u, 0, 1, this.T);
     this.p.copy(P).addScaledVector(this.of, k).addScaledVector(this.ov, kv); this.q.setFromAxisAngle(this.ax, this.an * k).multiply(O); this.f = F + this.ff * k; if (dt > 0) this.v.copy(this.p).sub(this.lp).divideScalar(dt); this.lp.copy(this.p);
   }
 }
@@ -119,7 +119,8 @@ export class ShoulderCam {
       a.copy(st.look).sub(st.pos).normalize(); q2.setFromEuler(e.set(Math.asin(clamp(a.y, -1, 1)), Math.atan2(-a.x, -a.z), st.roll || 0));
       if (st.w !== undefined && st.w < 1) { c.lerp(st.pos, st.w); q.slerp(q2, st.w); F += ((st.fov ?? fov) - F) * st.w; } else { c.copy(st.pos); q.copy(q2); F = st.fov ?? fov; }
     }
-    this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7)); c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
+    this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : 1.5, st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3);   // handing the view back does not keep a running player waiting
+    c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
     if (!st && this.trip.t < this.trip.T && this.box.solidAt) {   // on the way back to the player the view keeps out of the walls as well
       const hx = body.pos.x, hy = py + 0.08, hz = body.pos.z; let f = 1; if (this.box.solidAt(c.x, c.y, c.z, 0.08)) { let lo = 0, hi = 1; for (let i = 0; i < 8; i++) { const m = (lo + hi) * 0.5; if (this.box.solidAt(hx + (c.x - hx) * m, hy + (c.y - hy) * m, hz + (c.z - hz) * m, 0.08)) hi = m; else lo = m; } f = lo; }
       this.f2 = damp(this.f2 ?? 1, f, f < (this.f2 ?? 1) ? 15 : 3, dt); } else this.f2 = damp(this.f2 ?? 1, 1, 3, dt); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);
