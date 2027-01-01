@@ -23,7 +23,7 @@ while (!done && sim < +until && Date.now() - t0 < +(process.env.MS || 75000)) {
     }
     return { ...out, t: B.t, z: h.pos.z, end: B.end, log: B.log.splice(0), pr: s.pr, mz: g.mate.pos.z };
   }, 15); sim = r.t; for (const l of r.log) console.log(l); if (r.bad) console.log('!!', r.bad, 'mate z', r.mz.toFixed(2)); done = r.end;
-  if (sim >= +from && sim - last >= +every) { last = sim; const u = await p.evaluate(() => { G.draw(); return G.canvas.toDataURL('image/jpeg', 0.92); }), f = `${out}.${files.length}.jpg`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); files.push(f); }
+  if (process.env.AT ? process.env.AT.split(',').some((t) => sim >= +t && last < +t) : sim >= +from && sim - last >= +every) { last = sim; const u = await p.evaluate(() => { for (let i = 0; i < 3; i++) { G.step(1 / 60, window.NONE); G.draw(); } return G.canvas.toDataURL('image/jpeg', 0.92); }), f = `${out}.${files.length}.jpg`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); files.push(f); }
 }
 console.log(done ? 'reached the end' : 'stopped', `game ${sim.toFixed(0)}s, wall ${((Date.now() - t0) / 1000).toFixed(0)}s, ${await p.evaluate(() => JSON.stringify(G.r.info.render))}`); await b.close(); srv.close();
 if (files.length) execFileSync('python3', [new URL('../sheet.py', import.meta.url).pathname, '4', out, ...files]);
