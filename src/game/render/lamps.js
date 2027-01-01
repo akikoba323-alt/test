@@ -4,6 +4,7 @@
 // lamps on the truck road. Broken lamps are chosen by hash; alarm turns the walkway lamps red.
 import * as THREE from 'three';
 
+const noKey = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); noKey.compareFunction = THREE.LessEqualCompare; noKey.needsUpdate = true; // stands in until the shadow atlas exists
 export const lampU = {
   uTime: { value: 0 },
   uFloodI: { value: 1 }, uDeckI: { value: 1 }, uRoadI: { value: 1 }, uAlarm: { value: 0 }, uFill: { value: 1 },
@@ -14,7 +15,7 @@ export const lampU = {
   uSpotC: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) },
   uFireP: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFireC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
   // fixtures with cast shadows (render/keylights.js)
-  tKey: { value: null }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) },
+  tKey: { value: noKey }, uKTex: { value: 1 / 1024 }, uKP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKD: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uKC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uKM: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) },
   // baked light volumes: A = the hall, B = everything indoors (offices are stored behind the lower level)
   tGA0: { value: null }, tGA1: { value: null }, tGB0: { value: null }, tGB1: { value: null },
   uGA0: { value: new THREE.Vector3() }, uGA1: { value: new THREE.Vector3(1, 1, 1) }, uGB0: { value: new THREE.Vector3() }, uGB1: { value: new THREE.Vector3(1, 1, 1) }, uGBz: { value: 0 }, uOffice: { value: 1 }, uCorr: { value: 1 },

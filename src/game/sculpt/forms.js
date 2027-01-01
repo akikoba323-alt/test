@@ -243,7 +243,7 @@ export function stdParts(rig, o) {
   const head = (x, y, z) => cut - y;
   return [
     { name: 'body', cell: o.body, bounds: [-0.72, -0.02, -0.42, 0.72, cut + 0.03, 0.36], region: (x, y, z) => -Math.min(head(x, y, z) + 0.014, hs[0].fn(x, y, z) + 0.01, hs[1].fn(x, y, z) + 0.01) },
-    { name: 'head', cell: o.head, bounds: [-0.24, cut - 0.02, -0.3, 0.24, 1.98, 0.3], region: head },
+    { name: 'head', cell: o.head, bounds: o.headBox || [-0.24, cut - 0.02, -0.3, 0.24, 1.98, 0.3], region: head },
     ...hs.map((h) => ({ name: 'hand' + h.s, cell: o.hand, bounds: [h.c.x - h.R, h.c.y - h.R, h.c.z - h.R, h.c.x + h.R, h.c.y + h.R, h.c.z + h.R], region: h.fn })),
   ];
 }
