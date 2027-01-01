@@ -274,11 +274,11 @@ export class Body {
     this.hipS.f = hy > this.hipS.x ? mixf(5, 1.4, o ? idle : 0) : 7; this.hipY = base + this.hipS.step(hy, dt); this.first = false; B.hips.position.set(0, this.hipY, 0);
     // the heel comes up as the knee gives: as far as it takes for the knee to be bent the way it is at that moment of a step
     for (const s of ['L', 'R']) {
-      const f = this.feet[s]; if (f.air || f.free) continue; const pf = (p + (s === 'R' ? 0.5 : 0)) % 1, q = f.pitch, hj = this.hipY + f.o.y + this.floor, D = () => { this.solveAnkle(f); return Math.hypot(f.ankle.x - f.jx, f.ankle.y - hj, f.ankle.z - f.jz); };
+      const f = this.feet[s], hj = this.hipY + f.o.y + this.floor, D = () => { this.solveAnkle(f); return Math.hypot(f.ankle.x - f.jx, f.ankle.y - hj, f.ankle.z - f.jz); }; if (f.air && cr > 0.4) this.heelUp(f, D, smooth(0.4, 0.9, cr)); if (f.air || f.free) continue; const pf = (p + (s === 'R' ? 0.5 : 0)) % 1, q = f.pitch;
       const w = f.hw = clamp((go ? 1 : 0) * smooth(0.45, 0.9, f.st) * ahead * some * A * f.trail * (1 - S.drag * 0.5), 0, (f.hw || 0) + dt * 7), d0 = D(), M = legAt(3 + 8 * run), m = 0.006; let L1 = mixf(d0, legAt(Math.max(3, G.at('knee', pf) + H['knee' + s])) + Math.min(0, low), w); { const e = L1 - M; if (e > -m) L1 = M - (e > m ? 0 : (m - e) * (m - e) / (4 * m)); }
       if (Math.abs(L1 - d0) > 1e-4 && f.trail > 0) { let a = L1 < d0 ? q : q * 0.6, b = L1 < d0 ? Math.max(q, 80 * f.trail) : q; for (let i = 0; i < 12; i++) { f.pitch = (a + b) * 0.5; if (D() > L1) a = f.pitch; else b = f.pitch; } f.pitch = (a + b) * 0.5; this.solveAnkle(f); }
       // low down the shin leans further than an ankle bends: the heel comes up
-      if (cr > 0.05 || this.hipE[1] < -0.05) { const bent = (x) => { f.pitch = x; const l = clamp(D(), Math.abs(l1 - l2) + 0.01, R0 - 1e-4), h = ((f.jx - f.ankle.x) * Math.sin(f.yaw) + (f.jz - f.ankle.z) * Math.cos(f.yaw)); return (Math.asin(clamp(h / l, -1, 1)) + Math.acos(clamp((l2 * l2 + l * l - l1 * l1) / (2 * l2 * l), -1, 1))) / DEG - x - 40; }; const x0 = f.pitch, e0 = bent(x0); if (e0 > 0) { let a = x0, b = x0 + 45; for (let i = 0; i < 9; i++) { const c = (a + b) * 0.5; if (bent(c) > 0) a = c; else b = c; } f.pitch = (a + b) * 0.5; } else f.pitch = x0; this.solveAnkle(f); }
+      if (cr > 0.05 || this.hipE[1] < -0.05) this.heelUp(f, D, 1);
       f.pv = (f.pitch - (f.lastP ?? f.pitch)) / dt;
     }
     for (const s of ['L', 'R']) this.feet[s].lastP = this.feet[s].pitch;
@@ -322,10 +322,12 @@ export class Body {
 
     if (this.old) this.letGo(dt);
     // ---- legs
+    const fl = this.feet.L.g, fr = this.feet.R.g, split = cr > 0.02 ? smooth(0.25, 0.60, Math.abs((fl.x - fr.x) * sy + (fl.z - fr.z) * cy)) : 0;   // one foot far before the other: the knees point ahead
     for (const s of ['L', 'R']) {
       const f = this.feet[s]; if (!f.air && f.age >= 0.08) f.ease = 0.008;
-      const ky = this.yaw + wrap(f.yaw - this.yaw) * 0.55 + f.m * (0.05 + cr * 0.28);
-      v2.set(Math.sin(ky), 0.12, Math.cos(ky));
+      let low = 0, sp = wrap(f.yaw - this.yaw) * 0.55 + f.m * (0.05 + cr * 0.28 * (1 - 0.85 * split)); v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1).normalize();
+      { const a = v3.x * sy + v3.z * cy, q = smooth(0.15, 0.6, -a); if (q > 0) { sp *= mixf(1, Math.sqrt(Math.max(0, 1 - a * a)), q); low = q * sat(cr) * 0.9; } }   // the leg somebody kneels on points back: its knee goes down to the floor, not out to the side
+      const ky = this.yaw + sp; v2.set(Math.sin(ky), 0.12 - low, Math.cos(ky));
       if (f.air || f.age < 0.08) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = legAt(0.5 + 8 * run * (f.air ? 1 : 1 - f.age / 0.08)), e = f.ease = damp(f.ease || 0.008, 0.008 + 0.034 * (1 - smooth(0.7, 1, f.u)) * smooth(0, 0.3 - 0.2 * run, f.u), 20 + 20 * run, dt); if (l > M - e) f.ankle.copy(v1).addScaledVector(v3, (M - e * Math.exp(-(l - M + e) / e)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
       twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, true); v1.set(0, -1, 0).applyQuaternion(B['thigh' + s].quaternion); (this.flex ||= { L: 0, R: 0 })[s] = Math.atan2(v1.z, -v1.y) / DEG;
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
@@ -428,6 +430,11 @@ export class Body {
     f.air = false; f.solo = false; f.late = false; f.free = false; f.st = 0; f.h = 0; f.age = 0; f.fresh = true;
     this.steps.push({ side: s, pos: f.g.clone(), speed });
     this.dip.v -= (0.02 + speed * 0.008) * k;
+  }
+  // the foot is turned down until the ankle is bent no further than it goes, with the shin where a hip at distance D() puts it
+  heelUp(f, D, w) {
+    const l1 = this.P.thigh, l2 = this.P.shin, x0 = f.pitch, bent = (x) => { f.pitch = x; const l = clamp(D(), Math.abs(l1 - l2) + 0.01, l1 + l2 - 1e-4), h = (f.jx - f.ankle.x) * Math.sin(f.yaw) + (f.jz - f.ankle.z) * Math.cos(f.yaw); return (Math.asin(clamp(h / l, -1, 1)) + Math.acos(clamp((l2 * l2 + l * l - l1 * l1) / (2 * l2 * l), -1, 1))) / DEG - x - 40; };
+    let p = x0; if (bent(x0) > 0) { let a = x0, b = x0 + (f.air ? 80 : 45); for (let i = 0; i < 9; i++) { const c = (a + b) * 0.5; if (bent(c) > 0) a = c; else b = c; } p = mixf(x0, (a + b) * 0.5, w); } f.pitch = p; this.solveAnkle(f);
   }
   solveAnkle(f) {
     const a = this.P.ankle, k = f.pitch * DEG;
