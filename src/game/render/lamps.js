@@ -59,8 +59,8 @@ void lampAdd(vec3 P, vec3 N, vec3 Vd, float rough, vec3 lp, vec3 col, float rang
 // baked light: average (rgb) and dominant direction (length = how directional) per cell, two volumes
 void giAt(vec3 P, vec3 N, out vec3 R0, out vec3 D) {
   vec4 g0, g1;
-  if (P.z > 0.35) { vec3 u = (P + N * 0.55 - uGA0) * uGA1; g0 = texture(tGA0, u); g1 = texture(tGA1, u); R0 = g0.rgb * g0.rgb * 24.0 * uFloodI; }
-  else { vec3 q = P + N * 0.20; q.z = q.z < -60.0 ? q.z + uGBz : q.z; vec3 u = (q - uGB0) * uGB1; g0 = texture(tGB0, u); g1 = texture(tGB1, u); R0 = g0.rgb * g0.rgb * 6.0 * (P.z < -60.0 ? uOffice : uCorr); }
+  if (P.z > 0.2) { vec3 u = (P + N * 0.55 - uGA0) * uGA1; g0 = texture(tGA0, u); g1 = texture(tGA1, u); } else { vec3 u = (P + N * 0.30 - uGB0) * uGB1; g0 = texture(tGB0, u); g1 = texture(tGB1, u); }
+  R0 = g0.rgb * g0.rgb * 24.0 * uFloodI; if (P.z < 0.2 && P.y < -0.6) { R0 = mix(R0, vec3(0.050, 0.050, 0.044), smoothstep(-0.6, -2.0, P.y)); g1 = vec4(0.5, 0.62, 0.5, 0.0); }
   D = g1.xyz * 2.0 - 1.0;
 }
 void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spec) {
@@ -68,22 +68,12 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
   float r = clamp(length(D), 0.0, 0.96); vec3 L = D / max(r, 1e-3); float q = max(0.5 + 0.5 * dot(L, N), 1e-4), p = 1.0 + 2.0 * r, a0 = (1.0 - r) / (1.0 + r);
   diff += R0 * (a0 + (1.0 - a0) * (p + 1.0) * pow(q, p));
   { vec3 H = normalize(L + Vd); float a = max(rough * rough, 0.03), nh = max(dot(N, H), 0.0), a2 = a * a, den = nh * nh * (a2 - 1.0) + 1.0; spec += R0 * 4.0 * r * max(dot(N, L), 0.0) * min(a2 / (3.1416 * den * den), 14.0) * 0.045 * (1.0 + 4.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); spec += R0 * (1.0 - rough) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0)); }
-  if (P.z > 0.35) {
+  {
     for (int i = 0; i < 8; i++) { // the fixtures themselves, each with its shadow
       if (uKC[i].w <= 0.0) continue; vec3 v = uKP[i].xyz - P; float rr = length(v); if (rr > uKP[i].w) continue; vec3 Lk = v / rr; float nl = dot(N, Lk); if (nl <= 0.0) continue;
       float cn = clamp((-dot(Lk, uKD[i].xyz) - uKD[i].w) / 0.32, 0.0, 1.0); cn = cn * cn * (3.0 - 2.0 * cn); float wn = 1.0 - rr / uKP[i].w; float I = cn * wn * wn / (1.0 + rr * rr * 0.045) * uKC[i].w; if (I * uKC[i].y < 0.002) continue; I *= keyShadow(i, P, N, rr, nl); vec3 E = uKC[i].rgb * I * nl; diff += E;
       vec3 Hk = normalize(Lk + Vd); float ak = max(rough * rough, 0.02), nh = max(dot(N, Hk), 0.0), a2 = ak * ak, dk = nh * nh * (a2 - 1.0) + 1.0; spec += E * min(a2 / (3.1416 * dk * dk), 30.0) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(Hk, Vd), 0.0), 5.0));
     }
-    // sodium lamps along the walkway, every 9 m, on alternating posts
-    float di = floor(P.z / 9.0);
-    for (int k = -1; k <= 1; k++) {
-      float i = di + float(k); if (i < 0.0 || i > 10.0) continue;
-      float z = i * 9.0 + 4.5, sx = mod(i, 2.0) < 0.5 ? -1.17 : 1.17, on = (z > uDark.x && z < uDark.y) ? uDark.z : 1.0, al = uAlarm * (0.35 + 0.65 * max(0.0, sin(uTime * 5.5 - z * 0.12)));
-      vec3 c = mix(vec3(1.0, 0.50, 0.16) * 9.0 * on, vec3(1.0, 0.05, 0.03) * 12.0 * al, uAlarm) * uDeckI;
-      lampAdd(P, N, Vd, rough, vec3(sx, 2.55, z), c, 13.0, P.y < -0.4 ? 1.2 : -0.25, diff, spec);   // the deck itself keeps this light off the pit
-    }
-    // alarm beacons turning on both terraces
-    if (uAlarm > 0.01) { float ph = uTime * 4.2 + floor(P.z / 24.0 + 0.5) * 1.7; vec3 bp = vec3(sign(P.x) * 20.0, 6.5, floor(P.z / 24.0 + 0.5) * 24.0), v = bp - P; float rr = length(v); vec2 bd = vec2(cos(ph), sin(ph)); float sw = pow(max(0.0, dot(normalize(v.xz), bd)), 5.0) + 0.10; diff += vec3(1.0, 0.045, 0.02) * uAlarm * sw * 5.0 * max(dot(N, v / rr) * 0.7 + 0.3, 0.0) / (1.0 + rr * rr * 0.012); }
     for (int i = 0; i < SPOTS; i++) { // searchlights (index 4 is the player's lamp, used only by surfaces without real light objects)
       if (uSpotC[i].x + uSpotC[i].y <= 0.0) continue; vec3 d = uSpotP[i].xyz - P; float rr = length(d); vec3 Ls = d / rr; float c = dot(-Ls, uSpotD[i].xyz), k = smoothstep(uSpotD[i].w, mix(uSpotD[i].w, 1.0, 0.55), c), w = clamp(1.0 - rr / uSpotP[i].w, 0.0, 1.0);
       diff += uSpotC[i] * k * w * max(dot(N, Ls) * 0.85 + 0.15, 0.0) / (1.0 + rr * rr * 0.004);

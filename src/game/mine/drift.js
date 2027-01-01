@@ -9,10 +9,10 @@ import { OLIVE, GALV, lump } from './kit.js';
 import { carrier, turret, bags, heavyGun } from '../world/arms.js';
 import { noise3 } from '../../core/rng.js';
 import { BAR } from '../actor/moves.js';
-export const LEN = 78, W = 2.7, H = 3.35;
+import { cx, yawAt, LEN, W, H, CAGE } from './line.js';
+import { portal, shaft } from './upper.js';
+export { cx, yawAt, LEN, W, H };
 const hs = (n) => { const s = Math.sin(n * 91.7) * 43758.5; return s - Math.floor(s); }, n3 = (x, y, z, s) => noise3(x + s * 17.3, y - s * 9.1, z + s * 5.7), sp = (v, e) => Math.sign(v) * Math.abs(v) ** e;
-export const cx = (z) => 1.9 * Math.sin(z * 0.085) + 0.5 * Math.sin(z * 0.21 + 1);
-export const yawAt = (z) => Math.atan(cx(z + 0.1) * 5 - cx(z - 0.1) * 5);
 const rough = (x, y, z, k) => { const a = (s) => n3(x * 0.32, y * 0.4, z * 0.32, s) * 0.20 + n3(x * 1.25, y * 1.7, z * 1.25, s + 4) * 0.065 + n3(x * 4.1, y * 5.0, z * 4.1, s + 8) * 0.014; return [x + a(0) * k, y + a(1) * k * 0.7, z + a(2) * k * 0.6]; };
 // rooms: s side, open = bars you can see through, t = how far the frame has gone
 export const CELLS = [{ z: 8.5, s: 1, n: 14 }, { z: 14.5, s: -1, n: 15 }, { z: 20.5, s: 1, n: 16, open: 1 }, { z: 33.5, s: -1, n: 17 }, { z: 39.5, s: 1, n: 18 }, { z: 46, s: -1, n: 19, open: 1, t: 1 }, { z: 54, s: 1, n: 20 }, { z: 61, s: -1, n: 21 }, { z: 68, s: 1, n: 22 }];
@@ -34,7 +34,7 @@ export function buildLevel(noise) {
   const root = new THREE.Group(), mat = setMaterial(noise), g = new Geo(12), gc = new Geo(12), at = marks(), S = new SignSet(at), posts = [], dead = [], solid = [];   // solid: x, z, half x, half z, yaw, height
   const hole = (x, y, z) => CELLS.some((r) => Math.abs(z - r.z) < 1.62 && y < 2.52 && r.s * (x - cx(z)) > 1.7);
   for (let i = 0; i * 6 < LEN; i++) { const z0 = i * 6, zc = z0 + 3, see = [cx(zc), 1.6, zc];
-    sheet(g, (u, v) => { const a = -0.05 + u * (Math.PI + 0.1), z = z0 + v * 6, c = cx(z); return rough(c + W * sp(Math.cos(a), 0.30), H * sp(Math.sin(a), 0.34), z, Math.min(1, 0.35 + Math.abs(Math.sin(a)) * 2)); }, 76, 30, { ...SALT, w: 0.3 }, zc, see, hole);
+    sheet(g, (u, v) => { const a = -0.05 + u * (Math.PI + 0.1), z = z0 + v * 6, c = cx(z); return rough(c + W * sp(Math.cos(a), 0.30), H * sp(Math.sin(a), 0.34), z, Math.min(1, 0.35 + Math.abs(Math.sin(a)) * 2)); }, 76, 30, { ...SALT, w: 0.3 }, zc, see, (x, y, z) => hole(x, y, z) || (z < 2.8 && y > 2.85));
     sheet(g, (u, v) => { const z = z0 + v * 6, x = (u * 2 - 1) * (W + 0.25), rut = -Math.exp(-(((Math.abs(x) - 1.05) / 0.24) ** 2)) * 0.035; return [cx(z) + x, rut + n3(x * 1.5, 2, z * 1.5, 3) * 0.018 + Math.max(0, Math.abs(x) - 2.35) * 0.35 * (0.6 + n3(x, 3, z * 2, 2)), z]; }, 30, 22, SALTF, zc, see); }
   const on = (G, z, off, y = 0, turn = 0) => G.at(cx(z) + off, y, z, yawAt(z) + turn), block = (z, off, hx, hz, h, turn = 0) => solid.push([cx(z) + off, z, hx, hz, yawAt(z) + turn, h]);
   // ---- sealed rooms
@@ -69,14 +69,7 @@ export function buildLevel(noise) {
   bags(gc, [[cx(28) - 2.3, 0, 27.3], [cx(28) - 0.9, 0, 27.5]], 5); 
   for (let k = 0; k < 150; k++) { const z = hs(k * 1.3) * LEN, s = hs(k * 2.9) < 0.5 ? -1 : 1; lump(g, cx(z) + s * (2.15 + hs(k * 4.1) * 0.4), 0.02, z, 0.015 + hs(k * 6.3) ** 4 * 0.13, k + 900); }
   // ---- the landing: the cage they came down in, and a portal that only opens when the cage is home
-  const CZ = 1.55; on(gc, CZ, 0); on(g, CZ, 0); gc.box(0, 0.05, 0, 2.16, 0.07, 2.1, M.steelD, { r: 0.006 }); gc.box(0, 2.36, 0, 2.16, 0.05, 2.1, M.steelD, { r: 0.006 });
-  for (const x of [-1.05, 1.05]) { for (const z of [-1.02, 0, 1.02]) gc.box(x, 1.2, z, 0.07, 2.34, 0.07, M.grey, { r: 0.006 }); for (const y of [0.16, 1.05, 2.26]) gc.box(x, y, 0, 0.05, 0.09, 2.04, M.grey, { r: 0.006 }); gc.tube([x * 0.94, 1.0, -0.9], [x * 0.94, 1.0, 0.9], 0.018, M.steel, 8); }
-  for (const y of [0.16, 1.05, 2.26]) gc.box(0, y, -1.02, 2.1, 0.09, 0.05, M.grey, { r: 0.006 }); gc.tube([-0.5, 2.38, 0], [-0.5, 3.6, -0.4], 0.018, M.steel, 7); gc.tube([0.5, 2.38, 0], [0.5, 3.6, -0.4], 0.018, M.steel, 7); gc.box(0, 2.46, 0, 1.3, 0.14, 0.16, M.steelD, { r: 0.01 });
-  g.tube([0.3, 2.33, -0.3], [0.3, 2.25, -0.3], 0.045, { ...M.lampG, w: 6 }, 12, { r2: 0.03 }); gc.box(-0.97, 1.35, 0.72, 0.07, 0.26, 0.16, M.yellow, { r: 0.01 }); g.tube([-0.93, 1.42, 0.72], [-0.915, 1.42, 0.72], 0.022, M.green, 12); g.tube([-0.93, 1.30, 0.72], [-0.915, 1.30, 0.72], 0.022, M.red, 12); g.at(); gc.at();
-  for (const [x, yaw, w] of [[-1.06, Math.PI / 2, 2.0], [1.06, Math.PI / 2, 2.0], [0, 0, 2.1]]) { const pg = new THREE.PlaneGeometry(w, 2.1), uv = pg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w, uv.getY(k) * 2.1); const pm = new THREE.Mesh(pg, mesh), c = Math.cos(yawAt(CZ)), q = Math.sin(yawAt(CZ)), lz = yaw ? 0 : -1.03; pm.position.set(cx(CZ) + c * x + q * lz, 1.2, CZ - q * x + c * lz); pm.rotation.y = yaw + yawAt(CZ); pm.renderOrder = 3; root.add(pm); }
-  on(gc, 2.86, 0); on(g, 2.86, 0); for (const x of [-1.32, 1.32]) { gc.box(x, 1.3, 0, 0.22, 2.6, 0.24, M.grey, { r: 0.008 }); for (let y = 0.3; y < 2.5; y += 0.55) g.tube([x, y, 0.11], [x, y, 0.135], 0.02, M.steelD, 6); } gc.box(0, 2.66, 0, 3.0, 0.22, 0.26, M.grey, { r: 0.008 });
-  for (const q of [-1, 1]) for (let k = 0; k < 3; k++) gc.box(q * (1.62 + k * 0.28), 1.25, 0.02, 0.2, 2.5, 0.05, { ...M.sand, k: 13, c: [0.15, 0.11, 0.07] }, { r: 0.005, rot: [0, 0, (hs(k + q) - 0.5) * 0.03] });
-  gc.box(1.32, 1.62, 0.17, 0.13, 0.34, 0.1, M.steelD, { r: 0.01 }); g.at(); gc.at(); S.add('haz', cx(2.99), 2.66, 3.006, Math.sin(yawAt(2.86)), 0, Math.cos(yawAt(2.86)), 1.4);
+  const CZ = CAGE; on(gc, CZ, 0); on(g, CZ, 0); portal(gc, g); gc.box(1.32, 1.62, 1.48, 0.13, 0.34, 0.1, M.steelD, { r: 0.01 }); g.at(); gc.at(); S.add('haz', cx(2.99), 2.66, 3.006, Math.sin(yawAt(2.86)), 0, Math.cos(yawAt(2.86)), 1.4); shaft(g, gc, CZ, 0.2, 9, [[0, 2.62]]);
   for (const x of [-1.08, 1.08]) { block(CZ, x, 0.05, 1.04, 2.4); } block(CZ, 0, 1.1, 0.05, 2.4); solid[solid.length - 1][1] = CZ - 1.02; for (const q of [-1, 1]) block(2.86, q * 1.95, 0.72, 0.13, 2.6);
   { const e = (z, zz, n) => sheet(g, (u, v) => { const x = (u * 2 - 1) * 3.25, y = v * 3.75 - 0.05; return [cx(z) + x, y, zz + n3(x * 0.5, y * 0.6, z, 5) * 0.26 + n3(x * 2.1, y * 2.6, z, 6) * 0.10]; }, 44, 30, SALT, z, [cx(z), 1.6, zz > 30 ? zz - 5 : zz + 5]); e(1, 0.52, 1); e(71, 71.6, 2); }
   // the far end: where the roof came in. Timber cribs under what is left, and nobody goes further
@@ -88,8 +81,6 @@ export function buildLevel(noise) {
   const sm = new THREE.Mesh(S.geometry(), signMaterial(at.tex)); sm.renderOrder = 2; sm.userData.noBake = true; root.add(g.build(mat), gc.build(mat, { cast: true }), sm);
   // the carrier that had to be winched in: it fills the drift and there is a shoulder's width either side
   const V = new Geo(1e5); carrier(V); const T = new Geo(1e5); turret(T); const o = V.build(mat, { cast: true, dynamic: true }), t = T.build(mat, { cast: true, dynamic: true }), vz = 34.6, vy = yawAt(vz) + Math.PI; o.position.set(cx(vz) - 0.04, 0, vz); o.rotation.y = vy; o.scale.setScalar(0.92); t.position.set(cx(vz) - 0.04 - Math.sin(vy) * 0.32, 2.06, vz - Math.cos(vy) * 0.32); t.rotation.y = vy; t.scale.set(0.92, 0.72, 0.92); root.add(o, t); solid.push([cx(vz) - 0.04, vz, 1.36, 3.7, vy, 2.35]);
-  // lattice gates of the cage: two halves, slid apart by the game
-  const gate = [-1, 1].map((q) => { const G = new Geo(1e5); for (let k = 0; k < 6; k++) G.box(q * (0.08 + k * 0.18), 1.18, 0, 0.022, 2.2, 0.022, M.steel, { r: 0.003 }); for (let k = 0; k < 5; k++) for (const y of [0.35, 0.95, 1.55]) { G.tube([q * (0.08 + k * 0.18), y, 0.012], [q * (0.26 + k * 0.18), y + 0.3, 0.012], 0.007, M.steelD, 5); G.tube([q * (0.08 + k * 0.18), y + 0.3, -0.012], [q * (0.26 + k * 0.18), y, -0.012], 0.007, M.steelD, 5); } const m = G.build(mat, { cast: true, dynamic: true }); m.position.set(cx(CZ + 1.06), 0, CZ + 1.06); m.rotation.y = yawAt(CZ + 1.06); m.userData.noBake = true; root.add(m); return m; });
   const hg = new Geo(1e5); heavyGun(hg); const gun = hg.build(mat, { cast: true, dynamic: true }); gun.position.set(cx(26.6) - 1.7, 0, 26.6); gun.rotation.y = yawAt(26.6) + Math.PI; root.add(gun);
   // every man is here for a reason; clip numbers are TROOP_CLIPS
   for (const [z, off, turn, clip] of [
@@ -104,5 +95,5 @@ export function buildLevel(noise) {
     [42.35, -1.98, 1.35, 7],  // and the one who has stopped
     [13.0, -2.2, 1.45, 9], [53.0, 1.9, -1.7, 8], [63.2, -1.6, 1.2, 0]]) posts.push([cx(z) + off, 0, z, yawAt(z) + turn, clip]);
   const men0 = solid.length; posts.forEach(([x, , z, , c]) => solid.push([x, z, c === 8 ? 0.42 : 0.27, c === 8 ? 0.42 : 0.27, 0, c === 7 ? 1.2 : c === 8 ? 0.8 : 1.7]));
-  return { root, mat, noise, posts, dead, solid, gate, gun, men0, cageZ: CZ };
+  return { root, mat, noise, posts, dead, solid, hull: o, turret: t, gun, men0, cageZ: CZ };
 }
