@@ -20,15 +20,18 @@ export function face(b, u, dt, o = {}) {
   F.update(dt, { gx: b.eyeX, gy: b.eyeY, effort: b.effort > 0.3 ? b.effort : 0, lid: b.lidK, shift: jump, still: o.still, flow: b.al?.out.flow }); void far; for (const s of Array.isArray(u) ? u : [u]) s.uGaze.value.set(b.eyeX, b.eyeY, 1); F.write(u); b.jaw = F.jaw;
 }
 // move a body by a step that is not its own: the floor it stands on is moving
-export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; if (b.ez) b.ez.mass.p[1] += dz; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
+export function carryBody(b, dy, dz = 0) { const s = (p) => { p.y += dy; p.z += dz; }; s(b.pos); b.floor += dy; if (b.at) s(b.at); if (b.gripAt) s(b.gripAt); if (b.ez) b.ez.mass.p[1] += dz; for (const k of ['L', 'R']) { const f = b.feet[k]; s(f.g); s(f.from); s(f.to); s(f.ankle); s(b.hand[k].p); } }
 
 export class Person {
   constructor(geo, mat, style, seed) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, armOut: 7, skull: 1.05, ...style }, seed); this.b.shut = 2.35; this.u = mat.userData.u; this.talk = 0; this.look = null; this.act = null; this.path = []; this.still = 0; this.sk = 0; this.t = seed * 1.7; this.radius = 0.25; this.face = null; this.ak = 0; }
   get pos() { return this.b.pos; }
   place(x, z, yaw) { this.b.place(x, 0, z, yaw); this.yaw = yaw; this.path.length = 0; this.b.first = true; }
   walk(...pts) { this.path = pts; }
-  // the cup in the right hand: upright between thumb and fingers, tipped as it nears the mouth
-  carryMug() { const b = this.b, m = this.mug, on = !!this.act && !this.path.length && b.group.visible; if (!on) { if (this.mugAt) { m.position.copy(this.mugAt); m.rotation.set(0, 0, 0); } return; } const s = Math.sin(b.yaw), c = Math.cos(b.yaw); b.boneWorld('handR', v); const h = Math.max(0, v.y - b.floor - 0.90), t = Math.min(0.85, h * 3.2); m.visible = true; m.position.set(v.x + c * 0.048 + s * 0.075, v.y - 0.050 + t * 0.01, v.z - s * 0.048 + c * 0.075); m.rotation.set(-t * c, 0, t * s); if (h < 0.01) this.mugAt = (this.mugAt || V()).copy(m.position).setY(b.floor + 0.767); }
+  // the cup stands on the table until the hand has closed round it, and then goes as the hand goes
+  carryMug() {
+    const b = this.b, m = this.mug, top = b.floor + 0.767, on = !!this.act && !this.path.length && b.group.visible && (b.handE?.R.w ?? 0) > 0.985; if (!on) { const p = this.mugAt || b.cupAt; if (p) { m.position.copy(p); m.rotation.set(0, 0, 0); m.visible = true; } return; }
+    const M = b.b.handR.matrixWorld; m.visible = true; m.position.copy(MUG).applyMatrix4(M); m.quaternion.setFromRotationMatrix(mr.extractRotation(M)).multiply(UPZ); const h = m.position.y - top; if (h < 0.012) { m.position.y = top; m.quaternion.slerp(Q0, smooth(0.012, 0.002, h)); this.mugAt = (this.mugAt || V()).copy(m.position); }
+  }
   // somebody has to get past: a step aside, and back when they have gone
   shoved(x, z) { if (!this.soft) return; if (this.bump > 0) return; const d = Math.hypot(x, z) || 1; this.bump = 0.45; this.sx = x / d * 0.75; this.sz = z / d * 0.75; }
   aim(p) { const b = this.b, e = b.b.head.matrixWorld.elements, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14]; const y = wrap(Math.atan2(dx, dz) - b.yaw), back = Math.abs(y) > (this.behind ? 2.0 : 2.45); this.behind = back; b.look.yaw = back ? 0 : clamp(y, -1.25, 1.25); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz)); }
@@ -50,6 +53,7 @@ export class Person {
 export function palm(h, X, Y) { const x = X.clone().normalize(), y = Y.clone().addScaledVector(x, -Y.dot(x)).normalize(), z = new THREE.Vector3().crossVectors(x, y); (h.q ||= new THREE.Quaternion()).setFromRotationMatrix(m.makeBasis(x, y, z)); }
 const N2 = { x: 0, z: 0 }, w2 = new THREE.Vector3();
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const MUG = V(0.050, -0.076, -0.046), UPZ = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0, 0, 1)), Q0 = new THREE.Quaternion(), mr = new THREE.Matrix4();   // where a cup is in the hand that holds it
 // both arms round a box. box: the object that follows
 export const carry = (box) => (b, k) => {
   const A = b.add, s = Math.sin(b.yaw), c = Math.cos(b.yaw), L = V(c, 0, -s), F = V(s, 0, c), y = b.floor + 0.93 + (b.hipY - 0.95 - (b.ride?.y || 0) * 1.18) * 0.9; A.sp1 = [-3 * k, 0, 0]; A.sp2 = [-3 * k, 0, 0]; box.position.set(b.pos.x, y, b.pos.z).addScaledVector(F, 0.385); if (b.live) box.position.addScaledVector(L, b.live[0] * 0.85).addScaledVector(F, b.live[2] * 0.85); box.rotation.set(0, b.yaw + Math.PI / 2, 0);
@@ -98,11 +102,25 @@ export const tally = (boxes) => { const st = { t: 1.5, i: 0, k: new Ramp(0), a: 
   const tip = b.b.handL.localToWorld(w.set(-0.043 - (1 - ink) * 0.004 - (1 - q) * 0.060, -0.060 - ink * (Math.sin(st.a * 27) * 0.0024 + st.px) - 0.030 * (1 - q), 0.03 + ink * Math.sin(st.a * 22) * 0.0024 - 0.012 * (st.i % 4))); tip.x -= (c * 0.03 + s * 0.02) * (1 - q); tip.z -= (c * 0.02 - s * 0.03) * (1 - q); R.p.copy(tip).sub(w2.set(0.078, -0.0426, 0.0232).applyQuaternion(R.q)); R.free = 0;
   if (!on) { const p = st.write ? b.boneWorld('handR', w) : w.copy(boxes[st.i]); b.glance(st.eye ||= V(), 0.1); st.eye.copy(p); }
 }; };
+// a cup without a handle, from the table to the mouth. d: 0 stands on the table, 1 at the lips; at: where it stands (left, forward, height of the table).
+// On the way the hand comes round to the far side of it, so that the forearm rises from below and beside, and the rim is brought to the lower lip
+const CUP = { h: 0.088, r: 0.038 }, ca = V(), ce = V(), cl = V(), cp = V(), cq = V(), cx0 = V(), cy0 = V();
+export const drink = (b, d, k, at = [-0.02, 0.45, 0.767], tip = smooth(0.80, 1, d)) => {
+  const H = b.hand.R, s = Math.sin(b.yaw), c = Math.cos(b.yaw), e = b.b.head.matrixWorld.elements, up = smooth(0.25, 0.9, d), l = Math.hypot(e[8], e[10]) || 1, fx = s + (e[8] / l - s) * up, fz = c + (e[10] / l - c) * up, n = Math.hypot(fx, fz), X = fx / n, Z = fz / n, tl = 0.18 * up + 0.52 * tip, st = Math.sin(tl), ct = Math.cos(tl), ps = TURNED[0] + (TURNED[1] - TURNED[0]) * up;
+  ca.set(-X * st, ct, -Z * st); ce.set(-X * ct, -st, -Z * ct); cl.set(Z, 0, -X);   // the axis of the cup; the side of its rim where the lips are; his left
+  cp.set(0, 0.0165, 0.089).applyMatrix4(b.b.head.matrixWorld).addScaledVector(ce, -CUP.r).addScaledVector(ca, -CUP.h);   // the middle of its bottom when he drinks
+  cq.set(b.pos.x + c * at[0] + s * at[1], b.floor + at[2], b.pos.z - s * at[0] + c * at[1]); (b.cupAt ||= V()).copy(cq); const q = smooth(0, 1, d), a = 4 * q * (1 - q); cq.lerp(cp, q); cq.x += (s * 0.045 - c * 0.02) * a; cq.z += (c * 0.045 + s * 0.02) * a;
+  cx0.copy(cl).multiplyScalar(Math.cos(ps)).addScaledVector(ce, Math.sin(ps)); cy0.crossVectors(ca, cx0); palm(H, cx0, cy0); H.p.copy(cq).addScaledVector(ca, 0.046).addScaledVector(cx0, -0.050);
+  H.w = k; H.free = 0; H.grip = 0.62; H.on = false; H.pole = (H.pole || V()).set(-c * 1.0 + s * 0.3, 0.60, s * 1.0 + c * 0.3);
+};
+const TURNED = [0.45, 1.05];   // radians the hand is round the cup, on the table and at the mouth: 0 beside it, half pi on the far side
 // a cup that is mostly only held: a sip, a long while, another sip
 export const sip = (b, t, dt, k, who) => { const st = who.sp ||= { t: 5, d: new Ramp(0), n: 0 }, al = b.al; st.t -= dt; const busy = who.talk > 0; if (st.d.to === 0 && st.t < 0 && !busy) { st.d.go(1, 1.0); st.t = 2.1 + 0.6 * al.rnd(); } else if (st.d.to === 1 && (st.t < 0 || busy)) { st.d.go(0, 1.05); st.t = 12 + 24 * al.rnd(); }
-  const d = clamp(st.d.step(dt), 0, 1), h = clamp(st.d.at(0.16), 0, 1), tip = smooth(0.82, 1, d); hold(b, 'R', -0.07 + 0.045 * d, 0.812 + d * 0.325, 0.43 - d * 0.19 + 4 * d * (1 - d) * 0.05, k, [1, 0, 0.2], [-0.2, 0.05 - 0.42 * tip, -1], 0.62); b.hand.R.free = d > 0.02 ? 1 : 0; b.add.neck = [(b.add.neck?.[0] || 0) + 5 * h, 0, 0]; b.add.head = [7 * h - 11 * tip, 0, 0];
-  const e = lying(b, st, dt); hold(b, 'L', 0.16 + e[0], 0.805 + e[1], 0.40 + e[2], k, [0, 1, 0], [0.3, 0, -0.9], 0.15 + e[3]); b.hand.L.free = 0; b.hand.L.rest = 1; if (d > 0.3) b.glance(st.eye ||= V(), 0.1); if (st.eye) st.eye.copy(b.hand.R.p); };
-export const sit = (h, L, R, arms) => (b, t, dt, k, who) => { const A = b.add; b.hipOff.set(0, (h - (b.P.hipY - 0.014)) * k, 0); b.stand.L = [L[0] * k, L[1] * k]; b.stand.R = [R[0] * k, R[1] * k]; A.sp1 = [12 * k, 0, 0]; A.sp2 = [12 * k, 0, 0]; A.chest = [7 * k, 0, 0]; arms?.(b, t, dt, k, who); };
+  const d = clamp(st.d.step(dt), 0, 1), h = clamp(st.d.at(0.16), 0, 1), tip = smooth(0.82, 1, d); drink(b, d, k, [-0.02, 0.45, 0.767], tip); b.add.neck = [(b.add.neck?.[0] || 0) + 5 * h, 0, 0]; b.add.head = [7 * h - 11 * tip, 0, 0];
+  const e = lying(b, st, dt); hold(b, 'L', 0.16 + e[0], 0.805 + e[1], 0.40 + e[2], k, [0, 1, 0], [0.3, 0, -0.9], 0.15 + e[3]); b.hand.L.free = 0; b.hand.L.rest = 1; if (d > 0.3) b.glance(st.eye ||= V(), 0.1); if (st.eye) { st.eye.copy(b.hand.R.p); const u = smooth(0.35, 0.75, d); st.eye.lerp(cq.set(b.pos.x + Math.sin(b.yaw) * 0.9, b.floor + 0.80, b.pos.z + Math.cos(b.yaw) * 0.9), u); } };   // he looks at the cup until it covers the view, then over it
+// h: a centimetre above what he sits on. The joints of the hips are a hand's breadth higher: that much of him is under them
+const FLESH = 0.14;
+export const sit = (h, L, R, arms) => (b, t, dt, k, who) => { const A = b.add; b.hipOff.set(0, (h + FLESH - (b.P.hipY - 0.014)) * k, 0); b.stand.L = [L[0] * k, L[1] * k]; b.stand.R = [R[0] * k, R[1] * k]; A.sp1 = [12 * k, 0, 0]; A.sp2 = [12 * k, 0, 0]; A.chest = [7 * k, 0, 0]; arms?.(b, t, dt, k, who); };
 // a sore right forearm, carried in front of the belly with the other hand on it; q: held out for somebody to look at. k: how sore
 export const nursed = (b, k, q = 0) => { const A = b.add, h = k * (1 - q), H = b.hand.L; b.nurse.R = clamp(k, 0, 1);
   A.uarmR = [-20 * h - 34 * k * q, 34 * h + 6 * k * q, 2 * h]; A.farmR = [-72 * h - 54 * k * q, 12 * h, 0]; A.handR = [-8 * h, 0, 0]; A.sp2 = [7 * h, 0, 0]; A.chest = [6 * h, -5 * h, 0]; A.uarmL = [-14 * h, 0, -2 * h]; A.farmL = [-30 * h, 0, 0];

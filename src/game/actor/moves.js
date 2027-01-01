@@ -2,10 +2,13 @@
 import * as THREE from 'three';
 import { DEAD_STYLE, HUMAN_STYLE } from './body.js';
 import { noise2, hash01 } from '../../core/rng.js';
+import { gaspClips } from './gasp.js';
 
 const V = () => new THREE.Vector3(), Qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const a = V(), b = V(), c = V(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), e = new THREE.Euler();
 
+// where the rifle sits in the right hand: its own frame (grip at the origin, barrel +Z, sights +Y) in the frame of that hand
+export const IN_HAND = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0.025, -0.075, 0);
 // rifle pose relative to the chest: grip offset (left, up, fwd), yaw/pitch/roll of the barrel (deg)
 export const RIFLE = { low: { o: [-0.10, -0.20, 0.27], r: [38, 34, -8] }, ready: { o: [-0.10, -0.06, 0.30], r: [10, 16, 0] }, aim: { o: [-0.085, 0.115, 0.30], r: [2, 0, 0] }, down: { o: [-0.085, 0.09, 0.33], r: [2, 33, 0] } };
 export function holdRifle(body, p, aimYaw = 0, aimPitch = 0) {
@@ -51,6 +54,8 @@ export const CAGE_CLIPS = [
 ];
 // those that take a man somewhere, by their place in the list
 export const GO = { walk: 2, run: 13, back: 14 };
+// men without air (gasp.js): where each of them is in the list below. Everything from `sit` on is baked while the game is already running
+export const SLUMP = { sit: 15, kneel: 16, lean: 17, tend: 18, lie: 19, walk: 20, look: 21, wave: 22 };
 export const TROOP_CLIPS = [
   { style: HUMAN_STYLE, seed: 2, pose: (b1, t) => { b1.look.yaw = n(t * 0.4, 1) * 0.7; b1.look.pitch = 0.25; holdRifle(b1, RIFLE.low); } },
   { style: HUMAN_STYLE, seed: 5, pose: (b1, t) => { b1.look.pitch = 0.5; b1.crouchT = 0.12; b1.add.chest = [8, 0, 0]; holdRifle(b1, RIFLE.down, n(t * 0.35, 2) * 0.16, n(t * 0.3, 8) * 0.06); } },
@@ -80,6 +85,8 @@ export const TROOP_CLIPS = [
   { style: HUMAN_STYLE, seed: 23, pose: (b1) => { b1.vel.set(0, 0, 3.1); holdRifle(b1, RIFLE.ready); } },
   // going backwards with the sights on something: bent at the waist, hips quiet, the knees take the steps
   { style: HUMAN_STYLE, seed: 29, aim: true, pose: (b1, t) => { b1.vel.set(0, 0, -0.95); b1.crouchT = 0.30; b1.add.sp2 = [5, 0, 0]; b1.add.chest = [6, 4, 0]; b1.add.neck = [8, 0, 0]; b1.add.head = [3, -4, -7]; b1.effort = 0.7; holdRifle(b1, RIFLE.aim, n(t * 1.1, 4) * 0.03, 0.03); } },
+  // 15 and on: in air that is no good any more
+  ...gaspClips({ holdRifle }),
 ];
 
 // A plain service rifle, built in its own frame: grip at the origin, barrel +Z, sights +Y.
@@ -90,7 +97,7 @@ export function rifleParts(add) {
 }
 export function rifleForHorde(rig, handIndex) {
   // merged into the instanced trooper: rigid on the right hand, in the bind pose of that hand
-  const p = [], nn = [], id = [], M = rig.M.handR.clone(), R = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0.025, -0.075, 0); M.multiply(R);
+  const p = [], nn = [], id = [], M = rig.M.handR.clone().multiply(IN_HAND);
   const nm = new THREE.Matrix3().setFromMatrix4(M), box = new THREE.Matrix4();
   rifleParts((x, y, z, sx, sy, sz, rx) => {
     const g = new THREE.BoxGeometry(sx, sy, sz); box.makeRotationX(rx).setPosition(x, y, z); const base = p.length / 3;
