@@ -10,6 +10,7 @@ import { above, stageAbove, shift, ORDER } from './above.js';
 import { UP, CAGE } from '../mine/line.js';
 import { act } from './acting.js';
 import { FaceAct } from '../actor/faceact.js';
+import { marks, Ramp } from '../actor/alive.js';
 
 export const WHO = { 'イレーナ': 'irena', 'ホルト': 'holt', '女性職員': 'woman1' };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cell = (n) => CELLS.find((c) => c.n === n), J = 'ジョナ', M = 'マーカス', G = '兵士', R = '無線';
@@ -17,14 +18,15 @@ const dur = (s) => Math.min(6, 1.05 + s.replace(/[…、。「」]/g, '').length
 
 // ---- what the hands and the head do while he works
 const ear = (s) => (b, k) => { // palms and one ear on a cold steel door
-  const sn = Math.sin(b.yaw), c = Math.cos(b.yaw), A = b.add; A.hips = [7 * k, 0, 0]; A.sp1 = [6 * k, 0, 0]; A.sp2 = [6 * k, 8 * k, 0]; A.chest = [3 * k, 12 * k, 0]; A.neck = [4 * k, 30 * k, 4 * k]; A.head = [2 * k, 32 * k, 10 * k]; b.stand.R = [0.02 * k, -0.14 * k]; b.look.w = 1 - k; void s;
+  const sn = Math.sin(b.yaw), c = Math.cos(b.yaw), A = b.add; A.hips = [7 * k, 0, 0]; A.sp1 = [6 * k, 0, 0]; A.sp2 = [6 * k, 8 * k, 0]; A.chest = [3 * k, 12 * k, 0]; A.neck = [4 * k, 30 * k, 4 * k]; A.head = [2 * k, 32 * k, 10 * k]; b.stand.R = [0.02 * k, -0.14 * k]; b.look.w = 1 - k; if (b.al) b.al.quiet = 0.7 * k; void s;
   for (const [h, x, y] of [['L', 0.25, 1.50], ['R', -0.20, 1.28]]) { const H = b.hand[h]; H.p.set(b.pos.x + c * x + sn * 0.37, y, b.pos.z - sn * x + c * 0.37); H.q = (H.q || new THREE.Quaternion()).setFromRotationMatrix(m4.makeBasis(vx.set(-sn, 0, -c), vy.set(c * x * -0.4, -0.92, -sn * x * -0.4).normalize(), vz.crossVectors(vx, vy).normalize())); H.pole = null; H.w = k; H.grip = 0.06; }
 };
 const m4 = new THREE.Matrix4(), vx = V(), vy = V(), vz = V();
-const wrap2 = (at) => { const o = { t: 0 }; return (b, k, dt) => { o.t += dt; const A = b.add, w = o.t * 5.5, s = Math.sin(b.yaw), c = Math.cos(b.yaw); A.sp2 = [12 * k, 0, 0]; A.chest = [8 * k, 0, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.q = null; H.pole = null; H.grip = 0.6; H.w = k; const q = i > 0 ? 0 : w; H.p.set(at.x + c * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - s * 0.03, at.y + (i < 0 ? Math.sin(q) * 0.07 : -0.05), at.z - s * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - c * 0.03); } }; };
-const count = (st) => (b, k, dt) => { // a pencil beating along the rows
-  st.t += dt; const A = b.add, beat = st.on ? Math.max(0, Math.sin(st.t * 8.2)) ** 2 : 0, sweep = Math.sin(st.t * 0.8) * 16; A.uarmR = [(-62 - beat * 5) * k, 0, -4 * k]; A.farmR = [(-34 - beat * 10) * k, sweep * 0.5 * k, 0]; A.handR = [-8 * beat * k, 0, 0]; b.hand.R.grip = 0.62; A.chest = [0, sweep * 0.25 * k, 0]; A.uarmL = [-12 * k, 0, 2 * k]; A.farmL = [-42 * k, 0, 0];
-  b.look.yaw = -sweep * 0.018; b.look.pitch = 0.02 + beat * 0.02;
+const wrap2 = (at) => { const o = { t: 0, a: new Ramp(0.6), n: 0, w: 0.25 }; return (b, k, dt) => { o.t += dt; o.w -= dt; if (o.w < 0) { const T = 0.46 + 0.08 * ((o.n * 7) % 3); o.n++; o.a.go(0.6 + o.n * 2.35, T); o.w = T + 0.14; } o.a.step(dt); const pull = Math.sin(Math.PI * o.a.u), A = b.add, w = o.a.x, s = Math.sin(b.yaw), c = Math.cos(b.yaw); A.sp2 = [12 * k, 0, 0]; A.chest = [(8 + 1.2 * pull) * k, -2.5 * pull * k, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.q = null; H.pole = null; H.grip = i > 0 ? 0.55 + 0.12 * pull : 0.50 + 0.16 * pull; H.w = k; const q = i > 0 ? 0 : w; H.p.set(at.x + c * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - s * 0.03, at.y + (i < 0 ? Math.sin(q) * 0.07 : -0.05), at.z - s * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - c * 0.03); } }; };
+const count = (st) => (b, k, dt) => { // a pencil that taps once for every head. The eyes are on the next one before the hand is, and rest at the end of a row
+  st.t += dt; st.n = (st.n ?? 0.6) - dt; st.b = (st.b ?? 9) + dt; if (st.on && st.n < 0) { st.i = ((st.i ?? -1) + 1) % 13; const end = st.i === 12; st.n = end ? 0.85 : 0.29 + 0.13 * b.al.rnd() + (st.i === 5 ? 0.16 : 0); if (!end) st.b = -0.13; st.to = end ? 15 : 15 - st.i * 2.6; }
+  st.s = damp(st.s ?? 15, st.to ?? 15, 7, dt); st.lo = damp(st.lo ?? 0, st.on ? 0 : 1, 1.8, dt); const A = b.add, beat = Math.exp(-(((st.b - 0.05) / 0.05) ** 2)), sweep = st.s, lo = st.lo, q = k * (1 - 0.45 * lo); A.uarmR = [(-62 - beat * 4) * q, 0, -4 * k]; A.farmR = [(-34 - beat * 8) * k - 22 * lo * k, sweep * 0.5 * q, 0]; A.handR = [-9 * beat * k, 0, 0]; b.hand.R.grip = 0.62; A.chest = [0, sweep * 0.25 * q, 0]; A.uarmL = [-12 * k, 0, 2 * k]; A.farmL = [-42 * k, 0, 0];
+  b.look.yaw = -(st.on ? st.to ?? 15 : 0) * 0.018; b.look.pitch = 0.03;
 };
 
 const REST = { irena: 'focus', holt: 'stern', woman1: 'tired', man1: 'tired', man2: 'worry' }, HEAR = { worry: 'worry', fear: 'worry', sad: 'sad', angry: 'doubt', stern: 'focus', wry: 'warm', warm: 'warm', doubt: 'doubt' };
@@ -45,7 +47,10 @@ export class Story {
     for (const [b] of all) { const f = F(b); if (f.next && f.curT <= 0.02 && !f.talking) { f.feel(...f.next); f.next = null; } }
     const h = F(g.hero.b), n = g.attack && !g.attack.gone ? g.attack.near : null; if (C) h.feel(C.k < 0.35 ? 'pain' : 'fear', 0.3, 1); else if (n && n.dist < 3.2 && !h.talking) h.feel('fear', 0.4, 0.85); if (n && Math.abs(n.pos.z - g.mate.pos.z) < 3.5) { const m = F(g.mate.b); if (!m.talking) m.feel('angry', 0.4, 0.6); }
   }
-  say(who, text, hold) { const d = (hold ?? dur(text)), g = this.g; g.ui.say(who, text, d); { const b = this.mouth(who), A = act(text); if (b) (b.fa ||= new FaceAct(b.seed)).speak(A.kana, d, A.mood, A.k); const ear = who === J ? g.mate.b : who === M ? g.hero.b : null, e = ear && HEAR[A.mood]; if (e && !this.clinch) { const f = ear.fa ||= new FaceAct(ear.seed); if (!f.talking) f.feel(e, d + 0.6, 0.45 * (A.k ?? 1)); } } if (who === M) g.mate.talk = d; else if (who === J) g.hero.talk = d; else if (WHO[who]) g.people[WHO[who]].talk = d; else if (who === '男性職員') { const h = g.hero.pos, a = g.people.man1, b = g.people.man2; (Math.abs(a.pos.z - h.z) < Math.abs(b.pos.z - h.z) ? a : b).talk = d; } return d; }
+  say(who, text, hold) { const d = (hold ?? dur(text)), g = this.g; g.ui.say(who, text, d); { const b = this.mouth(who), A = act(text); if (b) (b.fa ||= new FaceAct(b.seed)).speak(A.kana, d, A.mood, A.k); const ear = who === J ? g.mate.b : who === M ? g.hero.b : null, e = ear && HEAR[A.mood]; if (e && !this.clinch) { const f = ear.fa ||= new FaceAct(ear.seed); if (!f.talking) f.feel(e, d + 0.6, 0.45 * (A.k ?? 1)); } } this.bodies(who, d, act(text)); if (who === M) g.mate.talk = d; else if (who === J) g.hero.talk = d; else if (WHO[who]) g.people[WHO[who]].talk = d; else if (who === '男性職員') { const h = g.hero.pos, a = g.people.man1, b = g.people.man2; (Math.abs(a.pos.z - h.z) < Math.abs(b.pos.z - h.z) ? a : b).talk = d; } return d; }
+  // the whole body says it, and the others hear it with theirs: who is near enough and not busy running
+  bodies(who, d, A) { const g = this.g, b = this.mouth(who), F = b?.fa?.line, mk = F ? marks(F) : { start: [0.3], end: [d - 0.4] }; if (this.clinch) return; if (b?.al) b.al.speak(d, mk, A.cue || []);
+    for (const o of [g.hero.b, g.mate.b, ...Object.values(g.people).map((p) => p.b)]) { if (o === b || !o.al || !o.group.visible) continue; const e = b || g.hero.b; if (Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 3.5) o.al.hear(d, mk); } }
   // whose face says it
   mouth(who) { const g = this.g; if (who === M) return g.mate.b; if (who === J) return g.hero.b; if (WHO[who]) return g.people[WHO[who]].b; if (who === '男性職員') { const z = g.hero.pos.z, a = g.people.man1, b = g.people.man2; return (Math.abs(a.pos.z - z) < Math.abs(b.pos.z - z) ? a : b).b; } return null; }
   *whole(from) { yield* above(this, from); this.g.save?.('lower'); yield* this.script(true); }

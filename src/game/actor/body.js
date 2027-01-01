@@ -10,7 +10,7 @@ import { Glide, Turn, Mass } from './ease.js';
 import { Alive, Ramp, Ease, reachTime } from './alive.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qy = new THREE.Quaternion(), qi = new THREE.Quaternion(), su = new THREE.Vector3(), sv = new THREE.Vector3(), sw = new THREE.Vector3();
+const v4 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qy = new THREE.Quaternion(), qi = new THREE.Quaternion(), su = new THREE.Vector3(), sv = new THREE.Vector3(), sw = new THREE.Vector3();
 
 export const HUMAN_STYLE = { stride: 1, arms: 1, hunch: 0, gap: 0.1, toeOut: 7, drag: 0, sway: 1, bounce: 1, jerk: 0, armOut: 8, elbow: 11, lift: 1 };
 export const DEAD_STYLE = { stride: 0.72, arms: 0.25, hunch: 17, gap: 0.12, toeOut: 14, drag: 1, sway: 2.3, bounce: 1.3, jerk: 1, armOut: 10, elbow: 26, lift: 0.4 };
@@ -56,8 +56,8 @@ export class Body {
     const B = this.addE ||= {}; for (const n in this.add) { let G = E.add[n]; if (!G) { G = E.add[n] = this.al ? new Ease(3, 80, (o) => clamp(0.36 + 0.0075 * o, 0.36, 1.1) * this.al.o.tempo, LATE[n] || LATE[n.slice(0, -1)] || 0) : new Glide(3, 80 * J, 10.5 * J); if (!this.first) G.step(Z3, dt); } B[n] = G.step(this.add[n] || Z3, dt); }
     const ho = this.hipOff; this.hipE = E.hip.step([ho.x, ho.y, ho.z], dt); const c = Math.cos(this.yaw), n = Math.sin(this.yaw), mo = this.off = E.mass.step(this.pos.x, this.pos.z, dt), ox = this.pos.x + mo[0], oz = this.pos.z + mo[1]; qy.setFromAxisAngle(UP, this.yaw); qi.copy(qy).invert();
     for (const s of ['L', 'R']) {
-      let h = this.hand[s]; const e = E[s], al = this.al; if (al) { const g = h.w < 0.02 ? al.want(s) : null; if (g) h = this.gest(s, g); } const H = (this.handE ||= {})[s] ||= { p: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion(), w: 0, qw: 0, grip: 0, pinch: 0 }, m = s === 'L' ? 1 : -1; if (al) {   // taken or let go: the whole way is planned at once, by its length
-        const want = h.w > e.lw + 1e-4 || h.w > 0.985 ? 1 : h.w < e.lw - 1e-4 || h.w < 0.01 ? 0 : e.want; e.lw = h.w; if (this.first) e.r.set(e.want = want); else if (want !== e.want) { e.want = want; if (want) { v1.setFromMatrixPosition(this.b['hand' + s].matrixWorld); e.d = Math.max(0.08, v1.distanceTo(h.p) - (h.q ? 0.06 : 0)); } e.r.go(want, reachTime(e.d, al.o.tempo) * (want ? 1 : 1.1)); } H.w = sat(e.r.step(dt)); { const k = sat((e.r.t - 0.16) / Math.max(0.1, e.r.T * 0.94 - 0.16)), q = want ? k * k * k * (10 - 15 * k + 6 * k * k) : H.w; H.late = this.first ? H.w : want ? damp(H.late ?? 0, q, 40, dt) : Math.min(H.late, q); } H.d = e.d;   // the wrist turns last, and is done before the hand arrives
+      let h = this.hand[s]; const e = E[s], al = this.al; if (al) { const g = h.w < 0.02 || h.rest ? al.want(s) : null; if (g) h = this.gest(s, g); } const H = (this.handE ||= {})[s] ||= { p: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion(), w: 0, qw: 0, grip: 0, pinch: 0 }, m = s === 'L' ? 1 : -1; if (al) {   // taken or let go: the whole way is planned at once, by its length
+        const want = h.plan !== undefined ? h.plan : h.w > e.lw + 1e-4 || h.w > 0.985 ? 1 : h.w < e.lw - 1e-4 || h.w < 0.01 ? 0 : e.want; e.lw = h.w; if (this.first) e.r.set(e.want = want); else if (want !== e.want) { e.want = want; if (want) { v1.setFromMatrixPosition(this.b['hand' + s].matrixWorld); e.d = Math.max(0.08, v1.distanceTo(h.p) - (h.q ? 0.06 : 0)); } e.r.go(want, reachTime(e.d, al.o.tempo) * (want ? 1 : 1.1)); } H.w = sat(e.r.step(dt)); { const k = sat((e.r.t - 0.16) / Math.max(0.1, e.r.T * 0.94 - 0.16)), q = want ? k * k * k * (10 - 15 * k + 6 * k * k) : H.w; H.late = this.first ? H.w : want ? damp(H.late ?? 0, q, 40, dt) : Math.min(H.late, q); } H.d = e.d; h.plan = undefined;   // the wrist turns last, and is done before the hand arrives
         e.dx = (al.n(0.22, 31 + m) * 0.010 + al.n(0.7, 33 + m) * 0.0035) * (h.free ? 1 : 0); e.dy = (al.n(0.19, 35 + m) * 0.008 + al.n(0.8, 37 + m) * 0.0028) * (h.free ? 1 : 0);
       } else { H.w = sat(e.w.step([h.w], dt)[0]); H.late = H.w; H.d = 0; } const g = e.g.step([h.grip, h.pinch || 0], dt); H.grip = g[0]; H.pinch = g[1]; if (al && e.want && e.r.u < 1 && h.grip > 0.25) { const o = smooth(0.05, 0.60, e.r.u) * (1 - smooth(0.74, 1, e.r.u)); H.grip = mixf(H.grip, 0.10, o * 0.85); }   // the fingers open on the way and close as the hand slows down
       if (h.w > 0.002) { const x = h.p.x - ox, z = h.p.z - oz; if (H.w < 0.01) { e.p.reset(); e.pole.reset(); e.q.reset(); } const L = this.live, f = L && h.free ? 0.85 : 0; e.t = [x * c - z * n + (L ? L[0] * f + e.dx : 0), h.p.y - this.floor + (L ? L[1] * f + e.dy : 0), x * n + z * c + (L ? L[2] * f : 0)]; }
@@ -181,14 +181,14 @@ export class Body {
     // standing still the weight goes from one leg to the other, and the free knee gives
     this.restT -= dt; if (this.restT < 0) { this.restT = 4 + 5 * (0.5 + 0.5 * noise2(t * 1.3, sd + 2)); this.side = this.side > 0 ? -0.55 - 0.45 * Math.abs(noise2(t, sd)) : 0.55 + 0.45 * Math.abs(noise2(t, sd + 1)); if (noise2(t * 2.1, sd + 6) > 0.45) this.side *= 0.15; }
     const wt = this.weight.step(this.side * idle * (1 - this.crouch) * (this.calm ?? 1) * (S.jerk ? 0.4 : 1), dt);
-    const ft = this.feet, half0 = Math.abs((ft.L.g.x - ft.R.g.x) * cy - (ft.L.g.z - ft.R.g.z) * sy) * 0.5, mid = ((ft.L.g.x + ft.R.g.x) * 0.5 - this.pos.x) * cy - ((ft.L.g.z + ft.R.g.z) * 0.5 - this.pos.z) * sy, seat = sat(-this.hipE[1] * 4), busy = this.busy = damp(this.busy ?? 0, AL && ['L', 'R'].some((s) => this.handE[s].w > 0.5 && !this.hand[s].free && !AL.g) ? 1 : 0, 3, dt), lo = o ? o.load * (1 - this.crouch) * (this.calm ?? 1) * (1 - seat) * (1 - 0.6 * busy) : 0;   // somebody sitting, or with his hands on a table, shifts less
+    const ft = this.feet, half1 = Math.abs((ft.L.g.x - ft.R.g.x) * cy - (ft.L.g.z - ft.R.g.z) * sy) * 0.5, mid1 = ((ft.L.g.x + ft.R.g.x) * 0.5 - this.pos.x) * cy - ((ft.L.g.z + ft.R.g.z) * 0.5 - this.pos.z) * sy, half0 = this.halfS = damp(this.halfS ?? half1, half1, 7, dt), mid = this.midS = damp(this.midS ?? mid1, mid1, 7, dt), seat = sat(-this.hipE[1] * 4), busy = this.busy = damp(this.busy ?? 0, AL && ['L', 'R'].some((s) => this.handE[s].w > 0.5 && !this.hand[s].free && !AL.g) ? 1 : 0, 3, dt), lo = o ? o.load * (1 - this.crouch) * (this.calm ?? 1) * (1 - seat) * (1 - 0.6 * busy) : 0;   // somebody sitting, or with his hands on a table, shifts less
     const sway = lat * v01 * (1 - run * 0.6) * A * S.sway + (o ? (clamp(mid, -0.05, 0.05) + lo * clamp(half0, 0.06, 0.16) * 0.80 + o.sx) * idle : wt * 0.030 + noise2(t * 0.23 + sd, 0.5) * 0.008 * idle * S.sway);
     // how high the hips ride: between what the spread legs allow and a knee that is never locked
     const R0 = this.P.thigh + this.P.shin, half = clamp(L * 0.5 * duty - mixf(0.115, 0.20, run) * v01, 0, 0.5), hds = this.P.ankle + 0.013 + Math.sqrt(R0 * R0 * 0.972 - half * half) + 0.035, top0 = this.P.hipY - 0.012 * (o ? A : 1) - (o ? 0 : Math.abs(wt) * 0.006), walk = mixf(Math.min(hds, top0), Math.min(top0, hds + 0.046), 0.5 + 0.5 * bob), runH = this.P.hipY - 0.062 + bob * 0.030;
     let hy = mixf(top0, mixf(walk, runH, run), A * v01) * 1 - this.crouch * 0.3 + dip + breath * 0.0016 * bA + this.hipE[1] - S.hunch * 0.0016;
     if (S.bounce !== 1) hy += bob * 0.006 * (S.bounce - 1) * A;
     const hx = sway + this.hipE[0], hz = leanF * 0.0022 + this.hipE[2] - this.crouch * 0.05 + (o ? o.sz * (1 - this.crouch) * (1 - sat(Math.abs(this.hipE[1]) * 4)) : 0);
-    if (o) { const L = this.live ||= [0, 0, 0]; L[0] = (sway + o.sx * 0.35) * idle; L[1] = (AL.lift - 0.4) * 0.0035 + (this.hipY - this.P.hipY) * idle; L[2] = o.sz * 1.3 * idle; for (const s of ['L', 'R']) this.hand[s].free = 0; }
+    if (o) { const L = this.live ||= [0, 0, 0]; L[0] = (sway + o.sx * 0.35) * idle; L[1] = (AL.lift - 0.4) * 0.0035 + (this.hipY - this.P.hipY) * idle; L[2] = o.sz * 1.3 * idle; for (const s of ['L', 'R']) this.hand[s].free = this.hand[s].rest = 0; }
     const px = this.pos.x + this.off[0] + cy * hx + sy * hz, pz = this.pos.z + this.off[1] - sy * hx + cy * hz;
     // a leg that stands on something decides how high the pelvis can be; one in the air only as it comes down
     const st0 = o ? idle * (1 - this.crouch) * (1 - smooth(0.25, 0.9, Math.abs(this.yawRate))) : 0, still = this.stillK = damp(this.stillK ?? st0, st0, st0 > (this.stillK ?? 0) ? 2.2 : 9, dt), reach = R0 * mixf(0.990, 0.9978, still), hd = hy;
@@ -202,7 +202,7 @@ export class Body {
       f.lack = f.air ? 0 : hd - top; hy = d > K ? top : d < -K ? hy : hy - (d + K) * (d + K) / (4 * K);
     }
     hy = Math.max(hy, hd - 0.13); if (this.first) { this.hipS.x = hy; this.hipS.v = 0; }
-    this.hipS.f = hy > this.hipS.x ? 4.6 : 7.5; this.hipY = this.hipS.step(hy, dt); this.first = false;
+    this.hipS.f = hy > this.hipS.x ? mixf(4.6, 1.4, o ? idle : 0) : 7.5; this.hipY = this.hipS.step(hy, dt); this.first = false;
     B.root.position.set(px, this.floor, pz);
     qdeg(0, 0, 0, B.root.quaternion).setFromAxisAngle(UP, this.yaw);
     const add = (n) => this.addE[n] || Z3;
@@ -248,7 +248,7 @@ export class Body {
       const ky = mixf(this.yaw, f.yaw, 0.55) + f.m * (0.05 + cr * 0.28);
       v2.set(Math.sin(ky), 0.12, Math.cos(ky));
       if (f.air) { v1.setFromMatrixPosition(B['thigh' + s].matrixWorld); v3.copy(f.ankle).sub(v1); const l = v3.length(), M = R0 * 0.988; if (l > M - 0.02) f.ankle.copy(v1).addScaledVector(v3, (M - 0.02 * Math.exp(-(l - M + 0.02) / 0.02)) / l); }   // a foot in the air comes along with the leg, the hips do not go down to fetch it
-      twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, o ? mixf(0.016, 0.0025, still) : true);
+      twoBone(B['thigh' + s], B['shin' + s], B['foot' + s], f.ankle, v2, o ? mixf(0.016, 0.009, still) : true);
       q1.setFromAxisAngle(UP, f.yaw).multiply(q2.setFromAxisAngle(RIGHT, f.pitch * DEG));
       setWorldQuat(B['foot' + s], q1);
       qdeg(f.air ? -Math.max(0, f.pitch) * 0.25 : -clamp(f.pitch, 0, 48) * 0.92, 0, 0, B['toe' + s].quaternion);
@@ -257,14 +257,18 @@ export class Body {
     for (const s of ['L', 'R']) this.solveHand(s);
     B.root.updateMatrixWorld(true);
   }
+  // look at a thing (a place or an object) for a while, whatever else the head was told
+  glance(p, secs) { this.gl = { p, t: secs }; }
   // eyes, then the head, then the chest, then the hips. Small things the eyes do alone; a turn is never level
   gaze(dt, o) {
     const G = this.gz ||= { e0: 10, h: new Ease(2, 70, (a) => (0.38 + 0.0047 * a) * this.al.o.tempo, 0.05), c: new Ease(1, 30, (a) => (0.52 + 0.006 * a) * this.al.o.tempo, 0.13), p: new Ease(1, 20, (a) => (0.70 + 0.01 * a) * this.al.o.tempo, 0.24), last: 0, lastP: 0, arc: [0, 0], A: 0 }; if (this.first0 !== this.b) { this.first0 = this.b; }
-    const k = this.look.w, Y = clamp(this.look.yaw, -1.35, 1.35) * k / DEG + o.eye[0], Pt = clamp(this.look.pitch, -0.9, 0.8) * k / DEG + o.eye[1], dY = Y - G.last, dP = Pt - G.lastP; G.last = Y; G.lastP = Pt;
+    let k = this.look.w, ly = this.look.yaw, lp = this.look.pitch, ex = o.eye[0], ey = o.eye[1]; const g = this.gl; if (g && (g.t -= dt) > 0) { const e = this.b.head.matrixWorld.elements; if (g.p.isVector3) v4.copy(g.p); else v4.setFromMatrixPosition(g.p.matrixWorld); v4.x -= e[12]; v4.y -= e[13]; v4.z -= e[14]; ly = wrap(Math.atan2(v4.x, v4.z) - this.yaw); lp = -Math.atan2(v4.y, Math.hypot(v4.x, v4.z)); k = 1; ex = ey = 0; }
+    // a back that leans carries the head with it, so the neck has that much less to do; and for what lies low the eyes do a good part
+    const T = this.addE, lean = ((T.hips?.[0] || 0) + (T.sp1?.[0] || 0) + (T.sp2?.[0] || 0) + (T.chest?.[0] || 0)) * 0.75, raw = clamp(lp, -0.9, 0.95) * k / DEG + ey, Y = clamp(ly, -1.35, 1.35) * k / DEG + ex, Pt = (raw > 0 ? raw * 0.66 : raw) - clamp(lean, -10, 26) * k, dY = Y - G.last, dP = Pt - G.lastP; G.last = Y; G.lastP = Pt;
     if (Math.hypot(dY, dP) > 5) { G.e0 = 10; G.A = Math.hypot(dY, dP); const al = this.al; G.arc = [clamp(0.10 * G.A, 0, 7) * (al.rnd() < 0.58 ? 1 : -0.7), clamp(0.08 * G.A, 0, 6) * (al.rnd() < 0.58 ? 1 : -1) * Math.sign(dY || 1)]; if (G.A > 12) al.tip(); G.t = 0; }
     G.e0 = damp(G.e0, 3, 0.5, dt); const gate = (a, e) => Math.sign(a) * Math.max(0, Math.abs(a) - e) * (Math.abs(a) > e ? 1 : 0), H = G.h.step([gate(Y, G.e0), gate(Pt, G.e0 * 0.6)], dt), u = G.h.u, arc = 4 * u * (1 - u);
     const far = gate(Y, 14), C = G.c.step([far * 0.30], dt)[0], Q = G.p.step([clamp(gate(Y, 22) * 0.16, -7, 7)], dt)[0], n = H[0] - C - Q, t = G.tl ||= [0, 0]; t[0] += (this.al.tilt[0] - t[0]) * (1 - Math.exp(-dt * 3)); t[1] += (this.al.tilt[1] - t[1]) * (1 - Math.exp(-dt * 3));
-    o.head[0] += t[1]; o.head[2] += t[0]; this.lookS[0].x = (H[0]) * DEG; this.lookS[1].x = H[1] * DEG; this.eyeT = [Y * DEG, Pt * DEG];
+    o.head[0] += t[1]; o.head[2] += t[0]; this.lookS[0].x = (H[0]) * DEG; this.lookS[1].x = H[1] * DEG; this.eyeT = [Y * DEG, (raw - clamp(lean, -10, 26) * k) * DEG];
     const a = G.s ||= [0, 0]; a[0] = damp(a[0], G.arc[0] * arc, 14, dt); a[1] = damp(a[1], G.arc[1] * arc, 14, dt); return { hips: Q, chest: C, neck: n * 0.42, head: n * 0.58, pitch: H[1], dip: a[0], roll: a[1] };
   }
   // how far the body gets in t seconds if it goes on like this; slowing down it comes to rest, it does not turn back. less: metres short of that
@@ -280,7 +284,7 @@ export class Body {
     if (k < 0.5) { const q = k * 2, q2 = q * q, q3 = q2 * q; f.pitch = f.fromPitch * (2 * q3 - 3 * q2 + 1) + f.p0v * T * 0.5 * (q3 - 2 * q2 + q) + mid * (3 * q2 - 2 * q3); } else f.pitch = mixf(mid, strike, smooth(0.5, 1, k));
     const w = Math.sin(Math.PI * Math.pow(k, 0.86)); f.h = Math.max(0, rise * w * w + f.h0 * a + f.h0v * b);
   }
-  land(s, f, speed, k = 1) {
+  land(s, f, speed, k = 1) { if (this.al) this.al.last = s;
     f.air = false; f.solo = false; f.late = false; f.free = false; f.st = 0; f.h = 0; f.age = 0; f.fresh = true;
     this.steps.push({ side: s, pos: f.g.clone(), speed });
     this.dip.v -= (0.12 + speed * 0.05) * k;
@@ -293,9 +297,9 @@ export class Body {
   }
   // g: how far the hand is closed. p: thumb and forefinger meet on something small
   fingers(s, m, g, p = 0) {
-    const B = this.b; g = sat(g);
+    const B = this.b, live = this.al ? mixf(0.22, 0.05, this.handE[s].w) : 0; g = sat(g + (this.al ? this.al.rubs(s) * (1 - this.handE[s].w) : 0));
     for (let i = 1; i <= 4; i++) {
-      const k = 0.70 + i * 0.11;
+      const k = 0.70 + i * 0.11 + (live ? live * this.al.n(0.09 + 0.03 * i, 40 + i + m * 5) : 0);
       qdeg(0, 0, m * -mixf((8 + g * 78) * k, PINCH[i - 1][0], p), B[`f${i}a${s}`].quaternion);
       qdeg(0, 0, m * -mixf((12 + g * 92) * k, PINCH[i - 1][1], p), B[`f${i}b${s}`].quaternion);
     }

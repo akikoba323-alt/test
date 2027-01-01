@@ -68,7 +68,7 @@ export class Alive {
 
   // where the free foot goes when the weight leaves it: a little forward and out, toes turned
   stance(u) { const free = u > 0.3 ? 'R' : u < -0.3 ? 'L' : null; if (free) this.pend = [free, [0.015 + 0.05 * this.rnd(), -0.02 + 0.11 * this.rnd(), 4 + 15 * this.rnd()]]; }
-  shift() { const u = this.load.to, k = this.rnd(); let to; if (k < 0.66 || Math.abs(u) < 0.3) to = -Math.sign(u || this.g1()) * (0.60 + 0.28 * this.rnd()); else if (k < 0.82) to = 0.18 * this.g1(); else to = u * (0.80 + 0.35 * this.rnd()); to = clamp(to, -0.9, 0.9); const big = Math.abs(to - u); this.load.go(to, (0.85 + 0.65 * big) * (0.85 + 0.3 * this.rnd()) * this.o.tempo); this.hold = clamp(Math.exp(Math.log(13) + 0.6 * this.g1()), 4, 45) / this.o.restless; if (big > 0.5) this.stance(to); }
+  shift() { const u = this.load.to, k = this.rnd(); let to; if (this.onto) { to = this.onto; this.onto = 0; } else if (k < 0.66 || Math.abs(u) < 0.3) to = -Math.sign(u || this.g1()) * (0.60 + 0.28 * this.rnd()); else if (k < 0.82) to = 0.18 * this.g1(); else to = u * (0.80 + 0.35 * this.rnd()); to = clamp(to, -0.9, 0.9); const big = Math.abs(to - u); this.load.go(to, (0.85 + 0.65 * big) * (0.85 + 0.3 * this.rnd()) * this.o.tempo); this.hold = clamp(Math.exp(Math.log(13) + 0.6 * this.g1()), 4, 45) / this.o.restless; if (big > 0.5) this.stance(to); }
   newBreath() { this.Ti = this.norm(1.6, 0.18, 1.0); this.Te = this.norm(2.3, 0.3, 1.3); this.Tp = Math.max(0, 0.45 + 0.35 * this.g1()); this.A = this.norm(1, 0.16, 0.5); this.b0 = this.lift ?? 0; this.sp = 0; }
   // in, quickly, before a line; out for as long as it lasts
   inhale(T = 0.45) { this.bt = 0; this.Ti = T; this.Te = 2.2; this.Tp = 0.2; this.A = 1.25; this.b0 = this.lift; this.sp = 1; }
@@ -78,8 +78,12 @@ export class Alive {
   cue(name, at = 0.3, hand, size = 1) { if (GEST[name]) this.gesture(name, { at, hand, size }); else this.small(name, at, size); }
   // somebody is being listened to
   hear(secs, marks) { this.role = 'hear'; this.left = secs; this.gap = this.norm(7.21, 1.88, 3) * this.rnd(); for (const t of marks.end) if (this.rnd() < 0.34) this.nods.push({ at: t + 0.15 + 0.35 * this.rnd(), A: 2.4 + 2.6 * this.rnd(), f: 1.3 + 0.7 * this.rnd(), n: this.rnd() < 0.35 ? 2 : 1 }); if (this.rnd() < 0.3) this.tip(); }
+  // the eyes rest on one thing, then on another. Round (y0, p0), straying dy and dp; radians
+  rove(dt, y0, p0, dy, dp, slow = 1) { const F = this.rv ||= { t: 0, y: 0, p: 0 }; F.t -= dt; if (F.t < 0) { F.t = (0.9 + 1.2 * this.rnd() + 4.5 * this.rnd() ** 2) * slow; F.y = clamp(this.g1(), -2.4, 2.4); F.p = clamp(this.g1(), -1.8, 2.2); } return [y0 + F.y * dy, p0 + F.p * dp]; }
   side() { const k = this.rnd() < 0.5 ? 1 : -1; return [k * (11 + 12 * this.rnd()), this.rnd() < 0.6 ? 6 + 9 * this.rnd() : -3 * this.rnd()]; }
   tip() { this.tilt = [this.g1() * 3.2, this.g1() * 2.0]; }
+  // now and then the thumb goes over the fingers, or the hand closes and opens once
+  rubs(s) { const R = this.rb; return R && R.s === s ? R.a * Math.sin(PI * sat(R.t / R.T)) * (R.n ? 0.6 + 0.4 * Math.sin(2 * PI * R.n * R.t / R.T) : 1) : 0; }
   nod(A = 4, n = 1, at = 0) { this.nods.push({ at, A, f: 1.5, n }); }
   // what the head and the breath do by themselves. at: seconds from now when it shows most
   small(name, at = 0, z = 1) {
@@ -101,6 +105,8 @@ export class Alive {
   step(dt, idle, effort = 0) {
     this.hush ??= 0; const real = dt, live = 1 - 0.97 * this.hush; const o = this.out, T = this.o.tempo; dt *= live; this.t += dt; this.left -= dt; if (this.left < 0) this.role = null;
     // ---- weight
+    if (idle < 0.35) { this.way = (this.way || 0) + dt; if (this.load.to) this.load.go(0, 0.35); this.pend = null; for (const s of ['L', 'R']) { const f = this.foot[s]; f[0] = f[1] = f[2] = 0; } }
+    else if (idle > 0.8 && this.way > 0.45) { this.way = 0; this.hold = 0.12 + 0.35 * this.rnd(); this.onto = (this.last === 'L' ? 1 : -1) * (0.55 + 0.28 * this.rnd()); if (!this.role) { this.inhale(0.8); this.Te = 2.9; } }
     if (idle > 0.9) { this.hold -= dt; if (this.hold < 0) this.shift(); } this.load.step(dt); if (this.pend && this.load.x * (this.pend[0] === 'L' ? 1 : -1) < -0.38) { const [s, v] = this.pend; this.foot[s] = v; this.move[s] = true; this.pend = null; }   // not before the other leg has him
     this.fid -= dt; if (this.fid < 0) { this.fid = this.norm(50, 16, 15) / this.o.restless; this.fd = { t: 0, T: 1.6 + this.rnd(), x: (0.10 + 0.14 * this.rnd()) * (this.rnd() < 0.5 ? 1 : -1), z: 0.012 * this.g1() }; }
     let fx = 0, fz = 0; if (this.fd) { const F = this.fd; F.t += dt; const e = Math.sin(PI * sat(F.t / F.T)) ** 2; fx = F.x * e; fz = F.z * e; if (F.t > F.T) this.fd = null; }
@@ -108,6 +114,8 @@ export class Alive {
     o.sx = ml * idle; o.sz = (0.045 + ap + fz) * idle; o.turn = (1.6 * this.n(0.13, 7) + 0.9 * this.n(0.45, 8)) * idle; o.pitch = ap / 0.93 * 57.3 * idle; o.roll = -ml / 0.93 * 57.3 * idle;
     // ---- breath: in faster than out, a rest at the bottom, no two alike
     const k = 1 + 1.5 * effort; this.bt += dt * k; if (this.bt > this.Ti + this.Te + this.Tp) { this.bt = 0; this.newBreath(); } { const b = this.bt, s = (x) => x * x * (3 - 2 * x); this.lift = b < this.Ti ? this.b0 + (this.A - this.b0) * s(b / this.Ti) : b < this.Ti + this.Te ? this.A * (1 - s(Math.pow((b - this.Ti) / this.Te, this.sp ? 1 : 0.8))) : 0; }
+    // ---- what idle hands do
+    this.rbT = (this.rbT ?? 8 + 20 * this.rnd()) - dt; if (this.rbT < 0) { this.rbT = (16 + 34 * this.rnd()) / this.o.restless; this.rb = { t: 0, T: 0.9 + 1.1 * this.rnd(), a: 0.10 + 0.16 * this.rnd(), n: this.rnd() < 0.5 ? 2 : 0, s: this.rnd() < 0.5 ? 'L' : 'R' }; } if (this.rb && (this.rb.t += dt) > this.rb.T) this.rb = null;
     // ---- eyes that leave and come back
     this.gap -= dt; if (!this.away && this.gap < 0 && this.role) { const sp = this.role === 'speak'; this.away = { at: 0, T: sp ? this.norm(1.96, 0.32, 1) : this.norm(1.14, 0.27, 0.5), d: this.side() }; this.gap = sp ? this.norm(4.75, 1.39, 2) : this.norm(7.21, 1.88, 3); if (this.role === 'speak' && this.left < 2.4) this.away = null; }
     o.eye[0] = o.eye[1] = 0; if (this.away) { const w = this.away; w.at += dt; if (w.at > w.T) this.away = null; else { o.eye[0] = w.d[0]; o.eye[1] = w.d[1]; } }
