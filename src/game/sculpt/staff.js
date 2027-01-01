@@ -144,11 +144,26 @@ export function makeCivil(name, o) {
 }
 // inside of the mouth, teeth, tongue
 function mouthPaint(p, mw, ex, H, o) { const x = p.x - H.x, y = p.y - H.y, z = p.z - H.z; if (!p.hard && mw[P.HAIR] > 0 && z > 0.018 && y < 0.080) { mw[P.SKIN] += mw[P.HAIR]; mw[P.HAIR] = 0; } if (!p.hard && Math.abs(x) < 0.027 && y > 0.002 && y < 0.034 && z > 0.020 && faceOf(o.face || o)(x, y, z) < -0.0034) ex[2] = 1; if (mw[P.EYE] > 0.4 && y < 0.05) { ex[3] = 1; ex[2] = 0; } }
-const JF = { age: 0.12, wide: 0.97, hair: 0.0050, open: 1.12, lips: 1.10, chin: 0.9, cheek: 1.0, nose: { len: 0.96, wide: 1.06 }, recede: 0.0, hairline: 0.160 }, MF = { age: 0.95, wide: 1.06, jaw: 1.06, hair: 0.0030, open: 0.84, lips: 0.72, chin: 1.3, cheek: 1.1, brow: 1.4, nose: { len: 1.10, wide: 1.10, hump: 1 }, recede: 1.0, hairline: 0.170 };
+// Seven people, all made up. What is not said here is the average (face.js). open: how far the lids stand apart (the same
+// number as in render/skin.js). Jonah: long oval, high cheekbones, thin neck. Marcus: broad, heavy, a nose that has been
+// broken, folds and jowls. Irena: wide cheekbones over a small chin. Holt: narrow, hollow, a long chin and a thin high nose.
+export const FACES = {
+  jonah: { age: 0.12, open: 1.12, hair: 0.0050, hairline: 0.160, recede: 0, vault: [0.985, 1.0, 1.0], slope: -0.5, brow: 0.85, cheek: 1.15, hollow: 1.05, zyg: 0.985, jaw: 0.945, gonY: 4, chinW: 0.90, chinL: 1.02, chinF: 0.5, lips: 1.12, fold: 0.8, masseter: 0.7, neck: 0.925, throat: 1.15, nose: { wide: 1.05, tip: 1.06, bridge: 1.02, out: -0.5 }, ear: { out: 1.08, size: 0.98 } },
+  marcus: { age: 0.95, open: 0.84, hair: 0.0030, hairline: 0.172, recede: 1, vault: [1.045, 0.985, 0.985], slope: 2.2, occiput: -2, brow: 1.55, browW: 1.035, temple: 0.7, cheek: 1.0, malar: 0.6, hollow: 0.35, zyg: 1.05, jaw: 1.085, gonY: -1, chinW: 1.12, chinL: 1.0, chinF: -0.5, chin: 1.15, fat: 0.55, jowl: 1, sub: 0.85, masseter: 1.35, fold: 1.1, bag: 1.15, trough: 1.0, lips: 0.72, orbit: 0.8, hood: 1, neck: 1.055, neckF: 1, throat: 0.75, cords: 0.75, asym: 1, nose: { wide: 1.13, tip: 1.14, bridge: 1.18, hump: 1.5, bent: 1.5, up: -0.5, out: 0.5 }, ear: { size: 1.10, lobe: 1.28, out: 1.05, x: 67.5 } },
+  irena: { female: true, age: 0.34, open: 1.04, hair: 0.0066, hairline: 0.150, vault: [0.99, 0.985, 1.0], slope: -1.0, brow: 0.7, browW: 0.985, cheek: 1.25, malar: 0.6, hollow: 0.7, zyg: 1.02, jaw: 0.885, gonY: 6, chinW: 0.76, chinL: 0.95, chinF: 0.3, chin: 0.9, lips: 1.25, fold: 0.5, bag: 0.7, trough: 0.8, neck: 0.97, nose: { wide: 0.95, tip: 0.95, bridge: 0.90, hump: 0.7, up: 0.8, out: -1.0 }, ear: { out: 0.95 } },
+  holt: { age: 0.85, open: 0.9, hair: 0.0055, hairline: 0.168, recede: 1.0, vault: [0.965, 1.03, 1.02], slope: 1.0, occiput: 1, brow: 1.3, browW: 0.97, temple: 2.2, cheek: 1.5, malar: -1.4, hollow: 2.7, zyg: 0.98, jaw: 0.955, gonY: 1, chinW: 0.90, chinL: 1.13, chinF: 1.5, chin: 1.15, cleft: 1, masseter: 0.9, fold: 1.0, bag: 0.8, trough: 1.35, lips: 0.66, orbit: 1.4, hood: 0.3, neck: 0.945, neckF: -1, throat: 1.3, cords: 1.8, asym: 0.8, nose: { wide: 0.90, tip: 0.86, bridge: 0.94, hump: 2.0, up: -1.6, out: 1.6, root: 1.0 }, ear: { size: 1.06, lobe: 1.15, out: 1.1 } },
+  man1: { age: 0.2, open: 0.9, hair: 0.0055, hairline: 0.161, recede: 0.2, vault: [1.01, 0.985, 0.985], slope: 0.3, brow: 1.1, cheek: 1.05, malar: 0.8, hollow: 0.5, zyg: 1.025, jaw: 1.05, gonY: 0, chinW: 1.04, chinL: 0.95, fat: 0.3, mid: 1.6, lips: 1.5, fold: 0.9, masseter: 1.3, neck: 1.03, nose: { wide: 1.22, tip: 1.2, bridge: 1.2, root: -2.0, out: -2.0 }, ear: { size: 0.93, out: 0.9 } },
+  man2: { age: 0.62, open: 0.9, hair: 0.0055, hairline: 0.166, recede: 0.9, vault: [1.03, 0.97, 0.975], slope: -0.4, brow: 0.7, temple: 0.2, cheek: 0.6, malar: 1.8, hollow: -0.4, zyg: 1.04, jaw: 1.07, gonY: -3, chinW: 0.94, chinL: 0.91, chinF: -2.6, chin: 1.05, fat: 1.7, jowl: 0.9, sub: 1.2, masseter: 0.6, fold: 0.7, bag: 1.1, lips: 0.9, hood: 0.5, neck: 1.09, neckF: 3, throat: 0.2, cords: 0.2, nose: { wide: 1.04, tip: 1.14, bridge: 0.98, up: 2.0, out: -2.2, root: -1 }, ear: { size: 1.02, out: 1.3, lobe: 1.1 } },
+  woman1: { female: true, age: 0.10, open: 1.04, hair: 0.0066, hairline: 0.153, vault: [1.01, 0.97, 0.99], slope: -1.4, brow: 0.5, cheek: 0.8, malar: 1.2, hollow: 0.1, zyg: 1.02, jaw: 0.95, gonY: 4, chinW: 0.88, chinL: 0.89, fat: 0.55, mid: 0.8, lips: 1.5, fold: 0.5, bag: 0.4, trough: 0.6, neck: 0.98, nose: { wide: 1.10, tip: 1.06, bridge: 1.05, up: 1.6, out: -2.4, root: -1.2 }, ear: { size: 0.93, out: 0.85 } },
+};
+const JF = FACES.jonah, MF = FACES.marcus;
 export const JONAH0 = makeCivil('jonah0', { bulk: 0.97, ...JF });
 export const MARCUS0 = makeStaff('marcus0', { bulk: 1.07, belly: 0.026, patch: true, ...MF, mouth: true });
-export const MAN = makeCivil('man', { bulk: 1.02, age: 0.55, wide: 1.02, jaw: 1.03, hair: 0.0055, open: 0.9, lips: 0.9, brow: 1.15, nose: { len: 1.04, wide: 1.0 }, recede: 0.55, hairline: 0.163, coat: true });
-export const WOMAN = makeCivil('woman', { bulk: 0.90, age: 0.08, wide: 0.99, hair: 0.0066, open: 1.04, lips: 1.08, mouthW: 1.0, cheek: 0.95, chin: 0.9, nose: { len: 0.96, up: 0.4 }, hairline: 0.143, coat: true, female: true });
+export const MAN = makeCivil('man', { bulk: 1.02, ...FACES.holt, coat: true });
+export const WOMAN = makeCivil('woman', { bulk: 0.90, ...FACES.irena, coat: true });
+export const MAN1 = makeCivil('man1', { bulk: 1.02, ...FACES.man1, coat: true });
+export const MAN2 = makeCivil('man2', { bulk: 1.02, ...FACES.man2, coat: true });
+export const WOMAN1 = makeCivil('woman1', { bulk: 0.90, ...FACES.woman1, coat: true });
 export const JONAH = makeStaff('jonah', { bulk: 0.97, belly: 0.0, ...JF, hair: 0.0045, face: JF, bag: true });
 export const MARCUS = makeStaff('marcus', { bulk: 1.07, belly: 0.026, ...MF, face: MF, patch: true });
 void mix;

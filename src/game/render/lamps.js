@@ -57,8 +57,8 @@ vec3 skinN(float nl, vec3 L) { vec3 w = vec3(0.145, 0.115, 0.100); return mix(ve
 #ifdef HAIRKK
 // a strand is a thin thread: one narrow pale highlight drawn towards the root, one wide one in the colour of the hair
 // drawn towards the tip, and light that comes through it from behind
-vec3 gHair, gT; float gKK = 0.5;
-vec3 strand(vec3 L, vec3 V, vec3 N) { vec3 H = normalize(L + V); float a = dot(normalize(gT - N * 0.10), H), b = dot(normalize(gT + N * 0.16), H); return vec3(pow(max(0.0, 1.0 - a * a), 70.0) * 0.100) + gHair * (pow(max(0.0, 1.0 - b * b), 11.0) * 1.6 * mix(0.5, 1.25, gKK) + pow(max(0.0, -dot(L, V)), 6.0) * 1.1); }
+vec3 gHair, gT; float gKK = 0.5; vec2 gKN = vec2(70.0, 0.075);
+vec3 strand(vec3 L, vec3 V, vec3 N) { vec3 H = normalize(L + V); float a = dot(normalize(gT - N * 0.10), H), b = dot(normalize(gT + N * 0.16), H); return vec3(pow(max(0.0, 1.0 - a * a), gKN.x) * gKN.y) + gHair * (pow(max(0.0, 1.0 - b * b), 11.0) * 1.6 * mix(0.5, 1.25, gKK) + pow(max(0.0, -dot(L, V)), 6.0) * 1.1); }
 #endif
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 // one point-like lamp with a downward cone: returns irradiance colour and adds a GGX-ish highlight
@@ -116,7 +116,7 @@ void hallLight(vec3 P, vec3 N, vec3 Vd, float rough, out vec3 diff, out vec3 spe
 
       vec3 Hk = normalize(Lk + Vd); float ak = max(rough * rough, 0.02), nh = max(dot(N, Hk), 0.0), a2 = ak * ak, dk = nh * nh * (a2 - 1.0) + 1.0;
 #ifdef SSS
-      { float b1 = max(rough * rough * 0.45, 0.02), b2 = b1 * b1, db = nh * nh * (b2 - 1.0) + 1.0; spec += E * gSoft * 0.0022 * min(b2 / (3.1416 * db * db), 30.0); } /* the thin film of grease on top of the skin */
+      { float b1 = max(rough * rough * 0.45, 0.02), b2 = b1 * b1, db = nh * nh * (b2 - 1.0) + 1.0; spec += E * gSoft * 0.0015 * min(b2 / (3.1416 * db * db), 30.0); } /* the thin film of grease on top of the skin */
 #endif
       spec += E * min(a2 / (3.1416 * dk * dk), 30.0) * 0.05 * (1.0 + 5.0 * pow(1.0 - max(dot(Hk, Vd), 0.0), 5.0));
     }
@@ -155,7 +155,7 @@ ${o.fade ? `{ float nd = length(vWPl - cameraPosition); if (uNear > 0.5 && nd < 
   float aoL = ${o.ao || '1.0'};
   ${o.fill ? `{ vec3 R0, D; giAt(vWPl, wV, R0, D); ld += (vec3(0.060) + mix(R0, vec3(dot(R0, vec3(0.3, 0.5, 0.2))), 0.5) * 0.85) * (0.35 + 0.65 * max(dot(wN, wV), 0.0)) * ${o.fill.toFixed(2)}; }` : ''}   // what comes back from the walls on the side you look from, too fine for the baked light
   reflectedLight.indirectDiffuse += ld * material.diffuseColor * aoL * ${(o.gain ?? 1).toFixed(2)};
-  ${o.sss ? 'ls *= mix(1.0, 0.72, gSoft);' : ''}
+  ${o.sss ? 'ls *= mix(1.0, 0.66, gSoft);' : ''}
   reflectedLight.indirectSpecular += ls * aoL * ${(o.shine ?? 1).toFixed(2)};
 }`);
 }
