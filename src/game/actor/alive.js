@@ -53,7 +53,7 @@ export const GEST = {
   back:   { pts: [[0.24, -0.10, 0.16, 0.40, 0], [0.27, -0.05, 0.06, 0.26, 0.40]], X: [0.9, 0.2, -0.3], Y: [-0.1, -0.6, -0.8], grip: 0.62, chest: [0, 4, 0], head: [0, 6, 2] },                       // the thumb over the shoulder: over there, up there
   cuff:   { pts: [[0.07, -0.25, 0.24, 0.50, 0], [0.05, -0.26, 0.245, 0.22, 0.80]], X: [0.2, 1, -0.1], Y: [1, 0.1, -0.5], grip: 0.5, chest: [2.5, -3, 0], head: [7, -4, 0], other: [0.03, -0.29, 0.24] }, // his own other sleeve, pulled or pressed
   brow:   { pts: [[0.10, 0.10, 0.24, 0.62, 0], [0.035, 0.315, 0.13, 0.34, 0.9]], X: [0.35, 0.1, 0.93], Y: [0.74, -0.62, 0.26], grip: 0.3, chest: [3, 0, 0], head: [7, 0, 2], face: [0.058, 0.032, 0.138] },   // thumb and finger to the brow: tired. face: where on the head, so that it finds it however the head is held; from the side, the mouth stays free
-  nape:   { pts: [[0.24, 0.06, 0.16, 0.60, 0], [0.085, 0.235, -0.06, 0.40, 1.2]], X: [0.5, 0.5, -0.5], Y: [0.8, -0.6, 0.3], grip: 0.25, chest: [-1, 3, 0], head: [6, 8, -5] },                       // hand on the back of the neck
+  nape:   { pts: [[0.20, 0.20, 0.24, 0.60, 0], [0.045, 0.255, -0.065, 0.40, 1.2]], X: [0.5, 0.5, -0.5], Y: [0.85, -0.05, 0.3], grip: 0.25, chest: [-1, 3, 0], head: [6, 8, -5], face: [0.01, -0.01, -0.097], pole: [0.85, 0.25, 0.45] },                       // hand on the back of the neck
 };
 // in the rig the same axis comes out of the back of the left hand and out of the palm of the right one
 const back = (X, m) => m > 0 ? X : [X[0], -X[1], -X[2]];
@@ -129,14 +129,15 @@ export class Alive {
     this.doing(real, o); dt = real;
     // ---- the hands
     for (const g of this.q) g.at -= dt; o.chest[0] = o.chest[1] = o.chest[2] = 0; if (!this.g) { const i = this.q.findIndex((g) => g.at < g.G.pts[0][3] * T + g.G.pts[1][3]); if (i >= 0) { this.g = this.q.splice(i, 1)[0]; const H = this.g.hand, O = H === 'L' ? 'R' : 'L'; if (this.only) this.g.hand = this.only; else if (this.held?.[H] && !this.held[O]) this.g.hand = O; this.g.t = 0; this.g.k = new Ramp(0); } }
-    if (this.g) { const g = this.g, [a, b] = g.G.pts, ta = a[3] * T, tb = ta + b[3], tc = tb + (g.hold ?? b[4]); g.t += dt; const s = (x) => { x = sat(x); return x * x * x * (10 - 15 * x + 6 * x * x); }; g.u = s((g.t - ta) / b[3]); g.on = g.t < tc; if (!g.fin && !g.on) { g.fin = true; } const e = s(g.t / tb) * (1 - s((g.t - tc) / (0.75 * T))); for (let i = 0; i < 3; i++) { o.chest[i] = g.G.chest[i] * e * (i && g.hand === 'R' ? -1 : 1); o.head[i] += g.G.head[i] * e * (i && g.hand === 'R' ? -1 : 1); } if (g.t > tc + 1.0 * T) this.g = null; }
+    // from the face or the neck the hand leaves the way it came (bk: seconds for that)
+    if (this.g) { const g = this.g, [a, b] = g.G.pts, ta = a[3] * T, tb = ta + b[3], tc = tb + (g.hold ?? b[4]); g.t += dt; const s = (x) => { x = sat(x); return x * x * x * (10 - 15 * x + 6 * x * x); }; { const bk = g.G.face ? 0.42 * T : 0; g.u = s((g.t - ta) / b[3]) * (bk ? 1 - s((g.t - tc) / bk) : 1); g.on = g.t < tc + bk * 0.85; } if (!g.fin && !g.on) { g.fin = true; } const e = s(g.t / tb) * (1 - s((g.t - tc) / (0.75 * T))); for (let i = 0; i < 3; i++) { o.chest[i] = g.G.chest[i] * e * (i && g.hand === 'R' ? -1 : 1); o.head[i] += g.G.head[i] * e * (i && g.hand === 'R' ? -1 : 1); } if (g.t > tc + 1.0 * T) this.g = null; }
     return o;
   }
   // what the gesturing hand wants: place from the breastbone, or null. s: 'L' | 'R'
   want(s) {
     const g = this.g; if (!g || !g.on || g.G.other && (this.held?.L || this.held?.R)) return null; const m = s === 'L' ? 1 : -1, [a, b] = g.G.pts;
     if (g.hand !== s) { if (!g.G.other) return null; const p = g.G.other; return { p: [m * p[0], p[1], p[2]], X: back([0.3, 0.9, 0], m), Y: [m * 0.9, 0, -0.5], grip: 0.3, m }; }
-    const z = g.size, h = this.n(0.3, 21) * 0.008; return { p: [m * (a[0] + (b[0] - a[0]) * g.u * z) + h, a[1] + (b[1] - a[1]) * g.u * z + h * 0.7, a[2] + (b[2] - a[2]) * g.u * z], X: back(g.G.X, m), Y: [m * g.G.Y[0], g.G.Y[1], g.G.Y[2]], grip: g.G.grip + 0.05 * this.n(0.4, 22), wrist: g.G.other ? g.u : 0, face: g.G.face, u: g.u, m };
+    const z = g.size, h = this.n(0.3, 21) * 0.008; return { p: [m * (a[0] + (b[0] - a[0]) * g.u * z) + h, a[1] + (b[1] - a[1]) * g.u * z + h * 0.7, a[2] + (b[2] - a[2]) * g.u * z], X: back(g.G.X, m), Y: [m * g.G.Y[0], g.G.Y[1], g.G.Y[2]], grip: g.G.grip + 0.05 * this.n(0.4, 22), wrist: g.G.other ? g.u : 0, face: g.G.face, pole: g.G.pole, u: g.u, m };
   }
 }
 // where phrases start and end, from the sounds of the line (faceact.sounds)
