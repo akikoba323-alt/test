@@ -9,7 +9,7 @@ export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) /
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const K = Math.PI, at = (z, off = 0, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 // a hand on a thing that is somewhere in the world. X, Y: see people.js, in the body's own left, up and forward
-export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); };
+export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); b.hand[s].free = 0; };
 // somebody who comes along behind the player, along the way he went
 export function tail(st, p, gap = 1.1) {
   const T = [], h = st.g.hero; let wait = 0; const o = { on: true, gap }; return Object.assign(o, { step(dt) {
@@ -56,3 +56,14 @@ export const between = (st, a, b, side = 1) => {
     two({ o = 1.6, y = -0.10, dy = -0.16, fov = 40, k = 0.5, push = 0.01 } = {}) { const { p, q, c } = at2(), m = p.clone().lerp(q, k); cutTo(st, m.clone().addScaledVector(c, o).setY(m.y + y), m.clone().setY(m.y + dy), fov, push); },
   };
 };
+// A receiver against a head (i: -1 his right ear, 1 his left). The ear is 7 cm beside the middle of the head and 8 above its joint; the far cup lies before the
+// corner of the mouth. p, q: the receiver, h: where the hand has it, nearer to the mouth; its x runs from the mouth to the ear, its y away from the head. N, F: palm and fingers of the hand that holds it:
+// his own, along the cheek with the thumb behind, or that of somebody who stands in front of him and holds it there
+const em = new THREE.Matrix4(), ez = V();
+export const atEar = (b, i, o = {}, other = false) => { const m = b.b.head.matrixWorld, X = o.X ||= V(), Y = o.Y ||= V(), p = o.p ||= V(), F = o.F ||= V(), N = o.N ||= V(); X.set(i * 0.10, 0.68, -0.72).transformDirection(m); Y.set(i, -0.05, 0.10).transformDirection(m); Y.addScaledVector(X, -Y.dot(X)).normalize(); ez.crossVectors(X, Y); (o.q ||= new THREE.Quaternion()).setFromRotationMatrix(em.makeBasis(X, Y, ez));
+  p.set(i * 0.072, 0.082, -0.010).applyMatrix4(m).addScaledVector(X, -0.085).addScaledVector(Y, 0.034); if (other) F.set(i * 0.10, -0.12, -0.98); else F.set(-i * 0.30, 0.90, -0.35); F.transformDirection(m); N.copy(Y).negate(); (o.h ||= V()).copy(p).addScaledVector(X, other ? 0 : -0.022); return o; };
+// the hand round the grip of it: P the middle of the receiver, F and N in the world
+const own = (b, v) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [c * v.x - s * v.z, v.y, s * v.x + c * v.z]; }, gp = V(), gf = V(), gn = V();
+export const clasp = (b, s, P, F, N, k, grip) => { gf.copy(F).normalize(); gn.copy(N).addScaledVector(gf, -N.dot(gf)).normalize(); gp.copy(P).addScaledVector(gf, -0.007).addScaledVector(gn, -0.034); const n = own(b, gn); if (s === 'L') for (let i = 0; i < 3; i++) n[i] = -n[i]; grab(b, s, gp, n, own(b, gf.negate()), k, grip); };
+// where the middle of something that thick is in a hand as it is now
+export const inHand = (b, s, out) => out.set(s === 'L' ? -0.034 : 0.034, -0.082, 0).applyMatrix4(b.b['hand' + s].matrixWorld);

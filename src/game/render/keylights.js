@@ -8,7 +8,7 @@ export class KeyLights {
   constructor(renderer, lamps, size = 1024) {
     quadTest(renderer); this.r = renderer; this.size = size; const d = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
     this.rt = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rt.scissorTest = true; { const e = new THREE.DepthTexture(size * COLS, size * ROWS, THREE.UnsignedIntType); this.rs = new THREE.WebGLRenderTarget(size * COLS, size * ROWS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: e, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.rs.scissorTest = true; } lampU.tKey.value = d; lampU.uKTex.value = 1 / size;
-    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.actors = []; this.extra = []; this.skin = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
+    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.solid = []; this.crowd = []; this.actors = []; this.skin = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.turn = 0;
     this.lamps = lamps.map((l) => this.make(l));
     this.slots = new Array(N).fill(null);
   }
@@ -28,9 +28,18 @@ export class KeyLights {
   // root: set pieces drawn with the set material; crowds: Horde instances
   cast(root, mat, crowds = []) { this.solid = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh && o.material === mat && !o.userData.noCast) this.solid.push(o); }); this.crowd = crowds; this.still = this.solid.map((o) => ({ o, s: this.sign(o) })); this.moving = []; }
   // where a piece stands and whether it is there at all; a piece that ever changes stops being part of the still set
-  sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14]]; }
-  // whole floors are shown and hidden now and then: that is not moving
-  sift() { let hit = false; for (let i = this.still.length - 1; i >= 0; i--) { const q = this.still[i], n = this.sign(q.o); if (n.some((v, k) => k && Math.abs(v - q.s[k]) > 1e-5) || (n[0] !== q.s[0] && (q.n = (q.n || 0) + 1) > 5)) { this.moving.push(q.o); this.still.splice(i, 1); hit = true; } else if (n[0] !== q.s[0]) { q.s = n; hit = true; } } if (hit) for (const k of this.lamps) k.kept = -1; }
+  sign(o) { const e = o.matrixWorld.elements; let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; return [v ? 1 : 0, e[0], e[2], e[5], e[12], e[13], e[14], o.userData.form ? o.userData.form() : o.userData.ver || 0]; }   /* ver: counted up by whoever changes the shape of a piece; form: asks it for its shape, coarsely */
+  // whether a piece that moves can throw a shadow in the light of this lamp at all
+  near(o, k) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return _p.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(k.p) < k.l.range + g.boundingSphere.radius * 1.5 + 0.5; }
+  // whole floors and rooms are shown and hidden now and then, all through the story: that is not moving. Only what blinks
+  // (again and again within a second) is. And what has been put down and left alone for three seconds belongs to the still set
+  // again, or after an hour every box somebody has touched would be drawn into every lamp, every time
+  sift() {
+    const T = this.turn, ch = []; for (let i = this.still.length - 1; i >= 0; i--) { const q = this.still[i], n = this.sign(q.o), see = n[0] !== q.s[0]; if (see) q.n = T - (q.at ?? -999) < 40 ? q.n + 1 : 1; if (n.some((v, k) => k && Math.abs(v - q.s[k]) > 1e-5) || (see && q.n > 5)) { q.s = n; q.t = T; this.moving.push(q.o); (this.was ||= new Map()).set(q.o, q); this.still.splice(i, 1); ch.push(q.o); } else if (see) { q.s = n; q.at = T; ch.push(q.o); } }
+    if (this.was && T % 30 === 0) for (let i = this.moving.length - 1; i >= 0; i--) { const o = this.moving[i], q = this.was.get(o); if (!q || q.back > 5 || (o.morphTargetInfluences?.length && !o.userData.form)) continue; const n = this.sign(o); if (n.some((v, k) => Math.abs(v - q.s[k]) > 1e-5)) { q.s = n; q.t = T; } else if (T - q.t > 180 && n[0]) { q.back = (q.back || 0) + 1; q.n = 0; this.moving.splice(i, 1); this.still.push(q); ch.push(o); } }
+    // only the lamps that reach a piece have to look at it again
+    for (const o of ch) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); _p.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); const r = g.boundingSphere.radius * 1.5; for (const k of this.lamps) if (k.kept >= 0 && _p.distanceTo(k.p) < k.l.range + r) k.kept = -1; }
+  }
   put(rt, x, y) { rt.viewport.set(x, y, this.size, this.size); rt.scissor.set(x, y, this.size, this.size); this.r.setRenderTarget(rt); }
   proxy(a) { // the coarse caster that wears the same skeleton
     let p = a.userData.shade; if (p === undefined) { const t = a.geometry.userData.shade; p = null; if (t) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(k, a.geometry.attributes[k]); g.setIndex(new THREE.BufferAttribute(t, 1)); p = new THREE.SkinnedMesh(g, this.skin); p.skeleton = a.skeleton; p.bindMatrix.copy(a.bindMatrix); p.bindMatrixInverse.copy(a.bindMatrixInverse); p.frustumCulled = false; p.matrixAutoUpdate = false; } a.userData.shade = p; }
@@ -44,11 +53,12 @@ export class KeyLights {
   }
   draw(k) {
     const { r, rt, rs, size } = this, x = (k.slot % COLS) * size, y = Math.floor(k.slot / COLS) * size, S = this.scene, gl = r.getContext();
-    if (k.root) { this.put(rt, x, y); r.clear(false, true, false); S.children.length = 0; for (const o of k.own) if (this.sign(o)[0]) S.children.push(o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; this.people(k); return; }
+    // a lamp that hangs in the cage travels with the cage: seen from it the cage stands still, until a gate is moved
+    if (k.root) { const R = k.root.matrixWorld.elements; let h = 0; for (let i = 0; i < k.own.length; i++) { const q = this.sign(k.own[i]); h = (h * 31 + q[0] * 7 + Math.round((q[4] - R[12]) * 400) * 3 + Math.round((q[5] - R[13]) * 400) * 5 + Math.round((q[6] - R[14]) * 400) * 11 + Math.round(q[1] * 400) * 13 + Math.round(q[2] * 400) * 17) | 0; } if (h !== k.seal) { k.seal = h; k.kept = -1; } }
     // the set does not move, so its depth is drawn once per lamp and copied
-    if (k.kept !== k.slot) { this.put(rs, x, y); r.clear(true, true, false); S.children.length = 0; for (const q of this.still) if (q.s[0]) S.children.push(q.o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; for (const q of this.lamps) if (q !== k && q.kept === k.slot) q.kept = -1; k.kept = k.slot; }
+    if (k.kept !== k.slot) { this.put(rs, x, y); r.clear(true, true, false); S.children.length = 0; if (k.root) { for (const o of k.own) if (this.sign(o)[0]) S.children.push(o); } else for (const q of this.still) if (q.s[0]) S.children.push(q.o); S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; for (const q of this.lamps) if (q !== k && q.kept === k.slot) q.kept = -1; k.kept = k.slot; }
     this.put(rt, x, y); const F = (t) => r.properties.get(t).__webglFramebuffer; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F(rs)); gl.blitFramebuffer(x, y, x + size, y + size, x, y, x + size, y + size, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F(rt));
-    S.children.length = 0; for (const o of this.moving) if (this.sign(o)[0]) S.children.push(o); for (const o of this.extra) if (o.visible) S.children.push(o); if (S.children.length) { S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; }
+    if (k.root) { this.people(k); return; } S.children.length = 0; for (const o of this.moving) if (this.sign(o)[0] && this.near(o, k)) S.children.push(o); if (S.children.length) { S.overrideMaterial = this.mat; r.render(S, k.c); S.overrideMaterial = null; }
     this.people(k);
     for (const h of this.crowd) { h.depth(true); S.children.push(h.group); } if (this.crowd.length) r.render(S, k.c); for (const h of this.crowd) h.depth(false); S.children.length = 0;
   }
@@ -56,6 +66,9 @@ export class KeyLights {
   update(cam, every = false) {
     this.sift();
     const [fresh, near] = this.pick(cam), r = this.r, t = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; const todo = new Set(every ? near : fresh); if (!every) { const n = near.length, t = this.turn++; todo.add(near[0]); todo.add(near[1 + t % Math.min(3, n - 1)]); if (n > 4) todo.add(near[4 + t % (n - 4)]); for (const k of near) if (k.spare && this.sway(k)) todo.add(k); }
-    for (const k of todo) if (k) this.draw(k); r.autoClear = ac; r.setRenderTarget(t);
+    // a lamp that comes into reach needs the whole set drawn once. Going round a corner that can be three or four of them:
+    // the nearest goes first, the others are dark for the picture or two until it is their turn. After a cut all are done at once
+    const held = this.held ||= []; if (!every && fresh.length < 5) { let n = 0; for (const k of near) if (!k.root && !k.spare && k.kept !== k.slot) { if (!n++) todo.add(k); else { todo.delete(k); if (held[k.slot] !== k) lampU.uKC.value[k.slot].w = 0; } } }
+    for (const k of todo) if (k) { this.draw(k); held[k.slot] = k; } r.autoClear = ac; r.setRenderTarget(t);
   }
 }

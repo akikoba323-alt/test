@@ -20,17 +20,18 @@ export function foldUniforms(kind) {
 const v3 = (v) => `vec3(${v.x.toFixed(6)}, ${v.y.toFixed(6)}, ${v.z.toFixed(6)})`, tube = (name, a, b, c) => { const J = makeRig().J, U = limb(J[a], J[b], 1), L = limb(J[b], J[c], 1), n = U.ax.clone().add(L.ax).normalize(); return `vec3 ${name}(vec3 p) { vec3 u = p - ${v3(U.A)}, l = p - ${v3(L.A)}; float w = smoothstep(-0.035, 0.035, dot(l, ${v3(n)})); vec2 q = mix(vec2(dot(u, ${v3(U.out)}), dot(u, ${v3(U.fr)})), vec2(dot(l, ${v3(L.out)}), dot(l, ${v3(L.fr)})), w); return vec3(mix(dot(u, ${v3(U.ax)}), ${U.len.toFixed(6)} + dot(l, ${v3(L.ax)}), w), atan(q.x, q.y), length(q)); }\n`; };
 export const FOLD_GLSL = `uniform sampler2DArray tCloth; uniform vec3 uFoldT, uFoldA, uFoldL;
 ${tube('armC', 'uarmL', 'farmL', 'handL')}${tube('legC', 'thighL', 'shinL', 'footL')}
-vec3 relief(float layer, vec2 uv) { // slope across the screen in both directions, and depth, in metres
-  vec2 dx = dFdx(uv), dy = dFdy(uv); dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5); const vec2 sz = vec2(${W}.0, ${H}.0); float kx = max(1.0, 1.3 / max(length(dx * sz), 1e-5)), ky = max(1.0, 1.3 / max(length(dy * sz), 1e-5)); if (kx > 400.0 || ky > 400.0) return vec3(0.0);
+float gCrease = 0.0;   // how the slope changes here: above 0 at the bottom of a fold, below 0 on its ridge
+vec4 relief(float layer, vec2 uv, float pm) { // slope across the screen in both directions, and depth, in metres; and how sharply it is bent. pm: metres to a pixel
+  vec2 dx = dFdx(uv), dy = dFdy(uv); dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5); const vec2 sz = vec2(${W}.0, ${H}.0); float kx = max(1.0, 1.3 / max(length(dx * sz), 1e-5)), ky = max(1.0, 1.3 / max(length(dy * sz), 1e-5)); if (kx > 400.0 || ky > 400.0) return vec4(0.0);
   #define RT(o) textureGrad(tCloth, vec3(uv + (o), layer), dx, dy).r
-  return vec3((RT(dx * kx) - RT(-dx * kx)) / (2.0 * kx), (RT(dy * ky) - RT(-dy * ky)) / (2.0 * ky), RT(vec2(0.0))) * 0.01;
+  float a = RT(dx * kx), b = RT(-dx * kx), c = RT(dy * ky), d = RT(-dy * ky), e = RT(vec2(0.0)); return vec4((a - b) / (2.0 * kx), (c - d) / (2.0 * ky), e, ((a + b - 2.0 * e) / kx + (c + d - 2.0 * e) / ky) / max(pm, 1e-5)) * 0.01;
 }
 // coat: how much of this point is a long coat, which covers the thighs
 vec3 folds(vec3 p, float coat) {
-  vec3 pa = vec3(abs(p.x), p.yz), a = armC(pa), l = legC(pa); float sd = step(p.x, 0.0), arm = smoothstep(0.0, 0.05, a.x) * (1.0 - smoothstep(0.086, 0.104, a.z)) * smoothstep(0.125, 0.15, pa.x), leg = smoothstep(0.075, 0.115, l.x) * (1.0 - coat) * (1.0 - arm) * step(p.y, 0.92), tr = (1.0 - arm) * (1.0 - leg); vec3 r = vec3(0.0);
-  if (tr > 0.01) { float v = (uFoldT.y - p.y) * uFoldT.z; if (v > 0.0 && v < 1.0) r += relief(uFoldT.x, vec2(atan(p.x, p.z) * 0.15915494, v)) * tr; }
-  if (arm > 0.01) { float v = (uFoldA.y + a.x) * uFoldA.z; if (v > 0.0 && v < 1.0) r += relief(uFoldA.x + sd, vec2(a.y * 0.15915494, v)) * arm; }
-  if (leg > 0.01) { float v = (uFoldL.y + l.x) * uFoldL.z; if (v > 0.0 && v < 1.0) r += relief(uFoldL.x + sd, vec2(l.y * 0.15915494, v)) * leg; }
-  return r;
+  vec3 pa = vec3(abs(p.x), p.yz), a = armC(pa), l = legC(pa); float sd = step(p.x, 0.0), arm = smoothstep(0.0, 0.05, a.x) * (1.0 - smoothstep(0.086, 0.104, a.z)) * smoothstep(0.125, 0.15, pa.x), leg = smoothstep(0.075, 0.115, l.x) * (1.0 - coat) * (1.0 - arm) * step(p.y, 0.92), tr = (1.0 - arm) * (1.0 - leg), pm = length(fwidth(p)) * 0.7; vec4 r = vec4(0.0);
+  if (tr > 0.01) { float v = (uFoldT.y - p.y) * uFoldT.z; if (v > 0.0 && v < 1.0) r += relief(uFoldT.x, vec2(atan(p.x, p.z) * 0.15915494, v), pm) * tr; }
+  if (arm > 0.01) { float v = (uFoldA.y + a.x) * uFoldA.z; if (v > 0.0 && v < 1.0) r += relief(uFoldA.x + sd, vec2(a.y * 0.15915494, v), pm) * arm; }
+  if (leg > 0.01) { float v = (uFoldL.y + l.x) * uFoldL.z; if (v > 0.0 && v < 1.0) r += relief(uFoldL.x + sd, vec2(l.y * 0.15915494, v), pm) * leg; }
+  gCrease = r.w; return r.xyz;
 }
 `;
