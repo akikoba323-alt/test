@@ -15,13 +15,14 @@ function bar(a, b, r1, r2, flat, up, o) {
   return custom([min(a.x, b.x) - R, min(a.y, b.y) - R, min(a.z, b.z) - R, max(a.x, b.x) + R, max(a.y, b.y) + R, max(a.z, b.z) + R], (x, y, z) => { const dx = x - a.x, dy = y - a.y, dz = z - a.z, t = dx * ax.x + dy * ax.y + dz * ax.z, k = max(0, min(1, t / L)), e = t - k * L; return (hypot((dx * n.x + dy * n.y + dz * n.z) / flat, dx * sd.x + dy * sd.y + dz * sd.z, e) - (r1 + (r2 - r1) * k)) * min(1, flat * 1.04); }, o);
 }
 // where the skin is open, 0..1 (hand frame, mm): a long tear down the back of the forearm, a bite on the edge of the hand, scraped knuckles, raw tips
+let rubbed = 0;                                        // 1 at the last joint of a finger: what bleeds there is rubbed off and dries
 function open(rig, F, x, y, z) {
-  const q = F.in(x, y, z), n = noise3(x * 90, y * 90, z * 90) * 0.5 + noise3(x * 240, y * 240, z * 240) * 0.3; let w = 0;
+  const q = F.in(x, y, z), n = noise3(x * 90, y * 90, z * 90) * 0.5 + noise3(x * 240, y * 240, z * 240) * 0.3; let w = 0, tip = 0;
   { const u = (q.y - 122) / 58, c = 5 + 7 * sin(q.y * 0.045), v = (q.z - c - 4 * noise3(q.y * 0.035, 7, 1)) / ((8.0 + 6.5 * noise3(q.y * 0.045, 2, 9)) * Math.sqrt(max(0.02, 1 - u * u))); if (q.x > 6 && abs(u) < 1) w = max(w, sm(1.05, 0.72, abs(v) + n * 0.26) * sm(0, 0.10, 1 - abs(u))); }
   { const r = hypot(q.y + 38, q.x) / 17; if (q.z < -14) for (let i = 0; i < 7; i++) for (const g of [0.42, PI - 0.42]) { const t = g + (i - 3) * 0.27, d = hypot(q.x - cos(t) * 15.5, q.y + 38 - sin(t) * 15.5) / (2.1 + 0.9 * abs(sin(i * 7.1 + g))); w = max(w, sm(1.25, 0.7, d + n * 0.3) * (r < 2 ? 1 : 0)); } }
   for (const [k, r] of [['f1aL', 5.0], ['f2aL', 7.0], ['f3aL', 5.5], ['f2bL', 4.2], ['f3bL', 3.6]]) { const p = F.in(rig.J[k].x, rig.J[k].y, rig.J[k].z), d = hypot(q.y - p.y, q.z - p.z) / r; if (q.x > p.x + 3) w = max(w, sm(1.15, 0.62, d + n * 0.5) * 0.85); }
-  for (const [k, r] of [['f1bL', 6.2], ['f2bL', 8.4], ['f3bL', 7.2], ['f4bL', 4.6], ['thbL', 6.0]]) { const p = rig.tip[k], a = rig.J[k], t = F.in(p.x, p.y, p.z), b = F.in(a.x, a.y, a.z), d = t.clone().sub(b).normalize(), s = q.clone().sub(t).dot(d); if (hypot(q.x - t.x, q.y - t.y, q.z - t.z) < 22) w = max(w, sm(-r * 0.75, r * 0.35, s + n * 4.5)); }
-  return w;
+  for (const [k, r] of [['f1bL', 6.2], ['f2bL', 8.4], ['f3bL', 7.2], ['f4bL', 4.6], ['thbL', 6.0]]) { const p = rig.tip[k], a = rig.J[k], t = F.in(p.x, p.y, p.z), b = F.in(a.x, a.y, a.z), d = t.clone().sub(b).normalize(), s = q.clone().sub(t).dot(d); if (hypot(q.x - t.x, q.y - t.y, q.z - t.z) < 22) { const e = sm(-r * 0.75, r * 0.35, s + n * 7.5) * sm(-0.55, 0.05, n + 0.25 * noise3(x * 520, y * 520, z * 520)); w = max(w, e); tip = max(tip, sm(-r * 2.2, -r * 0.6, s)); } }
+  rubbed = tip; return w;
 }
 export const DEADARM = {
   name: 'deadarm',
@@ -45,11 +46,11 @@ export const DEADARM = {
     { const g = N[1], P = g.pos, c = rig.tip.f3bL, a = rig.J.f3bL, d = c.clone().sub(a).normalize(); let hi = -9; const t = (i) => (P[i] - c.x) * d.x + (P[i + 1] - c.y) * d.y + (P[i + 2] - c.z) * d.z; for (let i = 0; i < P.length; i += 3) hi = max(hi, t(i)); for (let i = 0; i < P.length; i += 3) { const s = (P[i] - c.x) * F.Z.x + (P[i + 1] - c.y) * F.Z.y + (P[i + 2] - c.z) * F.Z.z, cut = hi - 0.0052 - s * 0.55 + noise3(s * 900, 1, 2) * 0.0008, e = t(i) - cut; if (e > 0) { P[i] -= d.x * e; P[i + 1] -= d.y * e; P[i + 2] -= d.z * e; } } } return N;
   },
   paint(p, mw, ex, rig) {
-    const F = this.F ||= frame(rig), q = F.in(p.x, p.y, p.z), n = noise3(p.x * 30, p.y * 30, p.z * 30), n2 = noise3(p.x * 110, p.y * 110, p.z * 110), w = mw[Z.TEETH] > 0.5 ? 0 : open(rig, F, p.x, p.y, p.z) * (mw[Z.SHIRT] < 0.5 ? 1 : 0);
+    const F = this.F ||= frame(rig), q = F.in(p.x, p.y, p.z), n = noise3(p.x * 30, p.y * 30, p.z * 30), n2 = noise3(p.x * 110, p.y * 110, p.z * 110), w = mw[Z.TEETH] > 0.5 ? 0 : open(rig, F, p.x, p.y, p.z) * (mw[Z.SHIRT] < 0.5 ? 1 : 0), dry = mw[Z.TEETH] > 0.5 ? 0 : rubbed;
     if (w > 0.35) { const k = min(1, (w - 0.35) * 4); for (let i = 0; i < 8; i++) mw[i] *= 1 - k; mw[Z.FLESH] += k; ex[3] = k; }
     // old blood: thick on the fingers, run back along the arm because the hands were up; round every hole
-    const run = max(0, noise3(q.z * 0.11, q.x * 0.11, q.y * 0.016 + 4)) * sm(190, 20, q.y); ex[2] = max(0, min(1, max(w * 1.15 + n2 * 0.25, 0.86 * sm(-52, -128, q.y) + n * 0.30 + n2 * 0.18, run * 1.25 + n2 * 0.22 - 0.08, mw[Z.TEETH] > 0.5 ? 0.35 + n2 * 0.5 : 0)));
-    ex[1] = max(0, min(1, 0.42 + n * 0.5 + n2 * 0.2 + 0.35 * sm(-60, -140, q.y))); ex[0] = 0;
+    const run = max(0, noise3(q.z * 0.11, q.x * 0.11, q.y * 0.016 + 4)) * sm(190, 20, q.y); ex[2] = max(0, min(1, max(w * 1.15 + n2 * 0.25, 0.86 * sm(-52, -128, q.y) + n * 0.30 + n2 * 0.18, run * 1.25 + n2 * 0.22 - 0.08, mw[Z.TEETH] > 0.5 ? 0.35 + n2 * 0.5 : 0))); if (dry > 0) ex[2] = ex[2] * (1 - dry) + dry * min(ex[2], 0.60 + 0.26 * noise3(p.x * 210, p.y * 210, p.z * 210) + 0.10 * w);
+    ex[1] = max(0, min(1, 0.42 + n * 0.5 + n2 * 0.2 + 0.35 * sm(-60, -140, q.y) + 0.30 * dry)); ex[0] = 0;
   },
   displace(p, rig) {
     const F = this.F ||= frame(rig), q = F.in(p.x, p.y, p.z); if (p.m[Z.SHIRT] > 0.5) return noise3(p.x * 34, p.y * 26, p.z * 34) * 0.0011; if (p.m[Z.TEETH] > 0.5) return noise3(p.x * 300, p.y * 60, p.z * 300) * 0.00012;
