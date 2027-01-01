@@ -26,6 +26,7 @@ const count = (st) => (b, k, dt) => { // a pencil beating along the rows
   b.look.yaw = -sweep * 0.018; b.look.pitch = 0.02 + beat * 0.02;
 };
 
+const REST = { irena: 'focus', holt: 'stern', woman1: 'tired', man1: 'tired', man2: 'worry' }, HEAR = { worry: 'worry', fear: 'worry', sad: 'sad', angry: 'doubt', stern: 'focus', wry: 'warm', warm: 'warm', doubt: 'doubt' };
 export class Story {
   constructor(g) { this.g = g; this.reset(); }
   reset(from = 'start') {
@@ -35,7 +36,15 @@ export class Story {
     this.timers = []; this.pen = null; this.turn = 0; hero.b.faceO = null; hero.talk = 0; for (const n of Object.values(this.g.people)) n.b.group.visible = false; const up = ORDER.includes(from); if (up) { stageAbove(this, from); this.shot = null; } else { hero.wear(1); mate.wear(1); hero.canLight = true; mate.noBoard = false; this.g.clip.visible = true; this.g.attack.gone = false; stage.home(CAGE, 0); ground.lift = 0; ground.zMin = undefined; ground.zLow = undefined; this.g.uCut.set(0.001, 1); hero.b.group.visible = true; if (from !== 'lower') this.place(from); }
     this.run = up ? this.whole(from) : from === 'lower' ? this.script() : this.after(from); this.cond = null; this.started = false;
   }
-  say(who, text, hold) { const d = (hold ?? dur(text)), g = this.g; g.ui.say(who, text, d); { const b = this.mouth(who), A = act(text); if (b) (b.fa ||= new FaceAct(b.seed)).speak(A.kana, d, A.mood, A.k); } if (who === M) g.mate.talk = d; else if (who === J) g.hero.talk = d; else if (WHO[who]) g.people[WHO[who]].talk = d; else if (who === '男性職員') { const h = g.hero.pos, a = g.people.man1, b = g.people.man2; (Math.abs(a.pos.z - h.z) < Math.abs(b.pos.z - h.z) ? a : b).talk = d; } return d; }
+  // faces of the people who are not talking: what they carry around with them, and what the moment does to them
+  react(dt) {
+    const g = this.g, C = this.clinch, F = (b) => (b.fa ||= new FaceAct(b.seed)), all = [[g.hero.b, 'tired'], [g.mate.b, 'tired'], ...Object.entries(g.people).filter(([, p]) => p.b.group.visible).map(([n, p]) => [p.b, REST[n] || 'flat'])];
+    for (const [b, m] of all) F(b).rest(m); const q = this.quake || 0, hit = q > (this.q0 || 0) + 0.2; this.q0 = q;
+    if (hit) for (const [b] of all) { const f = F(b); if (!f.talking) { f.feel('shock', 0.55 + (b.seed % 5) * 0.05, Math.min(1, 0.4 + q * 0.6)); f.next = ['worry', 3.2, 0.7]; } }
+    for (const [b] of all) { const f = F(b); if (f.next && f.curT <= 0.02 && !f.talking) { f.feel(...f.next); f.next = null; } }
+    const h = F(g.hero.b), n = g.attack && !g.attack.gone ? g.attack.near : null; if (C) h.feel(C.k < 0.35 ? 'pain' : 'fear', 0.3, 1); else if (n && n.dist < 3.2 && !h.talking) h.feel('fear', 0.4, 0.85); if (n && Math.abs(n.pos.z - g.mate.pos.z) < 3.5) { const m = F(g.mate.b); if (!m.talking) m.feel('angry', 0.4, 0.6); }
+  }
+  say(who, text, hold) { const d = (hold ?? dur(text)), g = this.g; g.ui.say(who, text, d); { const b = this.mouth(who), A = act(text); if (b) (b.fa ||= new FaceAct(b.seed)).speak(A.kana, d, A.mood, A.k); const ear = who === J ? g.mate.b : who === M ? g.hero.b : null, e = ear && HEAR[A.mood]; if (e && !this.clinch) { const f = ear.fa ||= new FaceAct(ear.seed); if (!f.talking) f.feel(e, d + 0.6, 0.45 * (A.k ?? 1)); } } if (who === M) g.mate.talk = d; else if (who === J) g.hero.talk = d; else if (WHO[who]) g.people[WHO[who]].talk = d; else if (who === '男性職員') { const h = g.hero.pos, a = g.people.man1, b = g.people.man2; (Math.abs(a.pos.z - h.z) < Math.abs(b.pos.z - h.z) ? a : b).talk = d; } return d; }
   // whose face says it
   mouth(who) { const g = this.g; if (who === M) return g.mate.b; if (who === J) return g.hero.b; if (WHO[who]) return g.people[WHO[who]].b; if (who === '男性職員') { const z = g.hero.pos.z, a = g.people.man1, b = g.people.man2; return (Math.abs(a.pos.z - z) < Math.abs(b.pos.z - z) ? a : b).b; } return null; }
   *whole(from) { yield* above(this, from); this.g.save?.('lower'); yield* this.script(true); }
@@ -198,7 +207,7 @@ export class Story {
     Q.irena.still = 1; yield 2.2; S()?.drag(P(-5.35), 0.5); g.fx.grit(P(-5.3).setY(2.0), 22, 0.4); D.want = 1.5; yield 1.3; this.blackRate = 14; this.fade = 1; S()?.tearing(P(-5.35)); S()?.sting(1); yield 2.6; { const K = stage.up.items.keys; K.home.copy(K.home0); } ui.card('収容率97%', 5); yield 6; g.save?.(null); ui.end(); while (true) yield 1; }
 
   update(dt) {
-    const g = this.g, { hero, cam, ui, mate } = g; this.dt = dt; for (const t of this.timers) t[0] -= dt; for (const t of this.timers.filter((q) => q[0] <= 0)) t[1](); this.timers = this.timers.filter((q) => q[0] > 0); hero.talk = Math.max(0, (hero.talk || 0) - dt); if (this.dead) { this.dead = false; this.tries = (this.tries || 0) + 1; this.reset(this.cp === 'walk' ? 'run' : this.cp); return; } this.black = damp(this.black, this.fade, this.blackRate ?? 1.5, dt); this.quake = Math.max(0, this.quake - dt * 0.8);
+    const g = this.g, { hero, cam, ui, mate } = g; this.dt = dt; this.react(dt); for (const t of this.timers) t[0] -= dt; for (const t of this.timers.filter((q) => q[0] <= 0)) t[1](); this.timers = this.timers.filter((q) => q[0] > 0); hero.talk = Math.max(0, (hero.talk || 0) - dt); if (this.dead) { this.dead = false; this.tries = (this.tries || 0) + 1; this.reset(this.cp === 'walk' ? 'run' : this.cp); return; } this.black = damp(this.black, this.fade, this.blackRate ?? 1.5, dt); this.quake = Math.max(0, this.quake - dt * 0.8);
     if (this.ride) cam.trauma = Math.max(cam.trauma, 0.16 + noise2(g.time * 3, 2) * 0.05);
     // words in the background, one at a time
     if (this.qT > 0) this.qT -= dt; else if (this.queue.length) { const [w, t, z] = this.queue.shift(); if (z !== undefined && Math.abs(hero.pos.z - z) > 6.5) this.queue = this.queue.filter((l) => l[2] === undefined); else this.qT = this.say(w, t) + 0.12; }
