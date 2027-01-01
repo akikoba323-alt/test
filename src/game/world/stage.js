@@ -10,6 +10,7 @@ import { KeyLights } from '../render/keylights.js';
 import { Horde, bakeClips, baking } from './horde.js';
 import { CAGE_CLIPS, TROOP_CLIPS, GO, SLUMP, rifleForHorde, withRifle } from '../actor/moves.js';
 import { relief } from './relief.js';
+import { Reachers } from './reach.js';
 import { loadGeometry } from '../assets.js';
 import { hangSuits } from './suits.js';
 import { makeRig, BONE_INDEX } from '../sculpt/rig.js';
@@ -32,7 +33,7 @@ export class Stage {
     T.hide = (x, z, e, cam, y) => (z < 0) !== (cam.position.z < 0.2) || Math.abs(y - cam.position.y) > 7; this.ps.forEach(([[x, y, z, yaw, c]], i) => T.set(i, x, y, z, yaw, c, 1.0 + fr(i * 0.47) * 0.05, i * 17.3)); this.tip = muzzle(rf); scene.add(D.group, T.group);
     this.keys = new KeyLights(r, [...LAMPS, ...LAMPS_UP, ...LAMPS_AIR], q.shadow); this.keys.cast(all, lv.mat, [D, T]); for (const o of rail.all) this.keys.still.push({ o, s: this.keys.sign(o) }); this.sounds = []; this.flick = 0; this.power = 1; this.gateT = 0; this.gateK = 0; this.off = []; this.alarm = 0; lampU.uDeckI.value = 0; lampU.uAlarm.value = 0;
     { const o = this.up.fallen, k = this.keys.make({ p: [0, 0, 0], c: [6.6, 6.2, 4.7], range: 6.5, d: [0.80, -0.42, 0.43], cos: -0.05, glow: 0.1, lift: 0 }), mine = new Set(); o.traverse((q) => mine.add(q)); k.spare = true; k.on = 0; this.keys.lamps.push(k); this.keys.still = this.keys.still.filter((q) => !mine.has(q.o)); this.fallen = { o, k, on: 0, x: 0, z: 0, vx: 0, vz: 0, n: 0, dip: 0, next: 1 }; this.hang(0); }
-    { const c = this.cell = lv.cell, k = this.keys.make(c.key); k.spare = true; k.src = c; k.on = 0; this.keys.lamps.push(k); } this.slack = lv.stale; this.lively();
+    { const c = this.cell = lv.cell, k = this.keys.make(c.key); k.spare = true; k.src = c; k.on = 0; this.keys.lamps.push(k); } this.slack = lv.stale; this.reachers = await new Reachers(lv.slit, noise, this.keys).load(); scene.add(this.reachers.group); this.lively();
   }
   // cloth changes its shape without moving: its shadow has to be asked for every time
   lively() { this.aid = relief(this.lv.mat); this.aid.visible = false; this.all.add(this.aid); this.keys.moving.push(...this.aid.children); const K = this.keys, A = this.air, wire = this.cell.phone.line, mine = new Set([...A.live, wire]); K.still = K.still.filter((q) => !mine.has(q.o)); K.moving.push(...A.live, wire); this.hung(); const k = K.lamps.find((q) => q.l.n === 'arm'); A.arm.light = (p, tilt) => K.place(k, p, new THREE.Vector3(0, -Math.cos(tilt), -Math.sin(tilt)).normalize()); A.arm.dirty = true; }
@@ -65,7 +66,7 @@ export class Stage {
   shot(i) { const T = this.troops, v = new THREE.Vector3(); T.mind.write(i, ROW, 0); T.mind.point(ROW, 0, 'handR', this.tip, T.A, i, T.B[i * 4 + 2], v); T.mind.shot(i); return v; }
   // something bursts or goes off at p: the men start, and those behind the bars have heard it
   bang(p, loud, reach = 14) { const T = this.troops, D = this.dead; for (let i = 0; i < T.n; i++) { const k = loud * clamp(1.25 - Math.hypot(p.x - T.A[i * 4], p.z - T.A[i * 4 + 2]) / reach, 0, 1); if (k > 0.1 && Math.abs(p.y - T.A[i * 4 + 1] - 1) < 4) T.mind.fright(i, k, p); } if (p.z > 0 && !this.quiet) for (let i = 0; i < D.n; i++) if (Math.hypot(p.x - D.A[i * 4], p.z - D.A[i * 4 + 2]) < reach * 1.6) D.mind.hear(i, p.x, p.z, loud); }
-  reset() { const T = this.troops; this.going = {}; this.ps.forEach(([[x, , z, yaw, c], s], i) => { const q = i * 4; T.A[q] = x; T.A[q + 2] = z; T.A[q + 3] = yaw; T.mind.set(i, c); this.room[i].forEach((v, k) => { s[k] = v; }); }); this.aid.visible = false; for (const d of Object.values(this.up.doors)) { d.t = d.k = 0; } this.cell.reset(); this.stale(0, true); this.off.length = 0; this.air.set(1); this.fallen.on = 0; this.fallen.now = 0; this.onDip = null; this.fallen.o.visible = false; this.boost = 0; this.alarm = 0; this.flick = 0; this.power = 1; this.quiet = 0; }
+  reset() { const T = this.troops; this.going = {}; this.ps.forEach(([[x, , z, yaw, c], s], i) => { const q = i * 4; T.A[q] = x; T.A[q + 2] = z; T.A[q + 3] = yaw; T.mind.set(i, c); this.room[i].forEach((v, k) => { s[k] = v; }); }); this.aid.visible = false; this.reachers.reset(); for (const d of Object.values(this.up.doors)) { d.t = d.k = 0; } this.cell.reset(); this.stale(0, true); this.off.length = 0; this.air.set(1); this.fallen.on = 0; this.fallen.now = 0; this.onDip = null; this.fallen.o.visible = false; this.boost = 0; this.alarm = 0; this.flick = 0; this.power = 1; this.quiet = 0; }
   // put a man somewhere doing something
   man(i, o) { const T = this.troops, q = i * 4; if (o.x !== undefined) T.A[q] = o.x; if (o.z !== undefined) T.A[q + 2] = o.z; if (o.x !== undefined || o.z !== undefined) { const s = this.ps[i][1]; s[0] = T.A[q]; s[1] = T.A[q + 2]; } if (o.yaw !== undefined) T.A[q + 3] = o.yaw; if (o.clip !== undefined) { this.fits(i, o.clip); T.mind.do(i, o.clip); if (o.x !== undefined || o.z !== undefined) T.mind.M[i].k = 1; } if (this.going) delete this.going[i]; }
   // how much floor somebody takes up who is down on it: half width, half length, height
@@ -82,7 +83,7 @@ export class Stage {
     this.t += dt; this.hang(dt); this.lamps(dt); const lv = this.lv; this.gateK += ((this.gateT) - this.gateK) * (1 - Math.exp(-dt * 3.2)); this.cage.gate.forEach((m, i) => { const q = i ? 1 : -1, k = this.gateK; m.scale.x = 1 - k * 0.78; m.position.x = q * k * 0.80; }); void lv;
     for (const d of [...Object.values(this.up.doors), this.cell.door]) { d.k += (d.t - d.k) * (1 - Math.exp(-dt * (d.rate ?? 2.6))); d.o.rotation.y = d.y0 + d.k * d.turn; { const r = d.o.rotation.y, w = d.hx, p = d.o.position; d.s[0] = p.x + Math.cos(r) * w; d.s[1] = p.z - Math.sin(r) * w; d.s[2] = w; d.s[4] = r; } }   // the leaf is there wherever it stands, for feet and for the camera
     const low = cam.position.z > 0.2, far = cam.position.z < AIR, sh = cam.position.z < -52; this.lv.root.visible = low; this.up.root.visible = !low && !far && cam.position.y > -6.5; this.up.deep.visible = !low && !far && sh; this.air.root.visible = far; lightOf(far ? 'air' : 'upper'); this.cell.step(dt); this.slack.step(dt, low ? cam : null, this.px); this.hung(); this.air.step(dt, far ? cam : null, this.px);
-    for (const i in this.going || {}) this.march(i, this.going[i], dt); this.troops.mind.step(dt, this.troops.A); this.troops.mind.grow(2);
+    for (const i in this.going || {}) this.march(i, this.going[i], dt); this.troops.mind.step(dt, this.troops.A); this.troops.mind.grow(2); this.reachers.update(dt);
     this.dead.hear(this.quiet ? [] : this.sounds, dt); this.sounds.length = 0; this.dead.cull(cam); this.troops.cull(cam);
   }
   shadows(cam) { this.keys.update(cam); }
