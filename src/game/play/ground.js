@@ -54,7 +54,7 @@ export class Ground {
   ease(b, dt, r, others) {
     const p = b.pos, slow = (nx, nz, gap, own, least) => { const d = -(b.vel.x * nx + b.vel.z * nz) - own, lim = Math.sqrt(12 * Math.max(0, gap)) + least; if (d > lim) { const k = Math.min(d - lim, 13 * dt); for (const v of b.wish ? [b.vel, b.wish] : [b.vel]) { v.x += nx * k; v.z += nz * k; } } };
     for (const o of others) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), R = r + (o.radius ?? 0.24), v = o.b?.vel; if (d < R + 0.55 && d > 1e-4) slow(dx / d, dz / d, d - R, v ? -Math.max(0, -(v.x * dx + v.z * dz) / d) : 0, 0.10); }
-    if (!b.mine || Math.hypot(b.vel.x, b.vel.z) < 0.4 || this.squeeze(p.z) > 0.01) return; const q = Q; q.x = p.x; q.z = p.z; const h = this.resolve(q, r + 0.30, N2, !!b.mine); if (h) { const e = Math.hypot(q.x - p.x, q.z - p.z), nx = (q.x - p.x) / e, nz = (q.z - p.z) / e; if (e > 1e-4 && -(b.vel.x * nx + b.vel.z * nz) > 0.75 * Math.hypot(b.vel.x, b.vel.z)) slow(nx, nz, 0.30 - e, 0, 0.30); }   // what he only brushes past does not hold him up
+    if (!b.mine || Math.hypot(b.vel.x, b.vel.z) < 0.4 || (p.z > SQ.z0 + 0.5 && this.squeeze(p.z) > 0.01)) return; const q = Q; q.x = p.x; q.z = p.z; const h = this.resolve(q, r + 0.30, N2, !!b.mine); if (h) { const e = Math.hypot(q.x - p.x, q.z - p.z), nx = (q.x - p.x) / e, nz = (q.z - p.z) / e; if (e > 1e-4 && -(b.vel.x * nx + b.vel.z * nz) > 0.75 * Math.hypot(b.vel.x, b.vel.z)) slow(nx, nz, 0.30 - e, 0, 0.30); }   // what he only brushes past does not hold him up
   }
   move(b, dt, r, others) {
     const p = b.pos, n = N; if (b.al && others.length) this.ease(b, dt, r, others); p.x += b.vel.x * dt; p.z += b.vel.z * dt; const x0 = p.x, z0 = p.z;

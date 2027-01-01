@@ -78,7 +78,7 @@ export class Hero {
     let wx = (s * inp.y - c * inp.x) / l * mag * top, wz = (c * inp.y + s * inp.x) / l * mag * top;
     if (mag > 0.05 && b.pos.z > 29.6 && b.pos.z < 40.6) {   // in the squeeze there is only on and back: the push is taken along the gap, and the feet find the way round its corners
       const ya = this.g.axis(b.pos.z), on = wx * Math.sin(ya) + wz * Math.cos(ya), at = this.way ||= { x: 0, z: 0 }, k = this.g.lead(b.pos, Math.sign(on) || 1, at) * smooth(0.1, 0.5, Math.abs(on) / (mag * top));
-      if (k > 0.01) { const dx = at.x - b.pos.x, dz = at.z - b.pos.z, d = Math.hypot(dx, dz) || 1, v = Math.max(Math.abs(on), 0.55 * mag * top); wx += (dx / d * v - wx) * k; wz += (dz / d * v - wz) * k; }
+      if (k > 0.01) { const dx = at.x - b.pos.x, dz = at.z - b.pos.z, d = Math.hypot(dx, dz) || 1, v = Math.min(Math.max(Math.abs(on), 0.55 * mag * top), on < 0 ? Math.sqrt(2.2 + 7 * Math.max(0, b.pos.z - 39.7)) : 9); wx += (dx / d * v - wx) * k; wz += (dz / d * v - wz) * k; }
     }
     let face = null; if (mag > 0.05) face = inp.focus ? a : Math.atan2(wx, wz); else if (inp.focus) face = a; else if (this.light && Math.abs(wrap(a - b.yaw)) > 1.5 && cam.idle < 0.6) face = a;   // standing, he can be looked at from every side; only with the lamp on does he turn to where it points
     if (sq > 0.5) face = yawAt(b.pos.z) - Math.PI / 2;                          // chest to the armour, back to the rock
