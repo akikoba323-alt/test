@@ -9,7 +9,7 @@ export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) /
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const K = Math.PI, at = (z, off = 0, y = 0) => V(cx(z) + off, y, z), head = (b) => b.boneWorld('head', V());
 // a hand on a thing that is somewhere in the world. X, Y: see people.js, in the body's own left, up and forward
-export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); };
+export const grab = (b, s, p, X, Y, k, grip = 0.6) => { hold(b, s, 0, 0, 0, k, X, Y, grip); b.hand[s].p.copy(p); b.hand[s].free = 0; };
 // somebody who comes along behind the player, along the way he went
 export function tail(st, p, gap = 1.1) {
   const T = [], h = st.g.hero; let wait = 0; const o = { on: true, gap }; return Object.assign(o, { step(dt) {
@@ -37,3 +37,22 @@ export const putDown = (box, at1, ry) => { const from = box.position.clone(), q0
 }; return f; };
 // both hands winding tape round something that is at `at`
 export const wrap2 = (at) => { const o = { t: 0, a: new Ramp(0.6), n: 0, w: 0.25 }; return (b, k, dt) => { o.t += dt; o.w -= dt; if (o.w < 0) { const T = 0.46 + 0.08 * ((o.n * 7) % 3); o.n++; o.a.go(0.6 + o.n * 2.35, T); o.w = T + 0.14; } o.a.step(dt); const pull = Math.sin(Math.PI * o.a.u), A = b.add, w = o.a.x, s = Math.sin(b.yaw), c = Math.cos(b.yaw); A.sp2 = [12 * k, 0, 0]; A.chest = [(8 + 1.2 * pull) * k, -2.5 * pull * k, 0]; for (const [h, i] of [['L', 1], ['R', -1]]) { const H = b.hand[h]; H.q = null; H.pole = null; H.grip = i > 0 ? 0.55 + 0.12 * pull : 0.50 + 0.16 * pull; H.w = k; const q = i > 0 ? 0 : w; H.p.set(at.x + c * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - s * 0.03, at.y + (i < 0 ? Math.sin(q) * 0.07 : -0.05), at.z - s * (i * 0.07 + Math.cos(q) * (i < 0 ? 0.06 : 0)) - c * 0.03); } }; };
+// down on the right knee and back on the heel, the left foot flat in front: to somebody who sits on the floor. Both hands on the knee that is up. `u.to = 0` and he stands again
+export const kneel = (o = {}) => { const u = o.u = new Ramp(0); u.go(1, 1.35); return (b, k, dt) => {
+  u.step(dt || 1 / 60); const e = u.x * k, A = b.add, n = o.nod || 0; b.hipOff.set(0, (0.345 - (b.P.hipY - 0.014)) * e, -0.02 * e); b.stand.L = [0.015 * e, 0.385 * smooth(0, 0.35, e)]; b.stand.R = [0.0, -0.06 * smooth(0.15, 0.6, e)]; const dip = 15 * Math.sin(Math.PI * Math.min(1, e));
+  A.sp1 = [11 * e + dip * 0.5, 0, 0]; A.sp2 = [10 * e + dip * 0.4 + n, 0, 0]; A.chest = [6 * e, -4 * e, 0]; const w = smooth(0.45, 1, e);
+  hold(b, 'L', 0.115, 0.625 + 0.28 * (1 - w), 0.300, w, [0.10, 1, 0.16], [0.16, 0.10, -1], 0.34); hold(b, 'R', 0.030, 0.655 + 0.28 * (1 - w), 0.265, w, [0.42, -0.90, 0.05], [-0.78, 0.16, -0.66], 0.36);
+}; };
+// the camera between two people who talk: always from the same side of the line that joins them. side 1: to the right of whoever looks from a to b
+export const cutTo = (st, pos, look, fov = 34, push = 0) => { st.shot = { pos, look, fov, push, cut: true }; };
+export const between = (st, a, b, side = 1) => {
+  const at2 = () => { const p = head(a), q = head(b), u = q.clone().sub(p).setY(0).normalize(); return { p, q, u, c: V(-u.z, 0, u.x).multiplyScalar(side) }; };
+  return {
+    at: at2,
+    // the face of `who`, seen from beside the eyes of the other one: d away, s off the line, y above his own eyes
+    on(who, { d = 0.72, s = 0.36, y = 0.02, dy = 0, fov = 31, push = 0.012 } = {}) { const { p, q, u, c } = at2(), e = who === a ? p : q, m = who === a ? 1 : -1; cutTo(st, e.clone().addScaledVector(u, m * d).addScaledVector(c, s).setY(e.y + y), V(e.x, e.y + dy, e.z), fov, push); },
+    // the same over the shoulder of the one who listens
+    past(who, { back = 0.48, s = 0.34, y = 0.10, dy = -0.03, fov = 32, push = 0.01 } = {}) { const { p, q, u, c } = at2(), e = who === a ? p : q, o = who === a ? q : p, m = who === a ? 1 : -1; cutTo(st, o.clone().addScaledVector(u, m * back).addScaledVector(c, s).setY(o.y + y), V(e.x, e.y + dy, e.z), fov, push); },
+    two({ o = 1.6, y = -0.10, dy = -0.16, fov = 40, k = 0.5, push = 0.01 } = {}) { const { p, q, c } = at2(), m = p.clone().lerp(q, k); cutTo(st, m.clone().addScaledVector(c, o).setY(m.y + y), m.clone().setY(m.y + dy), fov, push); },
+  };
+};

@@ -15,6 +15,7 @@ import { loadGeometry } from '../assets.js';
 import { hangSuits } from './suits.js';
 import { makeRig, BONE_INDEX } from '../sculpt/rig.js';
 import { TABLES } from '../render/skin.js';
+import { Poise } from './posts.js';
 import { lampU } from '../render/lamps.js';
 import { clamp, smooth, wrap } from '../actor/ik.js';
 
@@ -27,9 +28,9 @@ export class Stage {
     await step('坑道を掘っています', 0.28); const lv = this.lv = buildLevel(noise); this.t = 0; await step('会社を建てています', 0.40); const up = this.up = buildUpper(lv.mat, noise, lv), air = this.air = up.air = buildAir(lv.mat, noise), cage = this.cage = buildCage(lv.mat, openMaterial(noise, 'mesh')); Object.assign(up.doors, air.doors); up.root.add(air.landing); const all = this.all = new THREE.Group(); all.add(lv.root, up.root, up.deep, air.root, cage.root); scene.add(all); this.ps = [...lv.posts.map((p, i) => [p, lv.solid[lv.men0 + i]]), ...up.posts.map((p, i) => [p, up.solid[up.men0 + i]])]; this.nLow = lv.posts.length; this.home(CAGE, 0);
     const rail = hangSuits(up.root, await loadGeometry('jonah'), noise); this.suits = rail.suits;
     await step('部屋に運び込んでいます', 0.5); const [z0, z1, s0, s1] = await Promise.all(['zombie', 'zombie1', 'soldier', 'soldier1'].map(loadGeometry)), rf = rifleForHorde(makeRig(), BONE_INDEX.root);
-    const D = this.dead = new Horde(lv.dead.length, bakeClips(CAGE_CLIPS), TABLES.zombie, [{ geo: z0, max: q.deadNear, dist: 3.6, frag: true }, { geo: z1, max: 200, dist: 1e9, frag: true }], { pack: 0, vary: 1, rows: lv.dead.length / OPEN.length });
+    const D = this.dead = new Horde(lv.dead.length, bakeClips(CAGE_CLIPS), TABLES.zombie, [{ geo: z0, max: q.deadNear, dist: 3.6 * q.near3, frag: true }, { geo: z1, max: 200, dist: 8.5 * q.fine, frag: true }, { geo: z1.userData.off, max: 200, dist: 1e9, frag: true }], { pack: 0, vary: 1, rows: lv.dead.length / OPEN.length });
     lv.dead.forEach(([x, y, z, yaw, c, sd], i) => D.set(i, x, y, z, yaw, c, 0.94 + fr(sd) * 0.12, sd)); D.hide = (x, z, e, cam) => { const c = Math.abs(z - OPEN[0].z) < 6 ? OPEN[0] : OPEN[1]; return Math.abs(cam.position.z - c.z) > 12; };
-    await step('見張りを立てています', 0.62); const T = this.troops = new Horde(this.ps.length, bakeClips(TROOP_CLIPS.slice(0, SLUMP.sit)), TABLES.soldier, [{ geo: withRifle(s0, rf), max: q.troopNear, dist: 4.2, frag: true }, { geo: withRifle(s1, rf), max: 30, dist: 1e9, frag: true }], { pack: 0, vary: 0, army: 1, more: baking(TROOP_CLIPS.slice(SLUMP.sit)) }); this.room = this.ps.map(([, q]) => q.slice());
+    await step('見張りを立てています', 0.62); const s1r = withRifle(s1, rf), T = this.troops = new Horde(this.ps.length, bakeClips(TROOP_CLIPS.slice(0, SLUMP.sit)), TABLES.soldier, [{ geo: withRifle(s0, rf), max: q.troopNear, dist: 4.2 * q.near3, frag: true }, { geo: s1r, max: 30, dist: 13 * q.fine, frag: true }, { geo: s1r.userData.off, max: 30, dist: 1e9, frag: true }], { pack: 0, vary: 0, army: 1, more: baking(TROOP_CLIPS.slice(SLUMP.sit)) }); this.room = this.ps.map(([, q]) => q.slice());
     T.hide = (x, z, e, cam, y) => (z < 0) !== (cam.position.z < 0.2) || Math.abs(y - cam.position.y) > 7; this.ps.forEach(([[x, y, z, yaw, c]], i) => T.set(i, x, y, z, yaw, c, 1.0 + fr(i * 0.47) * 0.05, i * 17.3)); this.tip = muzzle(rf); scene.add(D.group, T.group);
     this.keys = new KeyLights(r, [...LAMPS, ...LAMPS_UP, ...LAMPS_AIR], q.shadow); this.keys.cast(all, lv.mat, [D, T]); for (const o of rail.all) this.keys.still.push({ o, s: this.keys.sign(o) }); this.sounds = []; this.flick = 0; this.power = 1; this.gateT = 0; this.gateK = 0; this.off = []; this.alarm = 0; lampU.uDeckI.value = 0; lampU.uAlarm.value = 0;
     { const o = this.up.fallen, k = this.keys.make({ p: [0, 0, 0], c: [6.6, 6.2, 4.7], range: 6.5, d: [0.80, -0.42, 0.43], cos: -0.05, glow: 0.1, lift: 0 }), mine = new Set(); o.traverse((q) => mine.add(q)); k.spare = true; k.on = 0; this.keys.lamps.push(k); this.keys.still = this.keys.still.filter((q) => !mine.has(q.o)); this.fallen = { o, k, on: 0, x: 0, z: 0, vx: 0, vz: 0, n: 0, dip: 0, next: 1 }; this.hang(0); }
@@ -51,7 +52,7 @@ export class Stage {
     F.next -= dt; if (F.next < 0) { F.dip = F.dip ? 0 : 1; F.next = F.dip ? 0.04 + Math.random() * 0.10 : Math.random() < 0.45 ? 0.05 + Math.random() * 0.12 : 1.2 + Math.random() * 3.5; this.onDip?.(p, F.dip); } F.now = F.on * (F.dip ? 0.18 : 0.94 + 0.06 * Math.sin(this.t * 61));
   }
   // the lamp nearest z stutters; power 0..1 dims the whole level
-  lamps(dt) { const t = this.t, K = this.keys.lamps; K.forEach((k, i) => { let on = this.power; if (i % 7 === 3 && k.name !== 'arm') on *= fr(Math.sin(Math.floor(t * 13) * 12.9 + i) * 43758) < 0.06 ? 0.25 : 1; if (this.flick > 0) on *= fr(Math.sin(Math.floor(t * 21) * 7.7 + i * 3) * 9631) < this.flick ? 0.04 : 1; const z = k.l.p[2]; for (const [a, b, v, y0, side] of this.off) if (z > a && z < b && k.l.p[1] > (y0 ?? 0) && !(side && side * (k.l.p[0] - cx(z)) < 0)) on *= v; if (this.alarm > 0.01 && k.l.range === 8.5) { k.c0 ||= [...k.l.c]; const red = i % 2, pu = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.6 - z * 0.2)); k.l.c = k.c0.map((v, j) => v + ((red ? [7.5 * pu, 0.5 * pu, 0.3 * pu][j] : v * 0.45) - v) * this.alarm); } else if (k.c0) { k.l.c = k.c0; k.c0 = null; } if (k.l.p[1] < 0.6 && this.boost) on *= this.boost; if (k.spare) on = k.src ? k.src.now : this.power * (this.fallen.now || 0); k.on = on * (k.l.gain ?? 1); }); lampU.uFloodI.value = this.power * (1 - this.flick * 0.45); }
+  lamps(dt) { const t = this.t, K = this.keys.lamps; K.forEach((k, i) => { let on = this.power; if (i % 7 === 3 && k.l?.n !== 'arm') on *= fr(Math.sin(Math.floor(t * 13) * 12.9 + i) * 43758) < 0.06 ? 0.25 : 1; if (this.flick > 0) on *= fr(Math.sin(Math.floor(t * 21) * 7.7 + i * 3) * 9631) < this.flick ? 0.04 : 1; const z = k.l.p[2]; for (const [a, b, v, y0, side] of this.off) if (z > a && z < b && k.l.p[1] > (y0 ?? 0) && !(side && side * (k.l.p[0] - cx(z)) < 0)) on *= v; if (this.alarm > 0.01 && k.l.range === 8.5) { k.c0 ||= [...k.l.c]; const red = i % 2, pu = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.6 - z * 0.2)); k.l.c = k.c0.map((v, j) => v + ((red ? [7.5 * pu, 0.5 * pu, 0.3 * pu][j] : v * 0.45) - v) * this.alarm); } else if (k.c0) { k.l.c = k.c0; k.c0 = null; } if (k.l.p[1] < 0.6 && this.boost) on *= this.boost; if (k.spare) on = k.src ? k.src.now : this.power * (this.fallen.now || 0); k.on = on * (k.l.gain ?? 1); }); lampU.uFloodI.value = this.power * (1 - this.flick * 0.45); }
   // send a man somewhere: he looks, turns and goes, up to v metres a second, then settles into clip c facing yaw.
   // o.back: he keeps facing yaw and goes backwards; o.wait: seconds before he sets off; o.gait: another clip to walk with (SLUMP.walk, made for 0.6)
   walk(i, x, z, v, c, yaw, o = {}) { (this.going ||= {})[i] = { x, z, v, c, yaw, t: -(o.wait || 0), back: !!o.back, gait: o.gait }; this.fits(i, GO.walk); }
@@ -79,6 +80,8 @@ export class Stage {
   face(i, f) { this.man(i, { clip: f ? SLUMP.look : SLUMP.sit }); this.troops.mind.watch(i, f); }
   wave(i) { this.troops.mind.once(i, SLUMP.wave, SLUMP.look); }
   hush(k) { this.quiet = k; }
+  // what the guards do while they only stand there (posts.js)
+  get poise() { return this._poise ||= new Poise(this.troops.mind); }
   // where the cage is: z of its middle, height of its floor
   home(z, y) { const c = this.cage.root; c.position.set(cx(z), y, z); c.rotation.y = yawAt(z); c.updateMatrixWorld(true); }
   update(dt, cam) {
@@ -88,5 +91,5 @@ export class Stage {
     for (const i in this.going || {}) this.march(i, this.going[i], dt); this.troops.mind.step(dt, this.troops.A); this.troops.mind.grow(2); this.reachers.update(dt);
     this.dead.hear(this.quiet ? [] : this.sounds, dt); this.sounds.length = 0; this.dead.cull(cam); this.troops.cull(cam);
   }
-  shadows(cam) { this.keys.update(cam); }
+  shadows(cam, every) { this.keys.update(cam, every); }
 }
