@@ -13,9 +13,13 @@ const dB = (x) => 10 ** (x / 20), lin = (g) => 20 * Math.log10(Math.max(1e-4, g)
 const token = (n, i) => ({ n, i });
 // samples are at -20; the room and the limiter's own gain give three and a half back
 const REF = 19, VOICES = 34, EARS = 6;
+// how loud each room answers
+const ROOMS = { office: 0.64, drift: 0.88, crawlway: 0.62, planthall: 0.80, clinic: 0.74 };
 
 export class Sfx {
-  constructor(ctx, bank) {
+  // once: there will never be a second engine on this bank, so what has been handed to the browser need not be kept here as well
+  constructor(ctx, bank, once = false) {
+    this.once = once;
     const c = this.c = ctx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }), g = this.g = (v, to) => { const x = c.createGain(); x.gain.value = v; if (to) x.connect(to); return x; }, flt = this.flt = (t, f, q = 0) => { const x = c.createBiquadFilter(); x.type = t; x.frequency.value = f; x.Q.value = q; return x; };
     this.bank = bank || new Bank(); this.S = {}; this.last = {}; this.live = []; this.loops = {}; this.L = { x: 0, y: 1.6, z: 0, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, bx: 0, by: 0, bz: 1 }; this.walls = null; this.ear = 0; this.wantRun = false; this.pr = { db: 0, until: 0 };
     // the end of the line: volume, a limiter that is hardly ever reached, a soft stop under full scale, and a fader for pauses
@@ -23,9 +27,9 @@ export class Sfx {
     // after a shot the ears close: everything but the next shot goes through here
     // calm or not: on an ordinary day the small things are nearer and the big ones smaller, and nobody notices it change
     this.lift = g(1, this.sum); this.top = g(1, this.sum); this.ears = flt('lowpass', 20000); this.ears.connect(this.lift); this.muf = flt('lowpass', 20000); this.mufG = g(1, this.ears); this.muf.connect(this.mufG);
-    // two rooms, scaled so that what is sent is what comes back
-    this.room = {}; this.into = {}; for (const n of ['office', 'drift']) { const v = this.room[n] = c.createConvolver(); v.normalize = false; v.connect(this.muf); this.into[n] = g(n === 'office' ? 1 : 0, v); } this.zone = 0;
-    this.wetIn = g(1); this.wetIn.connect(this.into.office); this.wetIn.connect(this.into.drift);
+    // five rooms, scaled so that what is sent is what comes back. Only the ones he stands in, or between, are at work
+    this.room = {}; this.into = {}; this.wire = {}; for (const n in ROOMS) { const v = this.room[n] = c.createConvolver(); v.normalize = false; v.connect(this.muf); this.into[n] = g(0, v); }
+    this.wetIn = g(1);
     // the big ones stand four decibels clear of everybody else
     const pair = (dry, wet, v = 1) => ({ dry: g(v, dry), wet: g(v, wet) }), low = dB(-4); this.step1 = pair(this.muf, this.wetIn); this.step2 = pair(this.muf, this.wetIn); this.step3 = pair(this.ears, this.wetIn); this.bus = { bed: pair(this.step1.dry, this.step1.wet, low), foley: pair(this.step3.dry, this.step3.wet, low), world: pair(this.step2.dry, this.step2.wet, low), big: pair(this.top, this.wetIn), inner: pair(this.ears, this.wetIn) };
     this.grate = Array.from({ length: 6 }, () => token('lattice')); this.conc = Array.from({ length: 5 }, () => token('salt')); this.clank = [token('slam'), token('slam'), token('bolt'), token('slam')]; this.moans = Array.from({ length: 9 }, (_, i) => i === 3 ? token('song', 0) : i === 5 ? token('song', 1) : token('groan')); this.growl = [0, 1, 2].map(() => token('snarl')); this.rip = token('bite');
@@ -35,11 +39,11 @@ export class Sfx {
   }
 
   // ---- samples
-  have(n, i) { const b = this.S[n] ||= []; if (b[i]) return b[i]; const d = this.bank.got[n]?.[i]; if (!d) return null; const a = this.c.createBuffer(d.ch.length, d.ch[0].length, d.rate); d.ch.forEach((o, k) => a.getChannelData(k).set(o)); return b[i] = a; }
+  have(n, i) { const b = this.S[n] ||= []; if (b[i]) return b[i]; const d = this.bank.got[n]?.[i]; if (!d) return null; const a = this.c.createBuffer(d.ch.length, d.ch[0].length, d.rate); d.ch.forEach((o, k) => a.getChannelData(k).set(o)); if (this.once) this.bank.got[n][i] = { rate: d.rate, ch: [] }; return b[i] = a; }
   // any of them but the one before
   one(n) { const k = this.bank.got[n]?.length || 0; if (!k) return null; let i = (Math.random() * k) | 0; if (k > 1 && i === this.last[n]) i = (i + 1 + ((Math.random() * (k - 1)) | 0)) % k; this.last[n] = i; return this.have(n, i) || this.have(n, 0); }
-  async build(tick, all = true) { this.bank.hurry = true; while (this.bank.share(all) < 1) { await tick?.(this.bank.share(all)); await new Promise((r) => setTimeout(r, 50)); } this.bank.hurry = false; for (const n of ['office', 'drift']) this.rooms(n); }
-  rooms(n) { const v = this.room[n], d = this.bank.got[n][0]; if (v.buffer || !d) return; const sr = this.c.sampleRate, k = d.rate / sr, N = Math.floor(d.ch[0].length / k) - 1, b = this.c.createBuffer(2, N, sr); d.ch.forEach((o, q) => { const x = b.getChannelData(q); if (k === 1) x.set(o.subarray(0, N)); else for (let i = 0; i < N; i++) { const p = i * k, j = p | 0; x[i] = (o[j] + (o[j + 1] - o[j]) * (p - j)) * k; } }); v.buffer = b; }
+  async build(tick, all = true) { this.bank.hurry = true; while (this.bank.share(all) < 1) { await tick?.(this.bank.share(all)); await new Promise((r) => setTimeout(r, 50)); } this.bank.hurry = false; for (const n in ROOMS) this.rooms(n); }
+  rooms(n) { const v = this.room[n], d = this.bank.got[n][0]; if (v.buffer || !d?.ch.length) return; const sr = this.c.sampleRate, k = d.rate / sr, N = Math.floor(d.ch[0].length / k) - 1, b = this.c.createBuffer(2, N, sr); d.ch.forEach((o, q) => { const x = b.getChannelData(q); if (k === 1) x.set(o.subarray(0, N)); else for (let i = 0; i < N; i++) { const p = i * k, j = p | 0; x[i] = (o[j] + (o[j + 1] - o[j]) * (p - j)) * k; } }); v.buffer = b; }
 
   // ---- running, and not running
   // never longer than most of a second: a browser that does not answer must not hold the game up
@@ -58,7 +62,7 @@ export class Sfx {
     const c = this.c, L = this.L, now = c.currentTime, t = now + (o.delay ?? 0), name = o.to || 'world', inner = name === 'inner'; let d = 1, x = 0, y = 0, z = -1, cut = o.lp ?? 20000, loss = 0;
     if (p) { const X = p.x - L.x, Y = (p.y ?? 1.2) - L.y, Z = p.z - L.z; d = Math.max(0.5, Math.hypot(X, Y, Z)); x = (X * L.rx + Y * L.ry + Z * L.rz) / d; y = (X * L.ux + Y * L.uy + Z * L.uz) / d; z = (X * L.bx + Y * L.by + Z * L.bz) / d; if (this.walls && !inner) { const w = this.walls(p, L); loss = w.db; cut = Math.min(cut, w.lp); } if (d > 4) cut = Math.min(cut, 16000 * (4 / d) ** 0.6); }
     if (o.door) { loss += 15; cut = Math.min(cut, 620); }
-    const v = lvl + (o.vary === 0 ? 0 : U(-1, 1) * (o.vary ?? 2.5)), dry = v - loss - 18 * Math.log10(d), wet = v + (o.wet ?? -4) - loss * 0.55 - 7.6 * Math.log10(d), loud = Math.max(dry, wet); if (loud < -66) return null;
+    const v = lvl + (o.vary === 0 ? 0 : U(-1, 1) * (o.vary ?? 2.5)), dry = v - loss - 18 * Math.log10(d), wet = v + (o.wet ?? -4) - loss * 0.55 - 7.6 * Math.log10(d), loud = Math.max(dry, wet); if (!(loud >= -66)) return null;      // too faint, or a place that is not a place
     this.purge(now); if (this.live.length >= VOICES) { let q = null; for (const e of this.live) if (!q || e.loud < q.loud) q = e; if (q.loud > loud) return null; this.drop(q, now); }
     const s = c.createBufferSource(), end = []; s.buffer = b; const rate = s.playbackRate.value = o.rate ?? U(0.94, 1.06); let e = s; const link = (q) => { e.connect(q); e = q; };
     if (cut < 15000) link(flt2(this, cut)); if (loss > 9) link(flt2(this, cut)); if (!o.plain) { const q = this.flt('peaking', U(500, 3000), 0.8); q.gain.value = U(-3, 3); link(q); }
@@ -67,16 +71,23 @@ export class Sfx {
     if (ears) { P = c.createPanner(); P.panningModel = 'HRTF'; P.distanceModel = 'linear'; P.rolloffFactor = 0; const k = P.positionX ? null : P.setPosition(x, y, z); if (k === null) { P.positionX.value = x; P.positionY.value = y; P.positionZ.value = z; } }
     else if (c.createStereoPanner) { P = c.createStereoPanner(); P.pan.value = p ? clamp(-0.9, 0.9, x * Math.min(1, d / 1.5)) : o.pan ?? 0; }
     if (P) { G.connect(P); P.connect(B.dry); end.push(P); } else { G.connect(B.dry); end.push(G); }
-    if (wet > -70) { const W = this.g(dB(wet + REF)); e.connect(W); W.connect(B.wet); end.push(W); }
+    if (wet > -70) { const W = this.g(dB(wet + REF)); e.connect(W); W.connect(B.wet); end.push(W); s.W = W; }
     s.start(t, o.off ?? 0); const E = { s, G, end, loud, h: P?.panningModel === 'HRTF', until: t + (b.duration - (o.off ?? 0)) / rate + 0.1 }; this.live.push(E); return E;
   }
-  purge(now) { if (!this.live.length || now < (this.swept ?? 0)) return; this.swept = now + 0.1; this.live = this.live.filter((e) => { if (e.until > now) return true; for (const q of e.end) q.disconnect(); return false; }); }
-  drop(e, now, tau = 0.006) { e.G.gain.setTargetAtTime(0, now, tau); try { e.s.stop(now + tau * 7); } catch { /* not started yet */ } e.until = now + tau * 7; e.loud = -99; }
-  // something that goes on and on. set(level, place) each frame; it costs nothing while nothing changes
-  hum(n, { to = 'bed', rate = 1, lp, bp, q = 0.7, wet = -4, wide = false } = {}) {
-    const k = this.loops[n + to + (lp || bp || '') + rate]; if (k) return k; const b = this.have(n, 0); if (!b || !this.on) return null; const c = this.c, s = c.createBufferSource(), B = this.bus[to], G = this.g(0), W = this.g(0), P = wide || !c.createStereoPanner ? null : c.createStereoPanner(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; let e = s, F = null; if (lp || bp) { F = this.flt(lp ? 'lowpass' : 'bandpass', lp || bp, lp ? 0 : q); e.connect(F); e = F; } e.connect(G); e.connect(W); if (P) { G.connect(P); P.connect(B.dry); } else G.connect(B.dry); W.connect(B.wet); s.start(c.currentTime, Math.random() * b.duration);
-    const st = { g: -1, w: -1, p: 9, f: 0 }, to1 = (a, v, tau, key, tol) => { if (Math.abs(v - st[key]) <= tol * Math.max(Math.abs(v), Math.abs(st[key])) || (v < 2e-5 && st[key] < 2e-5 && st[key] >= 0 && key !== 'p')) return; st[key] = v; a.setTargetAtTime(v, c.currentTime, tau); };
-    return this.loops[n + to + (lp || bp || '') + rate] = { s, set: (lvl, p, o = {}) => { const L = this.L; let d = 1, x = 0, loss = 0; if (p) { const X = p.x - L.x, Y = (p.y ?? 1.2) - L.y, Z = p.z - L.z; d = Math.max(0.6, Math.hypot(X, Y, Z)); x = (X * L.rx + Y * L.ry + Z * L.rz) / d * Math.min(1, d / 1.5); if (this.walls) loss = this.walls(p, L).db; } const on = lvl > -75, tau = o.tau ?? 0.15; to1(G.gain, on ? dB(lvl + REF - loss - 18 * Math.log10(d)) : 0, tau, 'g', 0.02); to1(W.gain, on ? dB(lvl + REF + wet - loss * 0.55 - 7.6 * Math.log10(d)) : 0, tau, 'w', 0.02); if (P) to1(P.pan, clamp(-0.9, 0.9, x), 0.08, 'p', 0.03); if (o.f && F) to1(F.frequency, o.f, tau, 'f', 0.01); if (o.rate) to1(s.playbackRate, o.rate, tau, 'r', 0.005); } };
+  purge(now) { for (const e of this.live) if (e.cut && now > e.cut) { e.cut = 0; this.drop(e, now, 0.012); } if (!this.live.length || now < (this.swept ?? 0)) return; this.swept = now + 0.1; this.live = this.live.filter((e) => { if (e.until > now) return true; for (const q of e.end) q.disconnect(); return false; }); }
+  drop(e, now, tau = 0.006) { e.G.gain.setTargetAtTime(0, now, tau); e.s.W?.gain.setTargetAtTime(0, now, tau); try { e.s.stop(now + tau * 7); } catch { /* not started yet */ } e.until = now + tau * 7; e.loud = -99; }
+  // something that goes on and on. set(level, place) each frame; it costs nothing while nothing changes, and while it is silent it is not there
+  // id: a second one of the same kind somewhere else. o.loss: what stands between, where walls() cannot know it; o.deep: how much of that the
+  // room loses too (all of it, when the sound comes from another room). o.f: where its filter sits
+  hum(n, { to = 'bed', rate = 1, lp, bp, q = 0.7, wet = -4, wide = false, id = '' } = {}) {
+    const key = n + id + to + (lp || bp || '') + rate; if (this.loops[key]) return this.loops[key]; const c = this.c, B = this.bus[to]; let N = null, off = 0;
+    const make = () => { const b = this.have(n, 0); if (!b || !this.on) return null; const s = c.createBufferSource(), G = this.g(0), W = this.g(0), P = wide || !c.createStereoPanner ? null : c.createStereoPanner(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; let e = s, F = null; if (lp || bp) { F = this.flt(lp ? 'lowpass' : 'bandpass', lp || bp, lp ? 0 : q); e.connect(F); e = F; } e.connect(G); e.connect(W); if (P) { G.connect(P); P.connect(B.dry); } else G.connect(B.dry); W.connect(B.wet); s.start(c.currentTime, Math.random() * b.duration); return { s, G, W, P, F, v: { g: 0, w: 0, p: 9, f: lp || bp || 0, r: rate } }; };
+    const to1 = (a, v, tau, k, tol, now) => { const o = N.v[k]; if (Math.abs(v - o) <= tol * Math.max(Math.abs(v), Math.abs(o)) || (v < 2e-5 && o < 2e-5 && k !== 'p')) return; N.v[k] = v; if (now) a.value = v; else a.setTargetAtTime(v, c.currentTime, tau); };
+    return this.loops[key] = { set: (lvl, p, o = {}) => {
+      const t = c.currentTime, on = lvl > -75; let first = false; if (!N) { if (!on || !(N = make())) return; first = true; } if (on) off = 0; else { off ||= t; if (t - off > 3) { N.s.stop(); (N.P || N.G).disconnect(); N.W.disconnect(); N = null; off = 0; return; } }
+      const L = this.L; let d = 1, x = 0, loss = 0; if (p) { const X = p.x - L.x, Y = (p.y ?? 1.2) - L.y, Z = p.z - L.z; d = Math.max(0.6, Math.hypot(X, Y, Z)); x = (X * L.rx + Y * L.ry + Z * L.rz) / d * Math.min(1, d / 1.5); loss = o.loss ?? this.walls?.(p, L).db ?? 0; if (!(d > 0)) return; } const tau = o.tau ?? 0.15;
+      to1(N.G.gain, on ? dB(lvl + REF - loss - 18 * Math.log10(d)) : 0, tau, 'g', 0.02); to1(N.W.gain, on ? dB(lvl + REF + wet - loss * (o.deep ?? 0.55) - 7.6 * Math.log10(d)) : 0, tau, 'w', 0.02); if (N.P) to1(N.P.pan, clamp(-0.9, 0.9, x), 0.08, 'p', 0.03, first); if (o.f && N.F) to1(N.F.frequency, o.f, tau, 'f', 0.01, first); if (o.rate) to1(N.s.playbackRate, o.rate, tau, 'r', 0.005, first);
+    } };
   }
   // the rest of the world steps back: how far, how long, how slowly it returns. A smaller reason never undoes a bigger one
   press(db, hold, rel, all) { const t = this.c.currentTime; if (t < this.pr.until && db > this.pr.db + 1) return; this.pr = { db, until: t + hold }; for (const q of all ? [this.step1, this.step2, this.step3] : [this.step1]) for (const n of [q.dry, q.wet]) { n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(dB(db), t, 0.008); n.gain.setTargetAtTime(1, t + hold, rel); } }
@@ -87,10 +98,11 @@ export class Sfx {
   play(k, gain, p, o = {}) { const n = k?.n, l = lin(gain); if (!n) return k?.duration ? this.put(k, -20 + l, p, { delay: o.delay, rate: o.rate, wet: -4 }) : null; if (n === 'song') return this.sing(k.i, l, p, o); if (n === 'snarl') return this.snarl(l, p); if (n === 'bite') return this.die(); if (n === 'slam') return this.put('slam', -21 + l, p, { rate: clamp(0.72, 1.06, (o.rate ?? 0.6) * 1.4), delay: o.delay, wet: -2, vary: 1 }); if (n === 'bolt') return this.put('bolt', -24 + l, p, { wet: -3, delay: o.delay }); if (n === 'lattice') return this.put('lattice', -31 + l, p, { wet: -2, delay: o.delay, rate: U(0.7, 1) }); return this.put(n, -28 + l, p, { delay: o.delay, rate: o.rate ? clamp(0.78, 1.2, o.rate * 1.3) : undefined }); }
 
   // ---- feet
+  // wood: true, or the name of another floor: 'earth', 'lino'
   // how: 'dead' drags them, 'boot' belongs to somebody in armour, 'shoe' to somebody from the office
   step(p, sp, steel, own, wood, how) {
-    const run = sp > 2.3, kind = wood ? 'wood' : steel ? 'steel' : run ? 'saltRun' : 'salt', soft = sp < 1.05 ? 9 : 0, l = (own ? -34 : how === 'shoe' ? -33 : how === 'boot' ? -28 : -30) + clamp(-3, 7, (sp - 1.55) * 4.2) - soft, o = { to: own ? 'foley' : 'world', wet: own ? -5 : -2 };
-    if (how === 'dead') { if (wood) { this.put('wood', l - 1, p, { ...o, rate: U(0.78, 0.88) }); this.put('scuff', l, p, { ...o, delay: 0.06, rate: U(0.95, 1.15) }); return; } this.put('drag', l + 3, p, { ...o, rate: U(0.85, 1.05) }); if (run) this.put('saltRun', l - 2, p, { ...o, rate: U(0.82, 0.95) }); return; }
+    const run = sp > 2.3, kind = typeof wood === 'string' ? wood : wood ? 'wood' : steel ? 'steel' : run ? 'saltRun' : 'salt', soft = sp < 1.05 ? 9 : 0, l = (own ? -34 : how === 'shoe' ? -33 : how === 'boot' ? -28 : -30) + clamp(-3, 7, (sp - 1.55) * 4.2) - soft, o = { to: own ? 'foley' : 'world', wet: own ? -5 : -2 };
+    if (how === 'dead') { if (wood) { this.put(kind, l - 1, p, { ...o, rate: U(0.78, 0.88) }); this.put('scuff', l, p, { ...o, delay: 0.06, rate: U(0.95, 1.15) }); return; } this.put('drag', l + 3, p, { ...o, rate: U(0.85, 1.05) }); if (run) this.put('saltRun', l - 2, p, { ...o, rate: U(0.82, 0.95) }); return; }
     this.put(kind, l, p, { ...o, rate: how === 'boot' ? U(0.82, 0.92) : how === 'shoe' ? U(1.02, 1.14) : undefined }); if (how === 'boot') this.put('gear', l - 7, p, { ...o, delay: U(0.02, 0.08) });
   }
   swish(p, sp, own, suit) { this.put(suit ? 'suit' : 'cloth', (own ? -45 : -42) + clamp(-3, 9, (sp - 1.5) * 5) - (suit ? 0 : 5), p, { to: own ? 'foley' : 'world', wet: -12, rate: U(0.9, 1.15) + (sp > 2.3 ? 0.15 : 0) }); }
@@ -151,21 +163,46 @@ export class Sfx {
   cloth(k = 1) { this.put('cloth', -35 + lin(k), null, { wet: -12 }); }
   tape() { this.put('tape', -27, null, { wet: -12, vary: 1, rate: U(0.97, 1.03) }); }
 
+  // one turn of tape coming away; a tube of glass back into its rack; something steel laid in a dish; paper under a hand
+  peel(p, k = 1) { return this.put('peel', -31 + lin(k), p || null, { wet: p ? -4 : -10, vary: 1.5, rate: U(0.92, 1.06) }); }
+  vial(p, k = 1) { this.put('vial', -33 + lin(k), p || null, { wet: p ? -3 : -10, vary: 1.5 }); }
+  tray(p, k = 1) { this.put('tray', -32 + lin(k), p || null, { wet: p ? -2 : -9, vary: 2 }); }
+  paper(k = 1, p) { this.put('crinkle', -36 + lin(k), p || null, { wet: p ? -4 : -12, vary: 2 }); }
+  carton(p, k = 1) { this.put('carton', -30 + lin(k), p, { wet: -5 }); }
+  // a lamp on a jointed arm, pulled down: springs, and a joint that wants oil
+  arm(p) { this.put('squeak', -37, p, { rate: 1.35, wet: -3 }); this.put('chain', -43, p, { rate: 0.7, wet: -3 }); for (const [t, l, r] of [[0.45, -41, 1.5], [1.0, -39, 1.25]]) this.put('squeak', l, p, { delay: t, rate: r, wet: -3 }); this.put('relay', -40, p, { delay: 1.5, rate: 1.2 }); }
+  // a door of planks, and the same door going home
+  plank(p, open = true, k = 1) { this.put(open ? 'plank' : 'shut', (open ? -28 : -27) + lin(k), p, { wet: -3, vary: 1, rate: U(0.94, 1.05) }); }
+
+  // ---- the gates in the pipes
+  // something in the pipe that is not iron, and the plate going through it all the same
+  jam(p) { this.press(-5, 0.4, 0.5); this.put('jam', -17, p, { wet: -3, vary: 0, rate: 1 }); }
+  // it is still in there, an arm's length away, behind a sheet of steel
+  inside(p) { this.put('crawl', -22, p, { lp: 1900, wet: -1, rate: 0.88 }); this.put('snarl', -21, p, { lp: 1000, wet: 0, rate: 0.82, delay: 0.28, vary: 1, ear3d: false }); this.put('rattleF', -40, p, { lp: 2600, wet: -2 }).cut = this.c.currentTime + 0.5; }
+  squash(p) { const t = this.c.currentTime; this.press(-12, 1.2, 0.9); this.put('crush', -14.5, p, { to: 'big', wet: -4, vary: 0, rate: 1 }); const e = this.put('snarl', -19, { x: p.x + 0.2, y: p.y + 0.4, z: p.z }, { rate: 1.12, lp: 1100, wet: -2, vary: 0, ear3d: false }); if (e) e.cut = t + 1.06; this.squashed = t; }
+  // what the wind has been carrying: several of them, a long way down the pipe that opens at p
+  inPipe(p, n = 6) { for (let i = 0, t = 0; i < n; i++) { this.put('pipevoice', -37 + i * 0.8, p, { delay: t, wet: 0, vary: 2, rate: U(0.84, 1.1), plain: true, ear3d: i < 3 }); if (i % 2) this.put('pipecrawl', -38, p, { delay: t + U(0.3, 1.1), wet: 0, plain: true }); t += [0.9, 1.3, 0.8, 1.5, 0.5][i % 5] * U(0.85, 1.2); } }
+
   // ---- telephones
+  // a fingernail on the cap of a receiver; the receiver laid on wood; its cord
+  nail(p, k = 1) { this.put('nailtap', -33 + lin(k), p, { wet: -4, vary: 1.5, rate: U(0.95, 1.05) }); }
+  cradle(p, k = 1) { this.put('cradle', -33 + lin(k), p, { wet: -4, vary: 1 }); }
+  cord(p, k = 1) { this.put('cord', -42 + lin(k), p, { wet: -6 }); }
   // one ring of the one in the records room. How it gets here is a matter of doors: walls() knows
   ring(p, k = 1) { this.put('bell', -12 + lin(k), p, { rate: 1, vary: 0.5, wet: 0, plain: true }); }
   // fingertips on the other receiver, held near an ear
   tap(k = 1, delay = 0) { this.put('earpiece', -34 + lin(k), null, { delay, wet: -24, vary: 1.5, rate: U(0.96, 1.04), pan: 0.2 }); }
   // the open line itself
   line(on) { this.lineOn = on; }
-  // for so long, nothing but what was asked for. What is still ringing is let go as well, and the first half is as near to silence as it gets
-  lull(sec) { this.lulled = sec; const t = this.c.currentTime, a = this.sum.gain; a.cancelScheduledValues(t); a.setTargetAtTime(dB(-34), t + 0.03, 0.07); a.setTargetAtTime(dB(-1.5), t + sec / 2 - 0.01, 0.004); }
+  // for so long, nothing but what was asked for. A short one lets go of what is still ringing as well, and its first half is as near to
+  // silence as it gets; a long one only keeps everybody quiet who has no reason to speak
+  lull(sec) { this.lulled = sec; if (sec > 3) return; const t = this.c.currentTime, a = this.sum.gain; a.cancelScheduledValues(t); a.setTargetAtTime(dB(-34), t + 0.03, 0.07); a.setTargetAtTime(dB(-1.5), t + sec / 2 - 0.01, 0.004); }
 
   // ---- every frame. s: { L, zone 0 office .. 1 drift, ear 0..1, tense 0..1 }
   update(dt, s) {
-    if (!this.on) return; const c = this.c, t = c.currentTime; if (s.L) this.L = s.L; this.purge(t); for (const n of ['office', 'drift']) if (!this.room[n].buffer) this.rooms(n);
+    if (!this.on) return; const c = this.c, t = c.currentTime; if (s.L) this.L = s.L; this.purge(t); for (const n in ROOMS) if (!this.room[n].buffer) this.rooms(n);
     const to = (k, a, v, tau, tol) => { const m = this.was ||= {}; if (m[k] !== undefined && Math.abs(m[k] - v) < tol) return; m[k] = v; a.setTargetAtTime(v, t, tau); };
-    const z = s.zone ?? 0; to('zo', this.into.office.gain, Math.cos(z * Math.PI / 2) * 0.64, 0.25, 0.01); to('zd', this.into.drift.gain, Math.sin(z * Math.PI / 2) * 0.88, 0.25, 0.01);
+    const z = s.zone ?? 0, W = s.rooms || { office: Math.cos(z * Math.PI / 2), drift: Math.sin(z * Math.PI / 2) }; for (const n in ROOMS) { const v = (W[n] || 0) * ROOMS[n], w = this.wire[n]; if (v > 0.004) { if (!w) this.wetIn.connect(this.into[n]); this.wire[n] = t; } else if (w && t - w > 2.5) { this.wetIn.disconnect(this.into[n]); this.wire[n] = 0; } if (this.wire[n]) to('z' + n, this.into[n].gain, v > 0.004 ? v : 0, 0.25, 0.01); }
     const q = s.tense ?? 1; to('lift', this.lift.gain, dB(7 * (1 - q)), 1.6, 0.01); to('top', this.top.gain, dB(-5 * (1 - q)), 1.6, 0.01);
     const e = this.ear = s.ear ?? 0; to('muf', this.muf.frequency, 20000 * (900 / 20000) ** e, 0.06, 20); to('mufG', this.mufG.gain, dB(-13 * e), 0.06, 0.004);
     this.hum('brown', { to: 'inner', lp: 320, wet: -60 })?.set(e > 0.02 ? -50 + 8 * Math.log10(e) : -99, null); this.hum('pink', { to: 'foley', bp: 1700, q: 0.9, wet: -60 })?.set(this.lineOn ? -47 : -99, null, { tau: 0.03 });

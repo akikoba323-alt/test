@@ -52,6 +52,6 @@ const done = {}; let keep = null; export const keepIn = (k) => { keep = k; };
 export function garment(name) { if (done[name]) return done[name]; const d = keep?.get(name); if (d) return done[name] = hung(d); const f = MAKE[PIECES[name][0]](...PIECES[name][1]); keep?.put(name, f.data); return done[name] = f; }
 // a limb of cloth as a shape to sculpt with: k scales the girth for broader or slighter people
 export function clothLimb(rig, kind, m, name, k = 1, trim = [0, 0]) {
-  const T = tube(rig, kind, m), f = garment(name), s0 = -f.y1 + trim[0], s1 = -f.y0 - trim[1]; const run = kind === 'leg' ? 0.17 : 0.11, thin = kind === 'leg' ? 0.17 : 0.17; return (x, y, z) => { const [s, a, r] = T.to(x, y, z); const c = Math.min(-f.y0, Math.max(-f.y1, s)); return Math.max((r - f(-c, a) * k * (1 - thin * (1 - ss(s0, s0 + run, s)))) * 0.72, s0 - s, s - s1); };
+  const T = tube(rig, kind, m), f = garment(name), s0 = -f.y1 + trim[0], s1 = -f.y0 - trim[1]; const run = kind === 'leg' ? 0.17 : 0.11, thin = kind === 'leg' ? 0.40 : 0.17; return (x, y, z) => { const [s, a, r] = T.to(x, y, z); const c = Math.min(-f.y0, Math.max(-f.y1, s)); return Math.max((r - f(-c, a) * k * (1 - thin * (1 - ss(s0, s0 + run, s)))) * 0.72, s0 - s, s - s1); };
 }
 void G; void LEN; void ellipsoid; void off;

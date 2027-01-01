@@ -13,6 +13,8 @@ const LANE = [[-97, 0.24], [-91, 0.34], [-90.2, 0.2], [-88, -0.8], [-85.6, -1.35
 export const lane = (z) => { let i = 0; while (i < LANE.length - 2 && z > LANE[i + 1][0]) i++; const a = LANE[i], b = LANE[i + 1]; return a[1] + (b[1] - a[1]) * clamp((z - a[0]) / (b[0] - a[0]), 0, 1); };
 export class Mate {
   constructor(geo, mat, ground) { this.b = new Body(geo, mat, { ...HUMAN_STYLE, skull: 1.05, armOut: 10, sway: 1.35, toeOut: 12, bounce: 1.1 }, 11); this.g = ground; this.radius = 0.25; this.goal = null; this.lead = 1.5; this.talk = 0; this.wait = 0; this.t = 0; this.px = this.pz = 0; this.write = 0; this.writeT = 0; this.lookAt = null; this.sq = 0; this.hurt = 0; this.show = 0; this.pose = null; }
+  // a place, or somebody (then it is their face)
+  get gaze() { const L = this.lookAt; return L?.boneWorld ? L.boneWorld('head', this.gz ||= new THREE.Vector3()) : L; }
   get pos() { return this.b.pos; }
   outfit(list) { this.fits = list; this.wear(0); }
   wear(i) { this.fit = i; this.fits.forEach((q, k) => { q.visible = k === i; }); this.b.mesh = this.fits[i]; this.b.shut = i ? 0 : 2.35; this.b.mask = i > 0; }
@@ -45,8 +47,9 @@ export class Mate {
     }
     if (this.off > 0) { wx = wz = 0; face = null; } wx += this.px; wz += this.pz; this.px *= Math.exp(-dt * 6); this.pz *= Math.exp(-dt * 6);
     if (sq > 0.5) face = yawAt(b.pos.z) - Math.PI / 2; else if (Math.hypot(wx, wz) > 0.25) face = Math.atan2(wx, wz); else if (face === null && (this.wait > 0.5 || this.talk > 0 || this.idle > 1.6)) face = this.aslant(h, dt); else this.slant = null;
-    drive(b, wx, wz, face, dt, PACE); this.g.move(b, dt, this.radius - sq * 0.08, others);
-    const sp = Math.hypot(b.vel.x, b.vel.z); let L = this.lookAt; this.said = this.talk > 0 ? (this.said || 0) + dt : 0; if (!L && ((this.talk > 0 && (sp < 0.5 || this.said < 1.5)) || this.wait > 0.5 || (this.idle > 1.6 && this.idle < 5))) L = h.boneWorld('head', v);
+    // sat: a seat he goes down on, {x, z, yaw, t}: the pose does the rest
+    if (this.sat) { const S = this.sat, F = S.from ||= { x: b.pos.x, z: b.pos.z, yaw: b.yaw }; S.k = Math.min(1, (S.k || 0) + dt / (S.t || 1.3)); const e = smooth(0, 1, S.k); b.vel.set(0, 0, 0); b.pos.x = F.x + (S.x - F.x) * e; b.pos.z = F.z + (S.z - F.z) * e; b.yaw = F.yaw + wrap(S.yaw - F.yaw) * e; } else { drive(b, wx, wz, face, dt, PACE); this.g.move(b, dt, this.radius - sq * 0.08, others); }
+    const sp = Math.hypot(b.vel.x, b.vel.z); let L = this.gaze; this.said = this.talk > 0 ? (this.said || 0) + dt : 0; if (!L && ((this.talk > 0 && (sp < 0.5 || this.said < 1.5)) || this.wait > 0.5 || (this.idle > 1.6 && this.idle < 5))) L = h.boneWorld('head', v);
     if (L) { const p = b.b.head.matrixWorld.elements, dx = L.x - p[12], dy = L.y - p[13], dz2 = L.z - p[14], y = wrap(Math.atan2(dx, dz2) - b.yaw); b.look.yaw = Math.abs(y) > (this.behind ? 2.0 : 2.45) ? 0 : clamp(y, -1.25, 1.25); this.behind = Math.abs(y) > (this.behind ? 2.0 : 2.45); b.look.pitch = -Math.atan2(dy, Math.hypot(dx, dz2)); } else { const e = b.al.rove(dt, 0, 0.14, sp > 0.5 ? 0.20 : 0.34, 0.13); b.look.yaw = sq > 0.5 ? 1.2 : e[0]; b.look.pitch = e[1]; }
     // the board in the crook of the left arm; the other hand writes, or talks
     this.fast = sp > 2.7 ? 1 : sp < 1.9 ? 0 : this.fast || 0; const run = this.rn = damp(this.rn || 0, this.fast, 3.5, dt), c = (1 - run) * (1 - sq), wr = this.write = damp(this.write, this.writeT > 0 ? 1 : 0, 5, dt); this.writeT -= dt; b.al.only = this.noBoard ? null : 'R'; if (wr > 0.3) { this.wt = (this.wt ?? 0.4) - dt; if (this.wt < 0) { this.pen = !this.pen; this.wt = this.pen ? 0.35 + 0.5 * b.al.rnd() : 0.12 + 0.18 * b.al.rnd(); } } const ink = this.ink = damp(this.ink || 0, this.pen && wr > 0.6 ? 1 : 0, 24, dt);

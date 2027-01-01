@@ -1,15 +1,16 @@
 // Has the samples made while the title is up. A worker built from the text of make.js does it; where the page
 // is not allowed one, the same list is worked through here, one sample at a time with a breath between them.
 import { makers } from './make.js';
+import { plant } from './plant.js';
 
 // what the first minutes at the desk need; the rest may still be on its way when he sits down
 const FIRST = ['office', 'pink', 'brown', 'pen', 'glasses', 'keys', 'shoe', 'paper', 'lid', 'crawl', 'creak', 'cloth', 'wood', 'nin', 'nout', 'table', 'deep', 'answer'];
 const rest = () => new Promise((r) => setTimeout(r, 3));
 export class Bank {
   constructor() {
-    this.got = {}; this.n = 0; this.ms = 0; this.wants = []; this.t0 = performance.now(); this.M = makers(); this.jobs = this.M.list.flatMap(([n, k]) => { this.got[n] = []; return Array.from({ length: k }, (_, i) => [n, i]); }); this.total = this.jobs.length; this.first = this.jobs.filter(([n]) => FIRST.includes(n)).length;
+    this.got = {}; this.n = 0; this.ms = 0; this.wants = []; this.t0 = performance.now(); this.M = makers(plant); this.jobs = this.M.list.flatMap(([n, k]) => { this.got[n] = []; return Array.from({ length: k }, (_, i) => [n, i]); }); this.total = this.jobs.length; this.first = this.jobs.filter(([n]) => FIRST.includes(n)).length;
     try {
-      const url = URL.createObjectURL(new Blob([`const M = (${makers.toString()})(); onmessage = (e) => { for (const [n, i] of e.data) { const c = M.make(n, i); postMessage([n, i, c.rate || M.rate, [...c]], c.map((o) => o.buffer)); } };`], { type: 'text/javascript' })), w = this.w = new Worker(url);
+      const url = URL.createObjectURL(new Blob([`const M = (${makers.toString()})(${plant.toString()}); onmessage = (e) => { for (const [n, i] of e.data) { const c = M.make(n, i); postMessage([n, i, c.rate || M.rate, [...c]], c.map((o) => o.buffer)); } };`], { type: 'text/javascript' })), w = this.w = new Worker(url);
       w.onmessage = (e) => { this.alive = true; if (this.w) this.take(...e.data); if (this.n >= this.total) this.close(url); }; w.onerror = (e) => { e.preventDefault?.(); this.alive = false; this.close(url); this.here(); }; w.postMessage(this.jobs);
       // a worker that is refused does not always say so. But on a slow machine its first answer may only be waiting behind
       // the loading of the game: so it is never sent away, and the work here stops as soon as it is heard from

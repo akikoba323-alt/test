@@ -67,10 +67,11 @@ float keyShadow(int i, vec3 P, vec3 N, float r, float nl) {
     s = (w0.x * w0.y * keyAt(o0, tile, q.z + clamp(dot(g, d0), -lim, lim)) + w1.x * w0.y * keyAt(vec2(o1.x, o0.y), tile, q.z + clamp(dot(g, vec2(d1.x, d0.y)), -lim, lim)) + w0.x * w1.y * keyAt(vec2(o0.x, o1.y), tile, q.z + clamp(dot(g, vec2(d0.x, d1.y)), -lim, lim)) + w1.x * w1.y * keyAt(o1, tile, q.z + clamp(dot(g, d1), -lim, lim))) / 16.0; }
   // what hangs well above the surface throws a soft edge. Four feelers say whether there is such a thing close by; only there is it worth asking more
   float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr), f2 = 0.0, f1 = 0.0; vec2 c = vec2(cos(a), sin(a));
-  for (int k = 0; k < 4; k++) { vec2 o = c * ((k & 1) == 0 ? 7.0 : 3.5) * uKTex; f2 += keyAt(q.xy + o, tile, 1.0 - (zv - clamp(dot(g, o), -lim, lim)) * 1.07); c = vec2(-c.y, c.x); }
+  for (int k = 0; k < 4; k++) { vec2 o = c * ((k & 1) == 0 ? 7.0 : 3.5) * uKTex; f2 += keyAt(q.xy + o, tile, 1.0 - (zv - clamp(dot(g, o), -lim, lim)) * 1.05); c = vec2(-c.y, c.x); }
   if (f2 < 3.99 && f2 + s > 0.01) {
-    for (int k = 0; k < 4; k++) { vec2 o = c * ((k & 1) == 0 ? 7.0 : 3.5) * uKTex; f1 += keyAt(q.xy + o, tile, 1.0 - (zv - clamp(dot(g, o), -lim, lim)) * 1.32); c = vec2(-c.y, c.x); }
-    float rad = (2.6 + 5.4 * clamp((4.0 - f1) / (4.0 - f2), 0.0, 1.0)) * uKTex, nt = float(uKN + 3), jr = fract(a * 1.618); s = 0.0; gWide = 1.0;
+    // how far above: four heights asked for, shifted a little from point to point, so that the edge widens without a step
+    for (int k = 0; k < 4; k++) { vec2 o = c * ((k & 1) == 0 ? 7.0 : 3.5) * uKTex; float w = (float(k) + fract(a * 4.236)) * 0.25; f1 += keyAt(q.xy + o, tile, 1.0 - (zv - clamp(dot(g, o), -lim, lim)) * (1.05 + 0.45 * w * sqrt(w))); c = vec2(-c.y, c.x); }
+    float rad = (1.3 + 6.7 * clamp((4.0 - f1) / (4.0 - f2), 0.0, 1.0)) * uKTex, nt = float(uKN + 3), jr = fract(a * 1.618); s = 0.0; gWide = 1.0;
     for (int k = 0; k < 12; k++) { if (k >= uKN + 3) break; float t = a + float(k) * 2.39996; vec2 o = vec2(cos(t), sin(t)) * sqrt((float(k) + jr) / nt) * rad; s += keyAt(q.xy + o, tile, q.z + clamp(dot(g, o), -lim, lim)); } s /= nt; }
 #else
   s = keyAt(q.xy, tile, q.z);

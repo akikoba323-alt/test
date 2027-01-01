@@ -37,7 +37,7 @@ export class Prowl {
     if (this.st === 'drag') {
       // it pulls, the box catches, it pulls again
       const tug = 0.45 + 0.55 * Math.max(0, Math.sin(t * 2.9 + noise2(t * 0.7, b.seed) * 1.4)); this.v = damp(this.v, 0.62 * tug * (this.want ? clamp((b.pos.z - this.want(H.pos.z)) * 1.3, 0.2, 1.5) : 1), 6, dt); if (go(P[0], P[1], this.v) < 0.25) this.leg++; if (this.mark !== null && b.pos.z < this.mark) { this.mark = null; this.at = true; this.span = 0; } this.heard = Math.max(0, this.heard - dt * 0.25); if (dist < 1.25 && side(b.pos) === side(H.pos) && Math.abs(toH) < 1.7) this.heard += dt * 2.2;
-      b.look.yaw = damp(b.look.yaw, noise2(t * 0.5, b.seed + 3) * 0.35, 3, dt); b.look.pitch = 0.45; if (t > this.span) { this.set('hark', 2.4 + R() * 1.5); this.face = (R() - 0.5) * 1.6; S?.play(S.moans[(R() * S.moans.length) | 0], 0.28, b.boneWorld('head', a), { ref: 2, wet: 0.5, rate: 0.62 }); }
+      b.look.yaw = damp(b.look.yaw, noise2(t * 0.5, b.seed + 3) * 0.35, 3, dt); b.look.pitch = 0.45; if (t > this.span) { this.set('hark', 2.4 + R() * 1.5); this.face = (R() - 0.5) * 1.6; }
     } else if (this.st === 'hark') {
       // nothing moves but the head, and that moves like something being tuned
       this.v = 0; if (t > 0.9 && R() < dt * 0.9) this.face = clamp(this.face + (R() - 0.5) * 1.5, -1.2, 1.2); if (this.heard > 0.35) this.face = clamp(toH, -1.3, 1.3); b.look.yaw = damp(b.look.yaw, this.face, 7, dt); b.look.pitch = damp(b.look.pitch, -0.08, 4, dt); A.head = [0, 0, 13 * smooth(0.2, 0.7, t) * (this.face > 0 ? 1 : -1)]; this.heard += this.noise() * dt * 1.15; this.heard = Math.max(0, this.heard - dt * 0.10); if (t > this.span && this.heard < 0.5) this.set('drag', 3.4 + R() * 2.4);
@@ -47,7 +47,7 @@ export class Prowl {
       this.held = 0; this.calm = Math.max(0, this.calm - dt); const same = side(b.pos) === side(H.pos) || b.pos.z < -21.2 || b.pos.z > -11.6, v = (this.calm > 0 ? 0.25 : 2.55) * smooth(0, 0.7, t); if (same || H.pos.z > -11.4) { const l = dist || 1; wx = dx / l * v; wz = dz / l * v; yaw = Math.atan2(dx, dz); } else { const end = Math.abs(H.pos.z + 21) + Math.abs(b.pos.z + 21) < Math.abs(H.pos.z + 11.5) + Math.abs(b.pos.z + 11.5) ? -21.9 : -11.8; go(0, end, v); }
       b.look.yaw = clamp(toH, -1.2, 1.2); b.look.pitch = -0.1; b.jaw = 1; grope(b, dt, smooth(0, 0.35, t), smooth(1.5, 0.85, dist));
     }
-    if ((this.st === 'drag' || this.st === 'hark') && this.heard > 1) { this.set('seen'); S?.play(S.growl[1], 1.2, b.boneWorld('head', a), { ref: 4, wet: 0.5 }); }
+    if ((this.st === 'drag' || this.st === 'hark') && this.heard > 1) { this.set('seen'); }
     const k = this.pull = damp(this.pull ?? 1, this.held ? 1 : 0, 6, dt); b.crouchT = this.st === 'hunt' ? 0.2 : 0.40 * k; if (this.st !== 'hunt') { const up = this.st === 'hark' ? 0.55 : 1; A.sp1 = [20 * k * (0.75 + 0.25 * up), 0, -7 * k]; A.sp2 = [21 * k * (0.75 + 0.25 * up), -9 * k, -7 * k]; A.chest = [11 * k * up, -14 * k, -4 * k]; A.uarmL = [-16, 0, 9]; A.farmL = [-38 - noise2(t * 1.1, 7) * 10, 0, 0]; hold(b, 'R', -0.25, 0.50, -0.05, k, [0.14, -0.77, 0.64], [0.05, 0.64, 0.77], 0.34); this.feel(dt); }
     drive(b, wx, wz, yaw, dt, { turn: this.st === 'hunt' ? 7 : 2.6, accel: this.st === 'hunt' ? 7 : 3 }); z.g.move(b, dt, 0.22, []); b.update(dt); this.drop(dt); { const F = g.stage.fallen, near = F.on && Math.hypot(b.pos.x - F.o.position.x, b.pos.z - F.o.position.z) < 0.78; if (near && !this.brushed) g.stage.knock((b.vel.z < 0 ? 1 : -1) * (0.45 + R() * 0.3), 0.5 + R() * 0.3); this.brushed = near; }
   }
@@ -65,7 +65,6 @@ export class Prowl {
   }
   // cardboard and tin over old boards: short, uneven, loudest when it breaks loose
   scrape(v, dt) {
-    const S = this.g.sfx; if (!S) return; this.grain -= dt * clamp(v / 0.5, 0, 1.6); if (v < 0.06 || this.grain > 0) return;
-    this.grain = 0.26 + R() * 0.16; S.put('drag', -25 + clamp(v * 9, 0, 5), this.T, { rate: 0.62 + R() * 0.22, wet: -3, vary: 2, ear3d: true }); if (R() < 0.2) S.board(this.T, 0.5);
+    this.g.sfx?.haul(this.T, v); void dt;
   }
 }
