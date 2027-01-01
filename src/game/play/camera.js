@@ -27,8 +27,9 @@ class Travel {
       // a straight line through somebody's chest becomes a way round them
       this.bow = (this.bow || new THREE.Vector3()).set(0, 0, 0); { const dx = P.x - this.p.x, dz = P.z - this.p.z, l = Math.hypot(dx, dz); if (l > 0.5) for (const q of folk || []) { const t = ((q.x - this.p.x) * dx + (q.z - this.p.z) * dz) / (l * l); if (t < 0.08 || t > 0.92) continue; const nx = -dz / l, nz = dx / l, off = (this.p.x + dx * t - q.x) * nx + (this.p.z + dz * t - q.z) * nz, need = 0.52 - Math.abs(off); if (need > 0) { const w = Math.max(0.35, 16 * (t * (1 - t)) ** 2), m = need / w * (off >= 0 ? 1 : -1); if (Math.abs(m) > this.bow.length()) this.bow.set(nx * m, 0, nz * m); } } if (this.bow.length() > 0.9) this.bow.setLength(0.9); }
       if (solid) { // and a line through a wall or a frame swings out until it is clear
-        const dx = P.x - this.p.x, dz = P.z - this.p.z, l = Math.hypot(dx, dz) || 1, b0 = this.bow.clone(), cost = (bx, bz) => { let n = 0; for (let i = 1; i < 12; i++) { const u = i / 12, e = 1 - Q5(u, 1, 0, 1), w = 16 * (u * (1 - u)) ** 2; if (solid(this.p.x + dx * e + bx * w, this.p.y + (P.y - this.p.y) * e, this.p.z + dz * e + bz * w)) n++; for (const q of folk || []) if (Math.hypot(this.p.x + dx * e + bx * w - q.x, this.p.z + dz * e + bz * w - q.z) < 0.40) n += 0.5; } return n; };
+        const dx = P.x - this.p.x, dz = P.z - this.p.z, l = Math.hypot(dx, dz) || 1, b0 = this.bow.clone(), cost = (bx, bz, by = 0) => { let n = 0; for (let i = 1; i < 12; i++) { const u = i / 12, e = 1 - Q5(u, 1, 0, 1), w = 16 * (u * (1 - u)) ** 2; const y = this.p.y + (P.y - this.p.y) * e + by * w; if (solid(this.p.x + dx * e + bx * w, y, this.p.z + dz * e + bz * w)) n += 3; for (const q of folk || []) if (y < (q.y ?? 0) + 1.96 && Math.hypot(this.p.x + dx * e + bx * w - q.x, this.p.z + dz * e + bz * w - q.z) < 0.40) n += 0.5; } return n; };
         let best = cost(b0.x, b0.z); if (best > 0) for (const m of [0.35, 0.65, 0.95]) for (const s of [1, -1]) { const x = -dz / l * m * s, z = dx / l * m * s, n = cost(x, z) + m * 0.2; if (n < best) { best = n; this.bow.set(x, 0, z); } }
+        if (best > 0.5) for (const y of [0.4, 0.62]) { const n = cost(0, 0, y) + 0.3 + y; if (n < best) { best = n; this.bow.set(0, y, 0); } }   // no way past him on either side: over his head
       }
       this.ff = this.f - F; this.t = 0; this.T = T ?? clamp((0.95 + this.of.length() * 0.42 + this.an * 0.35) * slow, 0.42, most);
     }
@@ -110,7 +111,8 @@ export class ShoulderCam {
     this.sideS = damp(this.sideS, this.side, 7, dt);
 
     const k = this.first ? 1 : 1 - Math.exp(-dt * 9.5);
-    this.pivot.x += (body.pos.x + body.vel.x * 0.075 - this.pivot.x) * k; this.pivot.z += (body.pos.z + body.vel.z * 0.075 - this.pivot.z) * k;
+    const ve = this.ve ||= { x: 0, z: 0 }, kv = this.first ? 1 : 1 - Math.exp(-dt * 11); ve.x += (body.vel.x - ve.x) * kv; ve.z += (body.vel.z - ve.z) * kv;   // he may be stopped dead, the lens may not
+    this.pivot.x += (body.pos.x + ve.x * 0.075 - this.pivot.x) * k; this.pivot.z += (body.pos.z + ve.z * 0.075 - this.pivot.z) * k;
     const h = body.pos.y + 1.50 - body.crouch * 0.46 + (body.hipY - 0.95) * 0.04;
     if (this.first) { this.y.x = h; this.y.v = 0; this.first = false; this.fresh = true; }
     const py = this.y.step(h, dt);
@@ -162,7 +164,8 @@ export class ShoulderCam {
     }
     { const x = c.x, z = c.z; this.box.aside?.(c, 0.24); this.clear(c, 0.52); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = x; c.z = z; } }
     { // whatever happens around it, the view itself never hops: in the player's frame the lens has a top speed, and weight
-      const l = w1.copy(c).sub(a).applyQuaternion(q3.copy(q).invert()), m = this.loc ||= l.clone(), vv = this.lv ||= new THREE.Vector3(); if (reset) { vv.set(0, 0, 0); this.pull = 0; }
+      const l = w1.copy(c).sub(a).applyQuaternion(q3.copy(q).invert()), m = this.loc ||= l.clone(), vv = this.lv ||= new THREE.Vector3(); const bp = this.bp ||= { x: body.pos.x, z: body.pos.z, u: 0, w: 0 }, bu = (body.pos.x - bp.x) / dt, bw = (body.pos.z - bp.z) / dt; if (reset || !(dt > 0) || Math.hypot(bu, bw) > 9) { bp.u = body.vel.x; bp.w = body.vel.z; } else { const du = bp.u - bu, dw = bp.w - bw; if (Math.hypot(du, dw) < 6) vv.add(w2.set(du, 0, dw).multiplyScalar(smooth(1.3, 1.9, m.length())).applyQuaternion(q3)); bp.u = bu; bp.w = bw; } bp.x = body.pos.x; bp.z = body.pos.z;   // stopped dead against something: the lens carries on and comes to rest
+      if (reset) { vv.set(0, 0, 0); this.pull = 0; }
       else {
         // where it is now, carried on by the turning view and the walking body: when something comes, it gives way before it is there
         const ml = Math.max(0.3, m.length()), whirl = Math.abs(yr) > 0.6; let need = 1; if (this.box.solidAt && !(this.rail > 0.5)) for (const t of AHEAD) {
@@ -180,19 +183,32 @@ export class ShoulderCam {
     this.at = now; if (now) { (this.lsP ||= new THREE.Vector3()).copy(now.pos); (this.lsL ||= new THREE.Vector3()).copy(now.look); } if (st) this.shot = st; this.cutNow = !!(next && st?.cut); if (this.cutNow || reset) this.trip.on = false;
     this.stage = st?.cut && (next || this.stage > 0.99) ? st.w ?? 1 : damp(this.stage, st ? st.w ?? 1 : 0, st ? st.rate ?? 3 : extra.release ?? 2.2, dt);
     let F = fov; if (st) {
-      a.copy(st.look).sub(st.pos).normalize(); q2.setFromEuler(e.set(Math.asin(clamp(a.y, -1, 1)), Math.atan2(-a.x, -a.z), st.roll || 0));
-      if (st.w !== undefined && st.w < 1) { c.lerp(st.pos, st.w); q.slerp(q2, st.w); F += ((st.fov ?? fov) - F) * st.w; } else { c.copy(st.pos); q.copy(q2); F = st.fov ?? fov; }
+      a.copy(st.look).sub(st.pos).normalize(); const at = w4.copy(st.pos); if (this.box.solidAt?.(at.x, at.y, at.z, 0.02)) { let t = 0.02; while (t < 0.34 && this.box.solidAt(st.pos.x + a.x * t, st.pos.y + a.y * t, st.pos.z + a.z * t, 0.03)) t += 0.02; if (t < 0.34) at.addScaledVector(a, t); }   // the people stood otherwise than planned: out of the wall, along the line of sight
+      q2.setFromEuler(e.set(Math.asin(clamp(a.y, -1, 1)), Math.atan2(-a.x, -a.z), st.roll || 0));
+      if (st.w !== undefined && st.w < 1) { c.lerp(at, st.w); q.slerp(q2, st.w); F += ((st.fov ?? fov) - F) * st.w; } else { c.copy(at); q.copy(q2); F = st.fov ?? fov; }
     }
-    const w0 = this.w0 ||= new THREE.Vector3(); w0.copy(c); this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : 1.5, st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3, [...(this.folk || []), body.pos], this.box.solidAt ? (x, y, z) => this.box.solidAt(x, y, z, 0.07) : null);   // handing the view back does not keep a running player waiting
+    const w0 = this.w0 ||= new THREE.Vector3(); w0.copy(c); this.trip.step(c, q, F, next, dt, st?.move, clamp(2.3 / (st ? st.rate ?? 3 : extra.release ?? 2.2), 0.32, 1.7), st ? 3.0 : 1.5, st ? 1 : 1 + Math.max(0, sp - 0.6) * 0.3 * (1 - 0.7 * (this.way?.k || 0) * smooth(1.6, 2.5, Math.abs(this.way?.arc || 0))), [...(this.folk || []), body.pos], this.box.solidAt ? (x, y, z) => this.box.solidAt(x, y, z, 0.07) : null);   // handing the view back does not keep a running player waiting
     c.copy(this.trip.p); q.copy(this.trip.q); F = this.trip.f;
-    if (!st && this.trip.t < this.trip.T) {   // from one side of him to the other the way back goes round him, not through his head; also when the player whirls the view about meanwhile
-      const R = this.trip, k = Q5(Math.min(1, R.t / R.T), 1, 0, R.T), x0 = R.st.x - body.pos.x, z0 = R.st.z - body.pos.z, x1 = w0.x - body.pos.x, z1 = w0.z - body.pos.z, t0 = Math.atan2(x0, z0); let arc = wrap(Math.atan2(x1, z1) - t0); if (!next) arc += Math.PI * 2 * Math.round((this.arc - arc) / (Math.PI * 2)); this.arc = arc;
-      const w = smooth(1.6, 2.5, Math.abs(arc)); if (w > 0) { const r = Math.hypot(x1, z1) + (Math.hypot(x0, z0) - Math.hypot(x1, z1)) * k, t = t0 + arc * (1 - k); c.x += (body.pos.x + Math.sin(t) * r - c.x) * w; c.z += (body.pos.z + Math.cos(t) * r - c.z) * w; }
+    // from one side of him to the other the way back goes round his shoulder, not through his head; also when the player whirls the view about meanwhile
+    const R = this.trip, home = !st && R.t < R.T, W = this.way ||= { arc: 0, in: 1.5, k: 0 }, mid = (w) => {
+      const x0 = R.st.x - body.pos.x, z0 = R.st.z - body.pos.z, r1 = Math.hypot(w0.x - body.pos.x, w0.z - body.pos.z), r0 = Math.hypot(x0, z0), t0 = Math.atan2(x0, z0); return (k, arc, tight) => { const g = (r1 + (r0 - r1) * k) * (1 - tight * k * (1 - k)), t = t0 + arc * (1 - k); w.x = body.pos.x + Math.sin(t) * g; w.z = body.pos.z + Math.cos(t) * g; return w; }; };
+    if (home) {
+      const arc = wrap(Math.atan2(w0.x - body.pos.x, w0.z - body.pos.z) - Math.atan2(R.st.x - body.pos.x, R.st.z - body.pos.z));
+      if (next) { W.arc = arc; W.k = 0; W.asked = false; } else W.arc = arc + Math.PI * 2 * Math.round((W.arc - arc) / (Math.PI * 2));
+      if (!W.asked && Math.abs(W.arc) > 1.6) {
+        W.asked = true; W.in = 1.5; W.k = 1; if (this.box.solidAt) {
+          const go = mid(w5); let least = 1.6; W.k = 0; for (const [A, tight, cost] of [[arc, 1.5, 0], [arc, 2.3, 0.3], [arc - Math.sign(arc) * Math.PI * 2, 1.5, 0.4], [arc - Math.sign(arc) * Math.PI * 2, 2.3, 0.7]]) { if (Math.abs(A) > 4.2 || (!next && A !== arc)) continue; let n = cost; for (let i = 1; i < 12; i++) { go(i / 12, A, tight); if (this.box.solidAt(w5.x, R.st.y + (w0.y - R.st.y) * (1 - i / 12), w5.z, 0.05)) n++; } if (n < least) { least = n; W.arc = A; W.in = tight; W.k = 1; } }
+          if (W.k && next) R.bow?.set(0, 0, 0);
+        }
+      }
     }
+    const round = (p, s) => { const w = W.k * smooth(1.6, 2.5, Math.abs(W.arc)); if (w <= 0) return p; mid(w5)(Q5(Math.min(1, (R.t + s) / R.T), 1, 0, R.T), W.arc, W.in); p.x += (w5.x - p.x) * w; p.z += (w5.z - p.z) * w; return p; };
+    if (home) round(c, 0);
+    const give = (f, l) => { const x = this.f2 ??= 1, v0 = this.v2 || 0, wv = clamp((f - x) * (f < x ? 20 : 4), -6.5 / l, 3 / l), dv = 80 / l * dt; this.v2 = v0 + clamp(wv - v0, -dv, dv); this.f2 = clamp(x + this.v2 * dt, 0, 1); if (this.f2 === 1 || this.f2 === 0) this.v2 = 0; };   // it has weight here as well
     if (!st && this.trip.t < this.trip.T && this.box.solidAt) {   // on the way back to the player the view keeps out of the walls as well
-      let f = 1; w1.set(body.pos.x, py + 0.08, body.pos.z); for (const s of [0, 0.10, 0.20, 0.30]) f = Math.min(f, this.out(w1, this.trip.at(w0, s), 0.07));   // where it is, and where it will be in a moment
-      this.f2 = damp(this.f2 ?? 1, f, f < (this.f2 ?? 1) ? 15 : 3, dt); } else this.f2 = damp(this.f2 ?? 1, 1, 3, dt); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);
-    if (!st) { const px = c.x, pz = c.z; this.clear(c, 0.46); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = px; c.z = pz; } const e1 = 1 - Math.exp(-dt * 12); this.ax = (this.ax || 0) + (c.x - px - (this.ax || 0)) * e1; this.az = (this.az || 0) + (c.z - pz - (this.az || 0)) * e1; c.x = px + this.ax; c.z = pz + this.az; w1.set(body.pos.x, py + 0.08, body.pos.z); const go = this.trip.t < this.trip.T, want3 = go ? 1 : this.out(w1, c, 0.05), must = go ? 1 : this.out(w1, c, 0.022); this.f3 = Math.min(must, damp(this.f3 ?? 1, want3, want3 < (this.f3 ?? 1) ? 18 : 3, dt)); if (this.f3 < 0.9995) c.lerp(w1, 1 - this.f3); } else this.ax = this.az = 0;   // on the move the soft giving way above is enough; a hop would show more
+      let f = 1; w1.set(body.pos.x, py + 0.08, body.pos.z); for (const s of [0, 0.10, 0.20, 0.30]) f = Math.min(f, this.out(w1, round(R.at(w0, s), s), 0.07));   // where it is, and where it will be in a moment
+      give(f, Math.max(0.5, Math.hypot(c.x - body.pos.x, c.z - body.pos.z))); } else give(1, 1.5); if (this.f2 < 0.999) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f2);
+    if (!st) { const px = c.x, pz = c.z; this.clear(c, 0.46); if (this.box.solidAt?.(c.x, c.y, c.z, 0.08)) { c.x = px; c.z = pz; } let gx = (c.x - px - (this.ax || 0)) * 12, gz = (c.z - pz - (this.az || 0)) * 12; { const g = Math.hypot(gx, gz), m = Math.min(1, 3 / (g + 1e-6)); gx = gx * m - (this.avx || 0); gz = gz * m - (this.avz || 0); const g2 = Math.hypot(gx, gz), m2 = Math.min(1, 36 * dt / (g2 + 1e-6)); this.avx = (this.avx || 0) + gx * m2; this.avz = (this.avz || 0) + gz * m2; } this.ax = (this.ax || 0) + this.avx * dt; this.az = (this.az || 0) + this.avz * dt; c.x = px + this.ax; c.z = pz + this.az; w1.set(body.pos.x, py + 0.08, body.pos.z); const go = this.trip.t < this.trip.T, want3 = this.out(w1, c, go ? 0.03 : 0.05), must = go ? 1 : this.out(w1, c, 0.022); this.f3 = Math.min(must, damp(this.f3 ?? 1, want3, want3 < (this.f3 ?? 1) ? 18 : 3, dt)); if (this.f3 < 0.9995) c.lerp(w1, 1 - this.f3); } else if (this.cutNow) { this.ax = this.az = this.avx = this.avz = 0; this.f3 = 1; } else { const e1 = Math.exp(-dt * 7); this.avx = this.avz = 0; this.ax = (this.ax || 0) * e1; this.az = (this.az || 0) * e1; c.x += this.ax; c.z += this.az; this.f3 = 1 - (1 - (this.f3 ?? 1)) * e1; if (this.f3 < 0.9995) c.lerp(w1.set(body.pos.x, py + 0.08, body.pos.z), 1 - this.f3); }   // on the move the soft giving way above is enough; a hop would show more
     if (this.stage > 0.01) q.multiply(q2.setFromEuler(e.set((n(5, 0.7) * 0.006 * shakeK + n(12, 10) * tr * 0.03) * this.stage, (n(6, 0.6) * 0.006 * shakeK + n(11, 9) * tr * 0.025) * this.stage, (n(7, 0.5) * 0.006 * shakeK + n(13, 8) * tr * 0.04) * this.stage)));
     if (Math.tan(F * Math.PI / 360) * asp < 0.34) F = Math.atan(0.34 / asp) * 360 / Math.PI;   // and the picture never gets narrower than this
     this.cam.position.copy(c); this.cam.quaternion.copy(q); w1.set(0, 0, -1).applyQuaternion(q); this.seen = Math.atan2(w1.x, w1.z);

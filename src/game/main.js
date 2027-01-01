@@ -149,7 +149,7 @@ async function boot() {
   go.onclick = async () => {
     if (busy) return; busy = true; go.disabled = true; const word = go.textContent;
     // made and woken inside the click, as browsers ask; whatever goes wrong with it, the game starts
-    try { if (!g.sfx) { g.sfx = new Sfx(null, bank); g.sfx.onlost = pause; } g.sfx.volume(g.opt.volume); const up = g.sfx.resume(), all = g.state === 'title' && from !== 'start'; await g.sfx.build((k) => { go.textContent = `音を用意しています　${Math.round(k * 100)}%`; }, all); await up; g.sfx.start(); } catch (e) { console.warn(e); g.sfx = null; } finally { busy = false; go.disabled = false; go.textContent = word; }
+    try { if (!g.sfx) { g.sfx = new Sfx(null, bank, !__DEV__); g.sfx.onlost = pause; } g.sfx.volume(g.opt.volume); const up = g.sfx.resume(), all = g.state === 'title' && from !== 'start'; await g.sfx.build((k) => { go.textContent = `音を用意しています　${Math.round(k * 100)}%`; }, all); await up; g.sfx.start(); } catch (e) { console.warn(e); g.sfx = null; } finally { busy = false; go.disabled = false; go.textContent = word; }
     if (g.state === 'end' || g.state === 'title') { g.play(from); from = 'start'; } cont.hidden = true; $('menu').classList.add('off'); $('view').focus?.(); g.state = 'play'; document.body.classList.add('playing'); g.input.on = true; if (g.input.device !== 'touch') g.input.lock(); last = performance.now(); };
   let tt = 0; const loop = (now) => {
     requestAnimationFrame(loop); if (g.state === 'play') padMenu.open = false; else { if (!padMenu.open) { padMenu.open = true; padMenu.settle(); } padMenu.step(now, go); }
